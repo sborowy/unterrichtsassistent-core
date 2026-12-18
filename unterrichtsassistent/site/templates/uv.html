@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "_status.html" import symbol %}
+{% block titel %}UV {{ uv.nr }} {{ uv.titel }}{% endblock %}
+{% block inhalt %}
+<p class="pfad"><a href="{{ stufe.seite }}">{{ stufe.name }}</a></p>
+<div class="titelzeile"><h1>UV {{ uv.nr }}: {{ uv.titel }}</h1>{% if uv.pfad %}<button type="button" class="knopf zweit drucken" data-drucken title="Diese Seite drucken (A4)">Drucken</button>{% endif %}</div>
+{% if not uv.pfad %}
+<p class="hinweis">Dieses Unterrichtsvorhaben ist noch nicht erfasst.</p>
+{% else %}
+{% if uv.meta.leitfrage %}<p class="leitfrage gross">{{ uv.meta.leitfrage|liste }}</p>{% endif %}
+<dl class="eckdaten">
+  <dt>Inhaltsfeld</dt><dd>{{ uv.meta.inhaltsfeld|liste }}</dd>
+  <dt>Zeitbedarf</dt><dd>{{ uv.meta.stunden }} Std.</dd>
+  {% if uv.meta.kurs %}<dt>Kurs</dt><dd>{{ uv.meta.kurs }}</dd>{% endif %}
+</dl>
+
+<h2>Unterrichtsstunden</h2>
+{% if uv.stunden %}
+<table class="verlauf">
+  <thead><tr><th>Std.</th><th>Thema und Leitfrage</th><th>Am Ende der Stunde können die Schülerinnen und Schüler …</th><th>Material</th></tr></thead>
+  <tbody>
+  {% for s in uv.stunden %}
+  <tr>
+    <td class="nr"><a href="{{ s.seite }}">{{ s.stunden }}</a></td>
+    <td><a href="{{ s.seite }}"><strong>{{ s.titel }}</strong></a> {{ symbol(s) }}
+      {% if s.meta.leitfrage %}<br><span class="leitfrage">{{ s.meta.leitfrage }}</span>{% endif %}</td>
+    <td data-titel="Am Ende der Stunde können die Schülerinnen und Schüler …"><ul class="knapp">{% for z in s.meta.lernziele or [] %}<li>{{ z|mdi|safe }}</li>{% endfor %}</ul></td>
+    <td data-titel="Material"><ul class="knapp">{% for b in s.blaetter %}{% set m = material_links(b) %}<li><a href="{{ m.dok }}" target="_blank" rel="noopener"{% if m.ab and m.ab != m.kennung %} title="{{ m.ab }} – {{ m.titel }}"{% endif %}>{% if m.kennung %}{{ m.kennung }} · {% endif %}{{ m.titel }}</a>{% if m.status_kurz %} <span class="status status-{{ m.status }}" title="{{ m.status_titel }}">{{ m.status_kurz }}</span>{% endif %}{% if m.uebung %} <span class="ue-link">· <a href="{{ m.uebung.dok }}" target="_blank" rel="noopener" title="{{ m.uebung.kennung }}: Aufgaben der individuellen Übung auf einem eigenen Blatt">{{ m.uebung.titel }}</a></span>{% endif %}</li>{% endfor %}
+      {% for f in s.fehlend %}<li class="leer">{{ f }}</li>{% endfor %}</ul></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="hinweis">Für dieses UV sind noch keine Stundenplanungen angelegt. Die Sequenz unten stammt aus der UV-Planung.</p>
+{% endif %}
+
+<h2>Kompetenzerwartungen (KLP) und ihre Stunden</h2>
+<table class="deckung">
+  <thead><tr><th>Kompetenzerwartung</th><th>Stunden</th></tr></thead>
+  <tbody>
+  {% for k in uv.meta.kompetenzerwartungen or [] %}
+  <tr>
+    <td>{{ k }}</td>
+    <td>{% for s in uv.stunden if k in (s.meta.kompetenzerwartungen or []) %}<a href="{{ s.seite }}">{{ s.stunden }}</a> {% else %}{% if k in uv.ke_anderswo %}behandelt in {% for u, s in uv.ke_anderswo[k] %}<a href="{{ s.seite }}">UV {{ u.nr }}, Std. {{ s.stunden }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% else %}<span class="luecke-text">keiner Stunde zugeordnet</span>{% endif %}{% endfor %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Material zum Überblick</h2>
+<p class="klein">Arbeitsblätter dieses UV – auch zur eigenen Einarbeitung. Jedes Blatt öffnet sich in einem neuen Tab, dort findest du auch die Lösung (zum Weitergeben an die Lernenden) und, wo es Hinweise für dich gibt, die Fassung „Für Lehrkräfte“.</p>
+{% if uv.blaetter %}
+{% if uv.seite[:-5] in zips %}<p class="zip-link"><button type="button" class="knopf" data-zip="{{ uv.seite[:-5] }}.zip" data-dateien="{{ zips[uv.seite[:-5]] }}">Alle Arbeitsblätter des UV herunterladen (ZIP: PDF und Word; Ordner Schueler, Loesung und Lehrkraft)</button> <span class="zip-status klein" aria-live="polite"></span></p>{% endif %}
+<table class="material-tabelle">
+  <thead><tr><th>Blatt</th><th>Stunden</th></tr></thead>
+  <tbody>
+  {% for b in uv.blaetter %}{% set m = material_links(b) %}
+  <tr><td><a href="{{ m.dok }}" target="_blank" rel="noopener"{% if m.ab and m.ab != m.kennung %} title="{{ m.ab }} – {{ m.titel }}"{% endif %}>{% if m.kennung %}{{ m.kennung }} · {% endif %}{{ m.titel }}</a>{% if m.status_kurz %} <span class="status status-{{ m.status }}" title="{{ m.status_titel }}">{{ m.status_kurz }}</span>{% endif %}{% if m.uebung %} <span class="ue-link">· <a href="{{ m.uebung.dok }}" target="_blank" rel="noopener" title="{{ m.uebung.kennung }}: Aufgaben der individuellen Übung auf einem eigenen Blatt">{{ m.uebung.titel }}</a></span>{% endif %}</td><td>{{ b.stunden }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="leer">Noch kein Material im Repository.</p>{% endif %}
+
+{% if uv.lernszenario %}{% set ls = uv.lernszenario %}
+<h2 id="lernszenario">Lernszenario für {{ ls.plattform or "eine KI-Lernumgebung" }}</h2>
+<div class="lernszenario">
+<p class="klein">Ein Lerncoach zu diesem UV: Er hilft beim Üben, prüft Lösungen gegen den Erwartungshorizont und achtet auf die Fachsprache, verrät aber keine Lösungen. So legst du ihn an: (1) Wissensdatei herunterladen und als Hintergrundwissen hochladen, (2) Instruktionen kopieren und einfügen, (3) Arbeitsauftrag kopieren.
+Mehrere UVs in einem Lernszenario: alle Wissensdateien hochladen, die Instruktionen eines UV vollständig kopieren und von jedem weiteren UV nur den UV-Teil dahinter einfügen. Die Instruktionen dürfen höchstens {{ "{:,}".format(ls.zeichen.max).replace(",", ".") }} Zeichen lang sein: Kopf {{ "{:,}".format(ls.zeichen.kopf).replace(",", ".") }} Zeichen, UV-Teil {{ "{:,}".format(ls.zeichen.uv_teil).replace(",", ".") }} Zeichen{% if ls.zeichen.uvs_passen > 1 %} (Platz für etwa {{ ls.zeichen.uvs_passen }} UV-Teile dieser Länge){% endif %}.</p>
+<p class="lernszenario-knoepfe">
+  <a class="knopf" href="lernszenario/{{ ls.datei }}" download="{{ ls.datei }}">Wissensdatei herunterladen ({{ ls.kb }} KB)</a>
+  <button type="button" class="knopf" data-kopieren="ls-{{ ls.kennung }}-voll">Instruktionen kopieren</button>
+  <button type="button" class="knopf zweit" data-kopieren="ls-{{ ls.kennung }}-teil" title="Nur den Teil zwischen === UV-START {{ ls.kennung }} === und === UV-ENDE {{ ls.kennung }} ===, zum Anhängen an die Instruktionen eines anderen UV">Nur UV-Teil kopieren</button>
+  <button type="button" class="knopf zweit" data-kopieren="ls-{{ ls.kennung }}-auftrag">Arbeitsauftrag kopieren</button>
+  <span class="kopier-status klein" aria-live="polite"></span>
+</p>
+<p class="klein">Lexikon der Fachsprache: {{ ls.begriffe }} Begriffe (dieses UV und frühere UVs){% if ls.stand %} · UV-Texte Stand {{ ls.stand }}{% endif %}{% if ls.modell %}, geschrieben von {{ ls.modell }}{% endif %}{% if not ls.hat_daten %} · <strong>Noch ohne UV-Texte</strong> (Themen, Hinweise, Lexikon): Der Lerncoach kennt nur die Blätter{% endif %}.</p>
+{% if ls.promptvorschlaege %}<p class="klein">Promptvorschläge (Startkacheln): {% for p in ls.promptvorschlaege %}„{{ p }}“{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+<details><summary>Instruktionen ansehen</summary><textarea id="ls-{{ ls.kennung }}-voll" class="lernszenario-text" readonly rows="14">{{ ls.instruktionen }}</textarea></details>
+<details><summary>UV-Teil ansehen</summary><textarea id="ls-{{ ls.kennung }}-teil" class="lernszenario-text" readonly rows="10">{{ ls.uv_teil }}</textarea></details>
+<details><summary>Arbeitsauftrag ansehen</summary><textarea id="ls-{{ ls.kennung }}-auftrag" class="lernszenario-text" readonly rows="8">{{ ls.arbeitsauftrag }}</textarea></details>
+</div>
+{% endif %}
+
+<h2>Planung des Unterrichtsvorhabens</h2>
+<div class="md">{{ uv.body|md|safe }}</div>
+{% endif %}
+{% endblock %}

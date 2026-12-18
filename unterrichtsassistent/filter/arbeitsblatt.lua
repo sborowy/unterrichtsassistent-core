@@ -1,0 +1,1194 @@
+--[[
+arbeitsblatt.lua – Bausteine eines Arbeitsblatts (Pandoc-Lua-Filter)
+
+Eine Markdown-Quelle ergibt drei Fassungen (docs/datenformate.md, Abschnitt „Fassungen“):
+  pandoc blatt.md --lua-filter filter/arbeitsblatt.lua                       -> Schülerfassung
+  pandoc blatt.md --lua-filter filter/arbeitsblatt.lua -M fassung=loesung    -> Lösung (für die Lernenden)
+  pandoc blatt.md --lua-filter filter/arbeitsblatt.lua -M fassung=lehrkraft  -> Lehrkraft (Lösung + ::: lehrkraft)
+  Alter Schalter: -M loesung (=true) wirkt wie fassung=loesung (ohne ::: lehrkraft).
+  „Lösungsfassung“ heißt unten: Lösung und Lehrkraft (beide zeigen Lösungen).
+
+- ::: loesung ... :::  und  [Text]{.loesung}  erscheinen nur in der Lösungsfassung.
+- ::: schueler ... :::  erscheint nur in der Schülerfassung (Gegenstück zu ::: loesung), ohne Rahmen.
+- ::: {.karo zeilen=4} :::  (Karoraster) erscheint nur in der Schülerfassung (breite=140: schmaler, z. B. neben QR-Code);
+  Höhe = zeilen × 5 mm. Vor einem Seitenumbruch verlängert tools/html2pdf.cjs ein Karofeld am Aufgabenende
+  bis zum Seitenende (nur PDF, nur Karofelder).
+- ::: {.begleit karte="blaetter/…/AB02_….md"}  Begleitblatt zu einer Karte zum mehrfachen Gebrauch (schreibraum: karte im Kopf
+  der Karte): wird durch die Aufgaben des Hauptblatts der Karte ersetzt (ohne Tipps und individuelle Übung), mit Karofeldern;
+  die Karte selbst zeigt keine Karofelder (Lehrkraft 10.12.2026).
+- ::: schreibtabelle  um eine Tabelle zum Ausfüllen: hohe Zeilen (17 mm) zum Schreiben, nur CSS (styles/arbeitsblatt.css).
+- ::: aufgaben  erhält den Aufgabenkopf „Bearbeite folgende Aufgaben:“; die
+  nummerierten Listen darin werden über das ganze Blatt fortlaufend nummeriert.
+  ::: {.aufgaben kopf=nein}  setzt die Aufgaben nach einem Zwischenabschnitt ohne
+  erneuten Aufgabenkopf fort (Nummerierung läuft weiter).
+  ::: {.aufgaben kopf="A1 Lückentext (3 min)" nummer=neu}  setzt einen eigenen
+  Aufgabenkopf (Übungsblätter mit benannten Aufgaben); nummer=neu beginnt wieder bei 1.
+- ::: wortspeicher  erhält das Stichwort „Wortspeicher:“ (Kasten).
+- ::: infokasten (Text-/Versuchskasten) und ::: qr (Text links, QR-Code rechts) sind
+  reine Layout-Bausteine (styles/arbeitsblatt.css).
+- ::: {.ar-modell modell=hex2en_iod_addition}  3D-Modell aus ar/ für AR Quick Look: Text wie im Baustein, dazu Link und
+  QR-Code (Metadatum ar_modelle von tools/ar_modelle.py), Layout wie ::: qr, alle Fassungen.
+- Abbildung mit Unterschrift „Abbildung n: Text“: „Abbildung n:“ wird fett.
+- ::: entsorgung  erhält das Stichwort „Entsorgung:“.
+- Metadaten: titel bekommt „ – Lösung“, ab bekommt „ L“ in der Lösungsfassung. kennung (Randfeld,
+  z. B. „QGK-UV06-AB01“, Lösungsfassung „… L“) leitet Meta aus uv und ab ab; Schema in
+  lehrplan/kennung.yaml (docs/datenformate.md, Abschnitt 5, „Kennung der Blätter“).
+- Tests: [2]{.punkte} hinter einer Aufgabe wird zu „(2 P.)“. ::: {.testkopf gruppe=A}
+  ergibt die Zeile Name | Gruppe | Punkte ___ von <Summe> | Note; die Summe zählt alle
+  .punkte-Spans des Blatts (nur im Aufgabentext verwenden, nicht in Lösungen). Mit
+  punkte=15 am testkopf warnt der Filter, wenn die Summe abweicht.
+- Klausuren (tools/klausur_bauen.py): Metadatum punkte_einheit: BE ergibt „(2 BE)“ statt
+  „(2 P.)“ und „BE:“ statt „Punkte:“ im Testkopf.
+- ::: kompetenzcheck  umschließt eine Checkliste (`- [ ] Ich kann … → AB 05, Aufgabe 3`); der Filter
+  setzt die kleine Überschrift „Kompetenzcheck“ und den Satz „Wiederhole, was du nicht ankreuzen
+  kannst, mit den genannten Aufgaben.“ davor. Verweise prüft tools/pruefe_verweise.py
+  (docs/datenformate.md Abschnitt 6). Optional: titel="Selbsteinschätzung" (Überschrift),
+  satz="…" (Satz davor, leer = keiner; „|“ im Satz beginnt eine neue Zeile), ampel="sicher, unsicher, noch nicht" (Checkliste wird
+  Tabelle mit je einem Kästchen pro Stufe; Kopf der Stufen grün, gelb, rot getönt; ein Verweis
+  „→ AB 02, …“ steht in der Zeile unter dem „Ich kann …“).
+- ::: erwartungshorizont  (Aufgabenpool, docs/datenformate.md Abschnitt 9) erscheint wie
+  ::: loesung nur in der Lösungsfassung, mit dem Stichwort „Erwartungshorizont“ davor.
+Erarbeitung (docs/formatspezifikation.md, Kapitel „Erarbeitung“, docs/erarbeitung-checkliste.md):
+- ::: {.freiflaeche titel="Mechanismus" hoehe=70 hinweis="Zeichne: …"}  Freifläche für das, was
+  gemeinsam an der Tafel entsteht. Schülerfassung: leerer Rahmen (Höhe in mm) mit Kopf
+  „Gemeinsam an der Tafel: <titel>“ (anderer Kopf mit kopf="Allein oder zu zweit") und dem Hinweis klein
+  im Rahmen; der Inhalt entfällt.
+  Lösungsfassung: derselbe Rahmen mit dem Inhalt (fertiges Diagramm, Text).
+  ::: geruest im Block: Gerüst für die Schülerfassung (z. B. Bild mit leeren Rahmen und Überschriften der
+  Teilbilder); erscheint im Rahmen unter dem Hinweis, nur in der Schülerfassung.
+- ::: {.abbildung-todo id="…" titel="…" fassungen="schueler loesung" hoehe=50}  vorgemerkte Abbildung
+  (docs/abbildungen/abbildung-todo.md). Die Beschreibung (Englisch, für das Zeichenmodell) erscheint in keiner
+  Fassung. Ohne ersetzt="img/…": in den genannten Fassungen ein gestrichelter Rahmen der Höhe hoehe (mm) mit
+  „Abbildung folgt: <titel>“. Mit ersetzt="img/…" (Überarbeitung einer vorhandenen Abbildung): keine Ausgabe.
+- ::: {.medien-todo id="…" art=video zweck="…" einsatz="Schritt 2, 4 min" medienwunsch="M3"}  vorgemerktes Medium
+  (Video, Animation …) an der Einsatzstelle (docs/medien/medien-todo.md). Nur in der Fassung Lehrkraft: Kasten
+  „Medium gesucht …“ mit Zweck, Einsatz und den Vorschlägen (je Vorschlag `1. <URL>`, darunter eingerückt `Titel:`, `Kanal:`, `Dauer:`, `Hinweis:`),
+  dazu die Kennung (für die Seite „Medien freigeben“ der Website). In Schüler- und Lösungsfassung keine Ausgabe.
+- [Wort]{.luecke}  Lücke im Lückentext: Schülerfassung Schreiblinie passender Breite
+  (breite=30mm setzt sie fest), Lösungsfassung das Wort unterstrichen.
+- ::: beispiel  vollständig vorgerechnetes/vorgemachtes Beispiel mit Kopf „Beispiel“ bzw.
+  „Beispiel: <titel>“; Absätze, die mit **Schritt n:** beginnen, werden als Schritte markiert.
+  In beiden Fassungen.
+- ::: gemeinsam  Aufgaben, die gemeinsam bearbeitet werden: Kopf „Gemeinsam bearbeiten:“ (kopf=…),
+  Nummern G1, G2 … mit eigenem Zähler (fortlaufend über das Blatt, nummer=neu beginnt bei G1);
+  die Nummerierung der ::: aufgaben bleibt unberührt.
+- ::: wissenssicherung  Kasten „Wissenssicherung“ (Kopfleiste und Rahmen gedecktes Violett, blass violetter
+  Grund) um die Merksätze am Ende einer Karte; bleibt zusammen. docx: einzellige Tabelle.
+- ::: lehrkraft  Auftrag an die Lehrkraft: nur in der Fassung Lehrkraft, Kopf „Für dich als Lehrkraft“.
+- ::: tipp  Tipp auf dem Kopf (Individuelle Übung): HTML/PDF kleiner Block mit dem Text um 180° gedreht
+  (ohne Präfix, blasses Grau); docx normaler Absatz ohne Präfix.
+- Metadatum formel_umbruch: true (Layout klausur_oberstufe, tools/klausur_bauen.py): lange Formeln im Text
+  (mehr als 30 sichtbare Zeichen, z. B. Reaktionsgleichungen mit Halbstrukturformeln) dürfen in HTML/PDF nach
+  „+“ und nach dem Reaktionspfeil umbrechen (die Formel wird dort in mehrere Formeln geteilt). Ohne das
+  Metadatum bleibt alles unverändert.
+Individuelle Übung als eigenes Blatt (Entscheidung der Lehrkraft 06.12.2026; docs/datenformate.md, Abschnitt 5):
+- Teile der individuellen Übung (oberste Ebene: Überschrift „Individuelle Übung …“ oder mit Klasse .individuell samt
+  Abschnitt, ::: {.individuell}, ::: {.aufgaben kopf="Individuelle Übung …"}) trennt der Filter ab. Metadatum blatt_teil:
+  haupt (Standard): an der Stelle des ersten Teils ein Kasten „Individuelle Übung (freiwillig)“ mit den Aufgabennummern und
+  dem Verweis (uebung_text; mit uebung_link und uebung_qr zusätzlich Link und QR-Code), Fassung Lehrkraft dazu der Kasten
+  „Für dich als Lehrkraft“ mit dem ToDo (uebung_todo); die übrigen Teile entfallen.
+  uebung: nur die Teile, davor ein Kasten (freiwillig, Bezug zum Hauptblatt); Titel „Individuelle Übung: …“, Kennung und ab
+  mit „-Ü“. Aufgabennummern zählen in beiden Teilen über das ganze Blatt (wie im Quelltext).
+- ue_verweise (Liste „<Blatt>|<Aufgaben>|<G-Aufgaben>“, z. B. „AB 03|5,6,7|“): Verweise in Checklisten (→ AB 03, Aufgabe 5)
+  auf Aufgaben, die auf einem Ü-Blatt stehen, bekommen „(Ü-Blatt)“ (uebung_zusatz) bzw. „(teils Ü-Blatt)“.
+  Die Werte setzt tools/individuelle_uebung.py (Konfiguration schule/schule.yaml, individuelle_uebung); gleiche Erkennung
+  der Teile in tools/pruefe_verweise.py.
+- docx: Rahmen als einzellige Tabelle (OpenXML). Abbildungen *.svg bleiben SVG: Pandoc legt das SVG und ein
+  PNG-Ersatzbild (rsvg-convert, Größe des SVG) in die docx; Word ab 2019/365 zeigt das SVG, ältere Programme das PNG.
+Deterministisch, ohne KI.
+]]
+
+local loesung = false      -- Lösungen zeigen (Fassungen loesung und lehrkraft)
+local formel_umbruch = false   -- lange Formeln an + und Pfeil teilbar (Metadatum formel_umbruch)
+local lehrkraft_fassung = false   -- ::: lehrkraft zeigen (nur Fassung lehrkraft)
+local einheit = 'P.'
+-- Individuelle Übung als eigenes Blatt (Metadaten blatt_teil, uebung_*, ue_verweise; Meta setzt die Werte)
+local UE_TITEL = 'Individuelle Übung'
+local blatt_teil = 'haupt'
+local karte = false            -- schreibraum: karte (Meta)
+local ue = { text = nil, zusatz = 'Ü-Blatt', todo = nil, link = nil, qr = nil, verweise = {},
+             titel = '', bezug = '' }
+-- AR-Modelle (::: {.ar-modell modell=…}): Link und QR-Code je Modell aus dem Metadatum ar_modelle (tools/ar_modelle.py)
+local ar_modelle = {}
+
+local function is_true(v)
+  if v == nil then return false end
+  if type(v) == 'boolean' then return v end
+  local s = pandoc.utils.stringify(v)
+  return s ~= '' and s ~= 'false' and s ~= 'nein'
+end
+
+-- Kennung der Blätter (z. B. QGK-UV06-AB01; docs/datenformate.md, Abschnitt 5): Schema aus
+-- lehrplan/kennung.yaml (einzige Stelle, Zeile muster: "…"), Ableitung wie kennung() in
+-- tools/dokumente.py; Gleichheit prüft tests/dokumente/test_kennung.py.
+-- Pfad im Fach-Repo: Wurzel aus der Umgebungsvariable UA_FACH (Paket unterrichtsassistent, werkzeuge/pfade.py), sonst das
+-- Arbeitsverzeichnis (Pandoc läuft dort aus der Repo-Wurzel)
+local function fach_pfad(rel)
+  local wurzel = os.getenv('UA_FACH')
+  if wurzel and wurzel ~= '' and not rel:match('^/') then return pandoc.path.join({ wurzel, rel }) end
+  return rel
+end
+
+local kennung_muster_cache = nil
+local function kennung_muster()
+  if kennung_muster_cache ~= nil then return kennung_muster_cache end
+  kennung_muster_cache = false
+  local datei = fach_pfad('lehrplan/kennung.yaml')
+  local f = io.open(datei, 'r')
+  if not f then
+    io.stderr:write('WARNUNG arbeitsblatt.lua: ' .. datei .. ' fehlt, Randfeld zeigt ab\n')
+    return false
+  end
+  local text = f:read('a')
+  f:close()
+  local m = ('\n' .. text):match('\nmuster:[ \t]*"([^"\n]*)"')
+  if not m then
+    io.stderr:write('WARNUNG arbeitsblatt.lua: Zeile muster: "…" fehlt in ' .. datei .. '\n')
+    return false
+  end
+  kennung_muster_cache = m
+  return m
+end
+
+local function kennung_blatt(ab)
+  local w = {}
+  for x in ab:gmatch('%S+') do w[#w + 1] = x end
+  if #w == 2 and w[2]:match('^[0-9]+$') and not w[1]:find('[0-9%p]') then
+    return pandoc.text.upper(w[1] .. w[2])
+  end
+  return pandoc.text.upper(table.concat(w, '-'))
+end
+
+local function kennung_teile(uv)
+  uv = uv:gsub('^%s+', ''):gsub('%s+$', '')
+  local ordner, datei = ('/' .. uv):match('/unterrichtsvorhaben/([^/]+)/([^/]+)%.md$')
+  if not ordner then return nil end
+  local stufe, kurs, nr
+  local praefix, zahl, n = datei:match('^([a-z]+)([0-9]*)_uv([0-9]+)_')
+  if praefix then
+    if praefix == 'jg' and zahl ~= '' then
+      stufe, kurs = 'J' .. zahl, ''
+    elseif (praefix == 'gk' or praefix == 'lk') and zahl == '' then
+      -- Qualifikationsphase: UV-Nummern laufen über Q1 und Q2 durch -> q1, q2 ergeben Q
+      stufe, kurs = pandoc.text.upper((ordner:gsub('[0-9]+$', ''))), pandoc.text.upper(praefix)
+    else
+      return nil
+    end
+    nr = n
+  else
+    nr = datei:match('^uv([0-9]+)_')
+    if not nr then return nil end
+    stufe, kurs = pandoc.text.upper(ordner), ''
+  end
+  return { stufe = stufe, kurs = kurs, uv = ('%02d'):format(tonumber(nr)) }
+end
+
+-- Kennung aus ab und uv (Strings); ohne ableitbares uv die Angabe ab unverändert.
+local function kennung(ab, uv)
+  ab = (ab or ''):gsub('\194\160', ' '):gsub('%s+', ' '):gsub('^ ', ''):gsub(' $', '')
+  local teile = uv and kennung_teile(uv)
+  local muster = teile and ab ~= '' and kennung_muster()
+  if not muster then return ab end
+  teile.blatt = kennung_blatt(ab)
+  return (muster:gsub('{(%a+)}', function(k) return teile[k] end))
+end
+
+-- Kennung fürs Randfeld als HTML: nach jedem Bindestrich eine Umbruchmöglichkeit (<wbr>), „ L“ bleibt
+-- mit dem Blattteil zusammen (geschütztes Leerzeichen). Nur HTML/PDF; styles/arbeitsblatt.css (.abnr).
+local function kennung_umbruch(k)
+  local teile = pandoc.Inlines{}
+  local rest = (k:gsub(' L$', '\194\160L'))
+  while true do
+    local i = rest:find('-', 1, true)
+    if not i then break end
+    teile:insert(pandoc.Str(rest:sub(1, i)))
+    teile:insert(pandoc.RawInline('html', '<wbr>'))
+    rest = rest:sub(i + 1)
+  end
+  if rest ~= '' then teile:insert(pandoc.Str(rest)) end
+  return teile
+end
+
+-- Fassung: schueler | loesung | lehrkraft (Metadatum fassung); ohne fassung gilt der alte
+-- Schalter loesung (=true -> loesung). Unbekannte Werte: Warnung, Schülerfassung.
+local function Meta(m)
+  local fassung = m.fassung and pandoc.utils.stringify(m.fassung) or (is_true(m.loesung) and 'loesung' or 'schueler')
+  if fassung ~= 'schueler' and fassung ~= 'loesung' and fassung ~= 'lehrkraft' then
+    io.stderr:write('WARNUNG arbeitsblatt.lua: unbekannte fassung „' .. fassung .. '“ (schueler | loesung | lehrkraft)\n')
+    fassung = 'schueler'
+  end
+  loesung = fassung ~= 'schueler'
+  lehrkraft_fassung = fassung == 'lehrkraft'
+  m.fassung = fassung
+  if m.punkte_einheit then einheit = pandoc.utils.stringify(m.punkte_einheit) end
+  formel_umbruch = is_true(m.formel_umbruch)
+  -- Karte zum mehrfachen Gebrauch (schreibraum: karte): Karofelder nicht auf der Karte, sondern auf dem Begleitblatt (::: begleit)
+  karte = m.schreibraum and pandoc.utils.stringify(m.schreibraum) == 'karte'
+  -- Randfeld: Kennung (QGK-UV06-AB01) aus uv und ab, in Lösung und Lehrkraft mit „ L“
+  -- (kennung_html: dieselbe Kennung mit Umbruchmöglichkeiten nach jedem Bindestrich)
+  local k = ''
+  if m.ab then k = kennung(pandoc.utils.stringify(m.ab), m.uv and pandoc.utils.stringify(m.uv)) end
+  -- Individuelle Übung: Teil, Texte aus der Konfiguration, Bezug zum Hauptblatt (vor den Zusätzen „-Ü“ und „ L“)
+  blatt_teil = m.blatt_teil and pandoc.utils.stringify(m.blatt_teil) or 'haupt'
+  if blatt_teil ~= 'haupt' and blatt_teil ~= 'uebung' then
+    io.stderr:write('WARNUNG arbeitsblatt.lua: unbekannter blatt_teil „' .. blatt_teil .. '“ (haupt | uebung)\n')
+    blatt_teil = 'haupt'
+  end
+  ue.text = m.uebung_text
+  if m.uebung_zusatz then ue.zusatz = pandoc.utils.stringify(m.uebung_zusatz) end
+  ue.todo = m.uebung_todo
+  ue.link = m.uebung_link and pandoc.utils.stringify(m.uebung_link) or nil
+  ue.qr = m.uebung_qr and pandoc.utils.stringify(m.uebung_qr) or nil
+  for _, e in ipairs(m.ar_modelle or {}) do
+    local name, link, qr = pandoc.utils.stringify(e):match('^(.-)|(.-)|(.*)$')
+    if name then ar_modelle[name] = { link = link, qr = qr } end
+  end
+  for _, e in ipairs(m.ue_verweise or {}) do
+    local label, a, g = pandoc.utils.stringify(e):match('^(.-)|([%d,]*)|([%d,]*)$')
+    if label then
+      local eintrag = { a = {}, g = {} }
+      for n in a:gmatch('%d+') do eintrag.a[tonumber(n)] = true end
+      for n in g:gmatch('%d+') do eintrag.g[tonumber(n)] = true end
+      ue.verweise[label] = eintrag
+    end
+  end
+  ue.titel = m.titel and pandoc.utils.stringify(m.titel) or ''
+  ue.bezug = k ~= '' and k or (m.ab and pandoc.utils.stringify(m.ab) or '')
+  if blatt_teil == 'uebung' then
+    if m.titel then m.titel = pandoc.MetaInlines(pandoc.Inlines(UE_TITEL .. ': ' .. ue.titel)) end
+    if m.ab then m.ab = pandoc.MetaInlines(pandoc.Inlines(pandoc.utils.stringify(m.ab) .. '-Ü')) end
+    if k ~= '' then k = k .. '-Ü' end
+  end
+  if k ~= '' then
+    k = k .. (loesung and ' L' or '')
+    m.kennung = pandoc.MetaString(k)
+    m.kennung_html = pandoc.MetaInlines(kennung_umbruch(k))
+  end
+  if loesung then
+    local zusatz = lehrkraft_fassung and ' – Lösung für Lehrkräfte' or ' – Lösung'
+    if m.titel then m.titel = pandoc.MetaInlines(pandoc.Inlines(pandoc.utils.stringify(m.titel) .. zusatz)) end
+    if m.ab then m.ab = pandoc.MetaInlines(pandoc.Inlines(pandoc.utils.stringify(m.ab) .. ' L')) end
+    m.loesung = true
+  else
+    m.loesung = nil
+  end
+  m.lehrkraft = lehrkraft_fassung or nil
+  return m
+end
+
+local aufgabe_nr = 0
+local gemeinsam_nr = 0
+
+-- Karoraster als Vektorgrafik: 35 × z Kästchen à 5 mm (Breite w mm, Standard 175), Linien 0,5 pt (0,176 mm) D9D9D9.
+-- Echte Linien statt Hintergrundbild, damit das PDF scharf bleibt.
+function karo_svg(z, w)
+  w = w or 175
+  local h = z * 5
+  local d = {}
+  for x = 0, w, 5 do d[#d + 1] = ('M%d 0V%d'):format(x, h) end
+  for y = 0, h, 5 do d[#d + 1] = ('M0 %dH%d'):format(y, w) end
+  -- 0,1 mm Zuschlag rundum, damit die Randlinien nicht abgeschnitten werden; Bildgröße
+  -- und viewBox wachsen gleich, der Maßstab bleibt exakt 1 Einheit = 1 mm.
+  return ('<svg xmlns="http://www.w3.org/2000/svg" width="%.1fmm" height="%.1fmm" '
+    .. 'viewBox="-0.1 -0.1 %.1f %.1f" style="margin:-0.1mm"><path d="%s" stroke="#D9D9D9" '
+    .. 'stroke-width="0.176" fill="none" stroke-linecap="square"/></svg>')
+    :format(w + 0.2, h + 0.2, w + 0.2, h + 0.2, table.concat(d))
+end
+
+-- ---------------------------------------------------------------- Erarbeitung
+local function is_docx() return FORMAT == 'docx' end
+
+local function xml_esc(t)
+  return (t:gsub('&', '&amp;'):gsub('<', '&lt;'):gsub('>', '&gt;'):gsub('"', '&quot;'))
+end
+
+-- docx: einzellige Tabelle mit Rahmen als OpenXML; der Inhalt (Pandoc-Blöcke) steht zwischen
+-- Anfang und Ende in der Zelle. stil: rahmen ('dashed'|'single'), farbe, fuell, kopffarbe, hoehe_mm
+local function docx_kasten(kopf, inhalt, stil)
+  local twips = 9921 -- 175 mm
+  local rand = ('w:val="%s" w:sz="8" w:space="0" w:color="%s"'):format(stil.rahmen or 'single', stil.farbe or 'A6A6A6')
+  local fuell = stil.fuell and ('<w:shd w:val="clear" w:color="auto" w:fill="%s"/>'):format(stil.fuell) or ''
+  local hoehe = stil.hoehe_mm and ('<w:trPr><w:trHeight w:val="%d" w:hRule="atLeast"/></w:trPr>')
+    :format(math.floor(stil.hoehe_mm * 56.7 + 0.5)) or ''
+  local anfang = ('<w:tbl><w:tblPr><w:tblW w:w="%d" w:type="dxa"/><w:tblBorders><w:top %s/><w:left %s/>'
+    .. '<w:bottom %s/><w:right %s/></w:tblBorders><w:tblCellMar><w:left w:w="108" w:type="dxa"/>'
+    .. '<w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="%d"/></w:tblGrid>'
+    .. '<w:tr>%s<w:tc><w:tcPr><w:tcW w:w="%d" w:type="dxa"/>%s</w:tcPr>')
+    :format(twips, rand, rand, rand, rand, twips, hoehe, twips, fuell)
+  if kopf and kopf ~= '' then
+    anfang = anfang .. ('<w:p><w:r><w:rPr><w:b/><w:color w:val="%s"/></w:rPr><w:t xml:space="preserve">%s</w:t></w:r></w:p>')
+      :format(stil.kopffarbe or '002060', xml_esc(kopf))
+  end
+  local blocks = pandoc.Blocks({ pandoc.RawBlock('openxml', anfang) })
+  blocks:extend(inhalt)
+  -- Zelle muss mit einem Absatz enden; nach der Tabelle ein leerer Absatz als Abstand
+  blocks:insert(pandoc.RawBlock('openxml', '<w:p/></w:tc></w:tr></w:tbl><w:p/>'))
+  return blocks
+end
+
+local function kopfdiv(text, klasse)
+  return pandoc.Div(pandoc.Para(pandoc.Inlines(text)), pandoc.Attr('', { klasse }))
+end
+
+local function freiflaeche(el)
+  local titel = el.attributes.titel or ''
+  local hoehe = tonumber(el.attributes.hoehe or '60') or 60
+  local hinweis = el.attributes.hinweis
+  -- kopf="Allein oder zu zweit": eigener Kopf statt „Gemeinsam an der Tafel“ (Freifläche für selbstständige Arbeit)
+  local kopf = (el.attributes.kopf or 'Gemeinsam an der Tafel') .. (titel ~= '' and (': ' .. titel) or '')
+  -- ::: geruest im Block: Gerüst (Rahmen und Überschriften der Teilbilder) nur in der Schülerfassung
+  local geruest, inhalt_l = pandoc.Blocks({}), pandoc.Blocks({})
+  for _, b in ipairs(el.content) do
+    if b.t == 'Div' and b.classes:includes('geruest') then geruest:extend(b.content) else inhalt_l:insert(b) end
+  end
+  if is_docx() then
+    local inhalt = pandoc.Blocks({})
+    if loesung then
+      inhalt = inhalt_l
+    else
+      if hinweis and hinweis ~= '' then
+        inhalt:insert(pandoc.Para({ pandoc.Emph(pandoc.Inlines(hinweis)) }))
+      end
+      inhalt:extend(geruest)
+    end
+    return docx_kasten(kopf, inhalt, { rahmen = 'dashed', farbe = 'A6A6A6',
+                                       hoehe_mm = (not loesung) and hoehe or nil })
+  end
+  local blocks = pandoc.Blocks({ kopfdiv(kopf, 'freiflaechekopf') })
+  if loesung then
+    blocks:insert(pandoc.Div(inhalt_l, pandoc.Attr('', { 'freiflaecheinhalt' })))
+    return pandoc.Div(blocks, pandoc.Attr(el.identifier, { 'freiflaeche', 'gefuellt' }))
+  end
+  if hinweis and hinweis ~= '' then
+    blocks:insert(pandoc.Div(pandoc.Para(pandoc.Inlines(hinweis)), pandoc.Attr('', { 'freiflaechehinweis' })))
+  end
+  if #geruest > 0 then
+    blocks:insert(pandoc.Div(geruest, pandoc.Attr('', { 'freiflaechegeruest' })))
+  end
+  return pandoc.Div(blocks, pandoc.Attr(el.identifier, { 'freiflaeche' },
+    { style = ('height:%smm'):format(hoehe) }))
+end
+
+-- Absätze, die mit **Schritt n:** beginnen, als Schritt markieren
+local function ist_schritt(b)
+  if (b.t ~= 'Para' and b.t ~= 'Plain') or not b.content[1] or b.content[1].t ~= 'Strong' then return false end
+  return pandoc.utils.stringify(b.content[1]):match('^Schritt') ~= nil
+end
+
+local function beispiel(el)
+  local titel = el.attributes.titel
+  local kopf = 'Beispiel' .. ((titel and titel ~= '') and (': ' .. titel) or '')
+  local inhalt = pandoc.Blocks({})
+  for _, b in ipairs(el.content) do
+    if ist_schritt(b) and not is_docx() then
+      inhalt:insert(pandoc.Div({ b }, pandoc.Attr('', { 'schritt' })))
+    else
+      inhalt:insert(b)
+    end
+  end
+  if is_docx() then
+    return docx_kasten(kopf, inhalt, { rahmen = 'single', farbe = '002060' })
+  end
+  inhalt:insert(1, kopfdiv(kopf, 'beispielkopf'))
+  return pandoc.Div(inhalt, pandoc.Attr(el.identifier, { 'beispiel' }))
+end
+
+-- Wissenssicherung: Kasten mit eingeschlossenem Titel „Wissenssicherung“ (gedecktes Violett), wie das
+-- Beispiel aufgebaut; bleibt auf einer Seite zusammen. Eine eingeschlossene ::: merkkasten wird aufgelöst.
+local function wissenssicherung(el)
+  local inhalt = pandoc.Blocks({})
+  for _, b in ipairs(el.content) do
+    if b.t == 'Div' and b.classes:includes('merkkasten') then inhalt:extend(b.content) else inhalt:insert(b) end
+  end
+  -- titel="…" ersetzt die Kopfzeile, z. B. „Wissenssicherung 2: Alkalimetalle und Erdalkalimetalle“
+  local titel = el.attributes.titel or 'Wissenssicherung'
+  if is_docx() then
+    return docx_kasten(titel, inhalt, { rahmen = 'single', farbe = '7B6A99', fuell = 'F4F1F9',
+                                        kopffarbe = '5B4A7A' })
+  end
+  inhalt:insert(1, kopfdiv(titel, 'wissenssicherungkopf'))
+  return pandoc.Div(inhalt, pandoc.Attr(el.identifier, { 'wissenssicherung' }))
+end
+
+local function lehrkraft(el)
+  if not lehrkraft_fassung then return {} end
+  if is_docx() then
+    return docx_kasten('Für dich als Lehrkraft', el.content,
+      { rahmen = 'single', farbe = 'C9A227', fuell = 'FFF8E5', kopffarbe = '7A5C00' })
+  end
+  el.content:insert(1, kopfdiv('Für dich als Lehrkraft', 'lehrkraftkopf'))
+  return el
+end
+
+local function gemeinsam(el)
+  local kopf = el.attributes.kopf
+  el.attributes.kopf = nil
+  if el.attributes.nummer == 'neu' then
+    gemeinsam_nr = 0
+    el.attributes.nummer = nil
+  end
+  local blocks = pandoc.Blocks({})
+  if kopf ~= 'nein' then
+    blocks:insert(kopfdiv((kopf and kopf ~= '') and kopf or 'Gemeinsam bearbeiten:', 'aufgabenkopf'))
+  end
+  for _, b in ipairs(el.content) do
+    if b.t == 'OrderedList' then
+      if is_docx() then
+        -- Word kennt keine Nummern „G1“: Nummer als Text vor den ersten Absatz
+        for _, item in ipairs(b.content) do
+          gemeinsam_nr = gemeinsam_nr + 1
+          local nr = pandoc.Strong(pandoc.Inlines('G' .. gemeinsam_nr .. '.'))
+          local first = item[1]
+          if first and (first.t == 'Para' or first.t == 'Plain') then
+            first.content:insert(1, pandoc.Space())
+            first.content:insert(1, nr)
+          else
+            blocks:insert(pandoc.Para({ nr }))
+          end
+          blocks:extend(item)
+        end
+      else
+        b.listAttributes = pandoc.ListAttributes(gemeinsam_nr + 1, 'Decimal', 'Period')
+        gemeinsam_nr = gemeinsam_nr + #b.content
+        blocks:insert(b)
+      end
+    else
+      blocks:insert(b)
+    end
+  end
+  el.content = blocks
+  return el
+end
+
+-- Tipp auf dem Kopf: Die Lernenden lesen ihn erst, wenn sie das Blatt drehen (Drehung und Farbe im CSS).
+local function tipp(el)
+  if FORMAT:match('html') then
+    return pandoc.Div({ pandoc.Div(el.content, pandoc.Attr('', { 'tipptext' })) },
+                      pandoc.Attr(el.identifier, { 'tipp' }))
+  end
+  return el
+end
+
+local function luecke(el)
+  local wort = pandoc.utils.stringify(el.content)
+  if loesung then
+    el.classes:insert('geloest')
+    el.attributes.breite = nil
+    el.content = { pandoc.Underline(el.content) }
+    return el
+  end
+  local n = utf8.len(wort) or #wort
+  if is_docx() then
+    return pandoc.Str(('_'):rep(math.max(8, math.floor(n * 1.6 + 4))))
+  end
+  local breite = el.attributes.breite or ('%.1fem'):format(math.max(4, n * 0.75 + 2))
+  el.attributes.breite = nil
+  el.attributes.style = 'width:' .. breite
+  el.content = { pandoc.Str('\u{00A0}') }
+  return el
+end
+
+-- Kompetenzcheck mit ampel="sicher, unsicher, noch nicht": jede Checkliste (`- [ ] Ich kann …`)
+-- wird eine Tabelle mit dem Text links und je einem Kästchen pro Stufe (Kopfzeile = Stufen).
+function ampel_tabelle(blocks, ampel)
+  local stufen = {}
+  for s in ampel:gmatch('[^,]+') do stufen[#stufen + 1] = s:match('^%s*(.-)%s*$') end
+  local function kaestchen()
+    if FORMAT:match('html') then
+      return { pandoc.Plain({ pandoc.RawInline('html', '<span class="ampelbox"></span>') }) }
+    end
+    return { pandoc.Plain(pandoc.Inlines('\u{2610}')) }
+  end
+  local aus = pandoc.Blocks({})
+  for _, b in ipairs(blocks) do
+    local ist_check = b.t == 'BulletList'
+    if ist_check then
+      for _, item in ipairs(b.content) do
+        local p = item[1]
+        if not (p and (p.t == 'Plain' or p.t == 'Para') and p.content[1] and p.content[1].t == 'Str'
+                and (p.content[1].text == '\u{2610}' or p.content[1].text == '\u{2612}')) then
+          ist_check = false
+        end
+      end
+    end
+    if ist_check then
+      local breiten, ausr = { 1 - 0.1 * #stufen }, { 'AlignLeft' }
+      local kopf = { { pandoc.Plain(pandoc.Inlines('')) } }
+      for _, s in ipairs(stufen) do
+        breiten[#breiten + 1] = 0.1
+        ausr[#ausr + 1] = 'AlignCenter'
+        kopf[#kopf + 1] = { pandoc.Plain(pandoc.Inlines(s)) }
+      end
+      local zeilen = {}
+      for _, item in ipairs(b.content) do
+        local inl = pandoc.Inlines(item[1].content)
+        inl:remove(1)
+        if inl[1] and inl[1].t == 'Space' then inl:remove(1) end
+        -- Verweis (→ AB 02, …) in eine eigene Zeile: Zeilenumbruch statt des Leerzeichens vor dem Pfeil
+        for k = 2, #inl do
+          if inl[k].t == 'Str' and inl[k].text:sub(1, 3) == '\u{2192}' and inl[k - 1].t == 'Space' then
+            inl[k - 1] = pandoc.LineBreak()
+            break
+          end
+        end
+        local z = { { pandoc.Plain(inl) } }
+        for _ = 1, #stufen do z[#z + 1] = kaestchen() end
+        zeilen[#zeilen + 1] = z
+      end
+      aus:insert(pandoc.utils.from_simple_table(pandoc.SimpleTable({}, ausr, breiten, kopf, zeilen)))
+    else
+      aus:insert(b)
+    end
+  end
+  return aus
+end
+
+local function abbildung_todo(el)
+  if el.attributes.ersetzt and el.attributes.ersetzt ~= '' then return {} end
+  local fassung = lehrkraft_fassung and 'lehrkraft' or (loesung and 'loesung' or 'schueler')
+  local liste = ' ' .. (el.attributes.fassungen or 'schueler loesung lehrkraft') .. ' '
+  if not liste:find(' ' .. fassung .. ' ', 1, true) then return {} end
+  local titel = el.attributes.titel or ''
+  local text = 'Abbildung folgt' .. (titel ~= '' and (': ' .. titel) or '')
+  local hoehe = tonumber(el.attributes.hoehe or '50') or 50
+  if is_docx() then
+    return docx_kasten(text, pandoc.Blocks({ pandoc.Para({}) }),
+      { rahmen = 'dashed', farbe = 'A6A6A6', kopffarbe = '7F7F7F', hoehe_mm = hoehe })
+  end
+  return pandoc.Div({ pandoc.Para(pandoc.Inlines(text)) },
+    pandoc.Attr(el.identifier, { 'abbildung-folgt' }, { style = ('min-height: %dmm;'):format(hoehe) }))
+end
+
+-- ::: abbildung-beschreibung: bleibende Beschreibung eines gezeichneten Bilds (docs/abbildungen/abbildung-todo.md).
+-- PDF und docx zeigen sie nicht; im HTML steht sie verborgen (hidden) mit id, titel und modell als data-Attribute,
+-- damit die Website maschinenlesbar beschreibt, was das Bild zeigt. Nur in den Fassungen aus fassungen=.
+local function abbildung_beschreibung(el)
+  local fassung = lehrkraft_fassung and 'lehrkraft' or (loesung and 'loesung' or 'schueler')
+  local liste = ' ' .. (el.attributes.fassungen or 'schueler loesung lehrkraft') .. ' '
+  if is_docx() or not liste:find(' ' .. fassung .. ' ', 1, true) then return {} end
+  -- Attribute als Liste, damit die Reihenfolge im HTML fest ist (deterministischer Export)
+  local attr = {}
+  local id = el.identifier ~= '' and el.identifier or el.attributes.id
+  if id then table.insert(attr, { 'data-id', id }) end
+  for _, k in ipairs({ 'titel', 'modell', 'geruest' }) do
+    if el.attributes[k] then table.insert(attr, { 'data-' .. k, el.attributes[k] }) end
+  end
+  table.insert(attr, { 'lang', 'en' })
+  table.insert(attr, { 'hidden', 'hidden' })
+  -- Zeilen der Beschreibung bleiben Zeilen (Felder TYPE, PURPOSE … je auf einer eigenen Zeile)
+  local inhalt = el.content:walk({ SoftBreak = function() return pandoc.LineBreak() end })
+  return pandoc.Div(inhalt, pandoc.Attr('', { 'abbildung-beschreibung' }, attr))
+end
+
+-- Medien im Allgemeinen (Lehrkraft 15.12.2026); gleiche Liste wie ARTEN in tools/medien_todos.py
+local MEDIEN_ARTEN = { video = 'Video', animation = 'Animation', audio = 'Audio', simulation = 'Simulation',
+  interaktiv = 'Interaktiver Inhalt', modell = '3D-Modell', foto = 'Foto', grafik = 'Grafik', quelle = 'Quelle' }
+
+-- ::: {.ar-modell modell=<Name>}: Text für die Lernenden, dazu Link und QR-Code zum USDZ (AR Quick Look), als ::: qr
+local function ar_modell(el)
+  local name = el.attributes.modell or ''
+  local eintrag = ar_modelle[name]
+  local inhalt = pandoc.Blocks(el.content)
+  if not eintrag then
+    io.stderr:write('WARNUNG arbeitsblatt.lua: AR-Modell „' .. name .. '“ ohne Link (Metadatum ar_modelle, tools/ar_modelle.py)\n')
+    return pandoc.Div(inhalt, pandoc.Attr('', { 'ar-modell' }))
+  end
+  inhalt:insert(pandoc.Para({ pandoc.Link(pandoc.Inlines((eintrag.link:gsub('^https?://', ''))), eintrag.link) }))
+  if eintrag.qr ~= '' then
+    inhalt:insert(pandoc.Para({ pandoc.Image({}, eintrag.qr, '', pandoc.Attr('', {}, { width = '20mm' })) }))
+  end
+  return pandoc.Div(inhalt, pandoc.Attr('', { 'qr', 'ar-modell' }, { modell = name }))
+end
+
+-- ::: medien-todo: vorgemerktes Medium (docs/medien/medien-todo.md), nur in der Fassung Lehrkraft
+local function medien_todo(el)
+  if not lehrkraft_fassung then return {} end
+  local a = el.attributes
+  local art = MEDIEN_ARTEN[a.art or 'video'] or (a.art or 'Medium')
+  local kopf = art .. ' gesucht (noch nicht freigegeben)'
+  local inhalt = pandoc.Blocks({})
+  local zeile = pandoc.Inlines({})
+  if a.zweck and a.zweck ~= '' then
+    zeile:insert(pandoc.Strong(pandoc.Inlines('Zweck:'))); zeile:insert(pandoc.Space()); zeile:extend(pandoc.Inlines(a.zweck))
+  end
+  if a.einsatz and a.einsatz ~= '' then
+    if #zeile > 0 then zeile:insert(pandoc.Str('.')); zeile:insert(pandoc.Space()) end
+    zeile:insert(pandoc.Strong(pandoc.Inlines('Einsatz:'))); zeile:insert(pandoc.Space()); zeile:extend(pandoc.Inlines(a.einsatz))
+  end
+  if #zeile > 0 then zeile:insert(pandoc.Str('.')) end
+  if #zeile > 0 then inhalt:insert(pandoc.Para(zeile)) end
+  local vorschlaege = 0
+  for _, b in ipairs(el.content) do
+    if b.t == 'OrderedList' then
+      local items = {}
+      for _, item in ipairs(b.content) do
+        -- Zeilen des Eintrags: 1. <URL>, dann „Titel: …“, „Kanal: …“, „Dauer: …“, „Hinweis: …“ (SoftBreak trennt)
+        local zeilen, akt = {}, pandoc.Inlines({})
+        for _, blk in ipairs(item) do
+          if blk.t == 'Plain' or blk.t == 'Para' then
+            for _, x in ipairs(blk.content) do
+              if x.t == 'SoftBreak' or x.t == 'LineBreak' then zeilen[#zeilen + 1] = akt; akt = pandoc.Inlines({})
+              else akt:insert(x) end
+            end
+            zeilen[#zeilen + 1] = akt; akt = pandoc.Inlines({})
+          end
+        end
+        local url = zeilen[1] and pandoc.utils.stringify(zeilen[1]):match('^%s*(.-)%s*$') or ''
+        local feld = {}
+        for k = 2, #zeilen do
+          local t = pandoc.utils.stringify(zeilen[k])
+          local name, wert = t:match('^%s*(%a+):%s*(.-)%s*$')
+          if name then feld[name] = wert end
+        end
+        local titel, kanal, dauer = feld.Titel or url, feld.Kanal or '', feld.Dauer or ''
+        local rest = {}
+        if feld.Hinweis and feld.Hinweis ~= '' then rest[1] = feld.Hinweis end
+        local inl = pandoc.Inlines({})
+        inl:insert(pandoc.Strong(pandoc.Inlines(titel)))
+        local angaben = {}
+        if kanal ~= '' then angaben[#angaben + 1] = kanal end
+        if dauer ~= '' then angaben[#angaben + 1] = dauer .. ' min' end
+        if #angaben > 0 then inl:insert(pandoc.Space()); inl:extend(pandoc.Inlines('(' .. table.concat(angaben, ', ') .. ')')) end
+        if #rest > 0 then inl:insert(pandoc.Str(';')); inl:insert(pandoc.Space()); inl:extend(pandoc.Inlines(table.concat(rest, '; '))) end
+        inl:insert(pandoc.LineBreak())
+        inl:insert(pandoc.Link(pandoc.Inlines(url), url))
+        items[#items + 1] = { pandoc.Plain(inl) }
+        vorschlaege = vorschlaege + 1
+      end
+      inhalt:insert(pandoc.OrderedList(items))
+    else
+      inhalt:insert(b)
+    end
+  end
+  local id = el.identifier or ''
+  inhalt:insert(pandoc.Para(pandoc.Inlines((vorschlaege > 0 and 'Freigabe auf der Seite „Medien freigeben“ der Website. ' or '')
+    .. 'Kennung: ' .. id)))
+  if is_docx() then
+    return docx_kasten(kopf, inhalt, { rahmen = 'dashed', farbe = 'C9A227', fuell = 'FFF8E5', kopffarbe = '7A5C00' })
+  end
+  inhalt:insert(1, kopfdiv(kopf, 'lehrkraftkopf'))
+  return pandoc.Div(inhalt, pandoc.Attr('medien-' .. id, { 'lehrkraft', 'medien-todo' }))
+end
+
+local function Div(el)
+  local c = el.classes
+  if c:includes('abbildung-todo') then return abbildung_todo(el) end
+  if c:includes('abbildung-beschreibung') then return abbildung_beschreibung(el) end
+  if c:includes('medien-todo') then return medien_todo(el) end
+  if c:includes('ar-modell') then return ar_modell(el) end
+  if c:includes('loesung') and not loesung then return {} end
+  -- ::: schueler: Inhalt nur in der Schülerfassung (z. B. Bild mit Lücken statt der fertigen Lösung)
+  if c:includes('schueler') then
+    if loesung then return {} end
+    return el.content
+  end
+  if c:includes('freiflaeche') then return freiflaeche(el) end
+  if c:includes('beispiel') then return beispiel(el) end
+  if c:includes('wissenssicherung') then return wissenssicherung(el) end
+  if c:includes('lehrkraft') then return lehrkraft(el) end
+  if c:includes('gemeinsam') then return gemeinsam(el) end
+  if c:includes('tipp') then return tipp(el) end
+  if c:includes('erwartungshorizont') then
+    if not loesung then return {} end
+    el.content:insert(1, pandoc.Para({ pandoc.Strong(pandoc.Inlines('Erwartungshorizont')) }))
+    -- Spaltenbreiten der Tabelle: Teil, AFB, BE schmal (je 8 %), Text teilt sich den Rest
+    el = el:walk({ Table = function(t)
+      local kopf = t.head.rows[1]
+      if not kopf then return nil end
+      local schmal, n = {}, #t.colspecs
+      for i, zelle in ipairs(kopf.cells) do
+        local k = pandoc.utils.stringify(zelle.contents):lower()
+        schmal[i] = (k == 'teil' or k == 'afb' or k == 'be')
+      end
+      local anz = 0
+      for i = 1, n do if schmal[i] then anz = anz + 1 end end
+      if anz == 0 or anz == n then return nil end
+      for i = 1, n do
+        t.colspecs[i] = { t.colspecs[i][1], schmal[i] and 0.08 or (1 - 0.08 * anz) / (n - anz) }
+      end
+      return t
+    end })
+    if not el.classes:includes('loesung') then el.classes:insert('loesung') end
+    return el
+  end
+  if c:includes('kompetenzcheck') then
+    local titel = el.attributes.titel or 'Kompetenzcheck'
+    local satz = el.attributes.satz or 'Wiederhole, was du nicht ankreuzen kannst, mit den genannten Aufgaben.'
+    local ampel = el.attributes.ampel
+    el.attributes.titel, el.attributes.satz, el.attributes.ampel = nil, nil, nil
+    if ampel and ampel ~= '' then el.content = ampel_tabelle(el.content, ampel) end
+    if satz ~= '' then
+      -- „|“ im Satz trennt Zeilen (Zeilenumbruch im Absatz)
+      local inl = pandoc.Inlines({})
+      for teil in (satz .. '|'):gmatch('(.-)|') do
+        teil = teil:match('^%s*(.-)%s*$')
+        if teil ~= '' then
+          if #inl > 0 then inl:insert(pandoc.LineBreak()) end
+          inl:extend(pandoc.Inlines(teil))
+        end
+      end
+      el.content:insert(1, pandoc.Para(inl))
+    end
+    el.content:insert(1, pandoc.Div(pandoc.Para(pandoc.Inlines(titel)),
+                                    pandoc.Attr('', { 'kompetenzcheckkopf' })))
+    return el
+  end
+  if c:includes('karo') then
+    if loesung then return {} end
+    if karte and blatt_teil == 'haupt' then return {} end   -- Karte: Karofelder stehen auf dem Begleitblatt
+    local z = tonumber(el.attributes.zeilen or '3') or 3
+    -- breite=<mm> (Vielfaches von 5, höchstens 175), z. B. 140 für ein Karofeld neben einem QR-Code
+    local b = tonumber(el.attributes.breite or '175') or 175
+    b = math.max(5, math.min(175, math.floor(b / 5) * 5))
+    el.attributes.zeilen = nil
+    el.attributes.breite = nil
+    if FORMAT:match('html') then
+      el.content = { pandoc.RawBlock('html', karo_svg(z, b)) }
+    end
+    return el
+  end
+  if c:includes('entsorgung') then
+    local first = el.content[1]
+    if first and (first.t == 'Para' or first.t == 'Plain') then
+      first.content:insert(1, pandoc.Space())
+      first.content:insert(1, pandoc.Strong(pandoc.Inlines('Entsorgung:')))
+    end
+    return el
+  end
+  if c:includes('wortspeicher') then
+    local first = el.content[1]
+    if first and (first.t == 'Para' or first.t == 'Plain') then
+      first.content:insert(1, pandoc.Space())
+      first.content:insert(1, pandoc.Strong(pandoc.Inlines('Wortspeicher:')))
+    end
+    return el
+  end
+  if c:includes('aufgaben') then
+    local blocks = pandoc.Blocks({})
+    local kopf = el.attributes.kopf
+    el.attributes.kopf = nil
+    if el.attributes.nummer == 'neu' then
+      aufgabe_nr = 0
+      el.attributes.nummer = nil
+    end
+    if kopf ~= 'nein' then
+      local text = (kopf and kopf ~= '') and kopf or 'Bearbeite folgende Aufgaben:'
+      blocks:insert(pandoc.Div(pandoc.Para(pandoc.Inlines(text)),
+                               pandoc.Attr('', { 'aufgabenkopf' })))
+    end
+    for _, b in ipairs(el.content) do
+      if b.t == 'OrderedList' then
+        b.listAttributes = pandoc.ListAttributes(aufgabe_nr + 1, 'Decimal', 'Period')
+        aufgabe_nr = aufgabe_nr + #b.content
+      end
+      blocks:insert(b)
+    end
+    el.content = blocks
+    return el
+  end
+end
+
+-- 4.15 Abbildung: „Abbildung n:“ am Anfang der Bildunterschrift fett
+local function Figure(el)
+  local cap = el.caption and el.caption.long and el.caption.long[1]
+  if not cap or not cap.content then return nil end
+  local il = cap.content
+  if #il >= 3 and il[1].t == 'Str' and il[1].text == 'Abbildung' and il[2].t == 'Space'
+     and il[3].t == 'Str' and il[3].text:match('^%d+:$') then
+    local label = pandoc.Strong({ il[1], il[2], il[3] })
+    il:remove(1); il:remove(1); il:remove(1)
+    il:insert(1, label)
+    cap.content = il
+    return el
+  end
+end
+
+local function Span(el)
+  if el.classes:includes('loesung') and not loesung then return {} end
+  if el.classes:includes('luecke') then return luecke(el) end
+  if el.classes:includes('punkte') then
+    el.content = pandoc.Inlines('(' .. pandoc.utils.stringify(el.content) .. ' ' .. einheit .. ')')
+    return el
+  end
+end
+
+-- Tests: Punktsumme vorab zählen (alle [n]{.punkte}), dann den Testkopf füllen.
+local punkte_summe = 0
+local function zaehle_punkte(doc)
+  doc:walk({ Span = function(el)
+    if el.classes:includes('punkte') then
+      local n = tonumber((pandoc.utils.stringify(el.content):gsub(',', '.')))
+      if n then punkte_summe = punkte_summe + n
+      else io.stderr:write('WARNUNG arbeitsblatt.lua: Punkte keine Zahl: ' .. pandoc.utils.stringify(el.content) .. '\n') end
+    end
+  end })
+end
+
+local function zahl(n)
+  return (n == math.floor(n)) and tostring(math.floor(n)) or (tostring(n):gsub('%.', ','))
+end
+
+local function Testkopf(el)
+  if not el.classes:includes('testkopf') then return nil end
+  local soll = tonumber(el.attributes.punkte or '')
+  if soll and soll ~= punkte_summe then
+    io.stderr:write(('WARNUNG arbeitsblatt.lua: Testkopf punkte=%s, Summe der Aufgaben %s\n')
+      :format(zahl(soll), zahl(punkte_summe)))
+  end
+  local function zelle(t) return { pandoc.Plain(pandoc.Inlines(t)) } end
+  local tab = pandoc.utils.from_simple_table(pandoc.SimpleTable(
+    {}, { 'AlignLeft', 'AlignLeft', 'AlignLeft', 'AlignLeft' }, { 0.4, 0.16, 0.26, 0.18 }, {},
+    { { zelle('Name:'), zelle('Gruppe: ' .. (el.attributes.gruppe or '')),
+        zelle((einheit == 'BE' and 'BE:' or 'Punkte:') .. ('\u{00A0}'):rep(10) .. 'von ' .. zahl(punkte_summe)), zelle('Note:') } }))
+  return pandoc.Div({ tab }, pandoc.Attr('', { 'testkopf' }))
+end
+
+-- Lange Formel (TeX nach mhchem.lua) auf oberster Ebene nach „+“ und nach Reaktionspfeilen in mehrere Formeln teilen,
+-- damit der Browser dort umbrechen kann (MathML bricht in Chromium nicht um). Nur mit formel_umbruch, nur HTML.
+local PFEILE = { '\\longrightarrow', '\\rightleftharpoons', '\\longleftarrow', '\\longleftrightarrow' }
+local function Math(el)
+  if not formel_umbruch or el.mathtype ~= 'InlineMath' or not FORMAT:match('html') then return nil end
+  local s = el.text
+  local sichtbar = s:gsub('\\%a+', ''):gsub('[{}_^%s]', '')
+  if utf8.len(sichtbar) == nil or utf8.len(sichtbar) <= 30 then return nil end
+  local innen = s:match('^{(.*)}$')
+  if innen then   -- äußere Klammer nur entfernen, wenn sie die ganze Formel umfasst
+    local tiefe = 0
+    for i = 1, #innen do
+      local c = innen:sub(i, i)
+      if c == '{' then tiefe = tiefe + 1 elseif c == '}' then tiefe = tiefe - 1 end
+      if tiefe < 0 then innen = nil break end
+    end
+    if innen then s = innen end
+  end
+  local teile, start, tiefe = {}, 1, 0
+  for i = 1, #s do
+    local c = s:sub(i, i)
+    if c == '{' then tiefe = tiefe + 1
+    elseif c == '}' then tiefe = tiefe - 1
+    elseif c == ' ' and tiefe == 0 then
+      local davor = s:sub(start, i - 1)
+      local schnitt = davor:match('%+$') ~= nil
+      for _, p in ipairs(PFEILE) do
+        if davor:match(p .. '$') then schnitt = true end
+      end
+      if schnitt and s:sub(i + 1):match('%S') then
+        teile[#teile + 1] = davor
+        start = i + 1
+      end
+    end
+  end
+  if #teile == 0 then return nil end
+  teile[#teile + 1] = s:sub(start)
+  local aus = pandoc.Inlines({})
+  for k, t in ipairs(teile) do
+    if k > 1 then aus:insert(pandoc.Space()) end
+    aus:insert(pandoc.Math('InlineMath', '{' .. t .. '}'))
+  end
+  return aus
+end
+
+-- ---------------------------------------------------------------- Individuelle Übung als eigenes Blatt
+-- Erkennung wie ist_ue_kopf/ist_ue_div in tools/pruefe_verweise.py (nur oberste Ebene).
+local function norm_text(t)
+  return (t:gsub('\194\160', ' '):gsub('%s+', ' '):gsub('^ ', ''))
+end
+
+local function beginnt_ue(t) return norm_text(t):sub(1, #UE_TITEL) == UE_TITEL end
+
+local function ist_ue_kopf(h)
+  return h.classes:includes('individuell') or beginnt_ue(pandoc.utils.stringify(h.content))
+end
+
+local function ist_ue_div(d)
+  return d.classes:includes('individuell')
+    or (d.classes:includes('aufgaben') and beginnt_ue(d.attributes.kopf or ''))
+end
+
+-- Verweise in Checklisten (→ AB 03, Aufgabe 5; …): steht die Aufgabe auf einem Ü-Blatt (ue_verweise), „(Ü-Blatt)“ anhängen.
+local function verweis_zusatz(teil)
+  local t = norm_text(pandoc.utils.stringify(teil)):gsub('\226\128\147', '-'):gsub('%s+$', '')
+  local label, g, von, bis = t:match('^(.-), Aufgabe (G?)(%d+)%-?G?(%d*)$')
+  local e = label and ue.verweise[label]
+  if not e then return nil end
+  von = tonumber(von)
+  bis = tonumber(bis) or von
+  local menge = g == 'G' and e.g or e.a
+  local n, n_ue = 0, 0
+  for k = von, bis do
+    n = n + 1
+    if menge[k] then n_ue = n_ue + 1 end
+  end
+  if n > 0 and n_ue == n then return '(' .. ue.zusatz .. ')' end
+  if n_ue > 0 then return '(teils ' .. ue.zusatz .. ')' end
+  return nil
+end
+
+local function verweise_markieren(inl)
+  local start
+  for i, x in ipairs(inl) do
+    if x.t == 'Str' and x.text:sub(1, 3) == '\226\134\146' then start = i break end
+  end
+  if not start then return nil end
+  local aus = pandoc.Inlines({})
+  for i = 1, start do aus:insert(inl[i]) end
+  local teil = pandoc.Inlines({})
+  local function abschliessen(semikolon)
+    local z = verweis_zusatz(teil)
+    aus:extend(teil)
+    if z then
+      aus:insert(pandoc.Space())
+      aus:insert(pandoc.Str(z))
+    end
+    if semikolon then aus:insert(pandoc.Str(';')) end
+    teil = pandoc.Inlines({})
+  end
+  for i = start + 1, #inl do
+    local x = inl[i]
+    if x.t == 'Str' and x.text:sub(-1) == ';' then
+      if #x.text > 1 then teil:insert(pandoc.Str(x.text:sub(1, -2))) end
+      abschliessen(true)
+    else
+      teil:insert(x)
+    end
+  end
+  abschliessen(false)
+  return aus
+end
+
+-- Vor den Bausteinen: Teile der individuellen Übung in Div.ue-teil fassen (die Bausteine zählen darin weiter wie sonst),
+-- Verweise auf Ü-Aufgaben in Checklisten markieren.
+local function ue_markieren(doc)
+  local aus, gruppe, ebene = pandoc.Blocks({}), nil, nil
+  local function schliessen()
+    if gruppe then aus:insert(gruppe) end
+    gruppe = nil
+  end
+  for _, b in ipairs(doc.blocks) do
+    local im = false
+    if b.t == 'Header' then
+      if ebene and b.level <= ebene then ebene = nil; schliessen() end
+      if not ebene and ist_ue_kopf(b) then
+        ebene = b.level
+        schliessen()
+        -- automatisch erkannte Überschrift „Individuelle Übung“: entfällt auf dem Ü-Blatt (steht dort im Titel)
+        if not b.classes:includes('individuell') then b.attributes['ue-kopf'] = 'ja' end
+      end
+    end
+    if ebene then
+      im = true
+    elseif b.t == 'Div' and ist_ue_div(b) then
+      im = true
+      schliessen()
+    end
+    if im then
+      gruppe = gruppe or pandoc.Div({}, pandoc.Attr('', { 'ue-teil' }))
+      gruppe.content:insert(b)
+      if not ebene then schliessen() end
+    else
+      schliessen()
+      aus:insert(b)
+    end
+  end
+  schliessen()
+  doc.blocks = aus
+  if next(ue.verweise) then
+    doc = doc:walk({ BulletList = function(bl)
+      for _, item in ipairs(bl.content) do
+        local p = item[1]
+        if p and (p.t == 'Plain' or p.t == 'Para') and p.content[1] and p.content[1].t == 'Str'
+           and (p.content[1].text == '\u{2610}' or p.content[1].text == '\u{2612}') then
+          local neu = verweise_markieren(p.content)
+          if neu then p.content = neu end
+        end
+      end
+      return bl
+    end })
+  end
+  return doc
+end
+
+-- Nummern der Aufgaben (direkte Listen in ::: aufgaben) in den Blöcken, nach dem Durchlauf der Bausteine
+local function aufgaben_nummern(blocks)
+  local nr = {}
+  pandoc.Div(blocks):walk({ Div = function(d)
+    if d.classes:includes('aufgaben') then
+      for _, x in ipairs(d.content) do
+        if x.t == 'OrderedList' then
+          local s = x.listAttributes.start or 1
+          for k = 0, #x.content - 1 do nr[#nr + 1] = s + k end
+        end
+      end
+    end
+  end })
+  table.sort(nr)
+  return nr
+end
+
+-- „Aufgabe 5“, „Aufgaben 5 und 6“, „Aufgaben 5 bis 7“, „Aufgaben 5, 7 und 9“
+local function nummern_text(nr)
+  if #nr == 0 then return 'Die Aufgaben' end
+  if #nr == 1 then return 'Aufgabe ' .. nr[1] end
+  local lueckenlos = true
+  for i = 2, #nr do if nr[i] ~= nr[i - 1] + 1 then lueckenlos = false end end
+  if lueckenlos and #nr > 2 then return 'Aufgaben ' .. nr[1] .. ' bis ' .. nr[#nr] end
+  local t = {}
+  for i = 1, #nr - 1 do t[#t + 1] = tostring(nr[i]) end
+  return 'Aufgaben ' .. table.concat(t, ', ') .. ' und ' .. nr[#nr]
+end
+
+local function meta_inlines(v, standard)
+  if v == nil then return pandoc.Inlines(standard) end
+  if type(v) == 'string' then return pandoc.Inlines(v) end
+  if v.t == 'MetaBlocks' or (type(v) == 'table' and v[1] and v[1].t == 'Para') then
+    return pandoc.utils.blocks_to_inlines(v)
+  end
+  return pandoc.Inlines(v)
+end
+
+-- Kasten der individuellen Übung (Stil wie ::: infokasten, mit Kopfzeile)
+local function ue_kasten(inhalt, mit_qr)
+  local kopf = UE_TITEL .. ' (freiwillig)'
+  if is_docx() then
+    return docx_kasten(kopf, inhalt, { rahmen = 'single', farbe = 'A6A6A6', fuell = 'F2F2F2', kopffarbe = '002060' })
+  end
+  inhalt:insert(1, kopfdiv(kopf, 'uebungkopf'))
+  local klassen = { 'uebungskasten' }
+  if mit_qr then klassen[#klassen + 1] = 'qr' end
+  return pandoc.Blocks({ pandoc.Div(inhalt, pandoc.Attr('', klassen)) })
+end
+
+local UE_STANDARD_TEXT = 'Die Blätter für die individuelle Übung liegen im Kursverlauf.'
+
+local function ue_aufteilen(doc)
+  local teile = {}
+  for _, b in ipairs(doc.blocks) do
+    if b.t == 'Div' and b.classes:includes('ue-teil') then teile[#teile + 1] = b end
+  end
+  local alle = pandoc.Blocks({})
+  for _, t in ipairs(teile) do alle:extend(t.content) end
+  local nr = aufgaben_nummern(alle)
+  if blatt_teil == 'uebung' then
+    if #teile == 0 then
+      io.stderr:write('WARNUNG arbeitsblatt.lua: blatt_teil=uebung, aber das Blatt hat keine individuelle Übung\n')
+    end
+    local bezug = ue.bezug ~= '' and ('Arbeitsblatt ' .. ue.bezug) or 'Arbeitsblatt'
+    local text = 'Freiwillige Übung zum ' .. bezug .. (ue.titel ~= '' and (' „' .. ue.titel .. '“') or '')
+      .. ': für alle, die mehr üben oder sich vertiefen möchten. Die Nummern der Aufgaben laufen wie im Arbeitsblatt weiter ('
+      .. nummern_text(nr) .. '). Kontrolliere deine Lösungen mit der Lösung zu diesem Blatt.'
+    local aus = ue_kasten(pandoc.Blocks({ pandoc.Para(pandoc.Inlines(text)) }), false)
+    for _, t in ipairs(teile) do
+      for _, b in ipairs(t.content) do
+        if not (b.t == 'Header' and b.attributes['ue-kopf']) then aus:insert(b) end
+      end
+    end
+    doc.blocks = aus
+    return doc
+  end
+  if #teile == 0 then return nil end
+  local aus, gesetzt = pandoc.Blocks({}), false
+  for _, b in ipairs(doc.blocks) do
+    if b.t == 'Div' and b.classes:includes('ue-teil') then
+      if not gesetzt then
+        gesetzt = true
+        local satz = pandoc.Inlines(nummern_text(nr) .. (#nr == 1 and ' steht' or ' stehen') .. ' auf einem eigenen Blatt, '
+          .. 'freiwillig für alle, die mehr üben oder sich vertiefen möchten.')
+        satz:insert(pandoc.Space())
+        satz:extend(meta_inlines(ue.text, UE_STANDARD_TEXT))
+        local inhalt = pandoc.Blocks({ pandoc.Para(satz) })
+        local mit_qr = ue.link and ue.link ~= ''
+        if mit_qr then
+          inhalt:insert(pandoc.Para({ pandoc.Link(pandoc.Inlines((ue.link:gsub('^https?://', ''))), ue.link) }))   -- Anzeige ohne https://
+          if ue.qr and ue.qr ~= '' then
+            inhalt:insert(pandoc.Para({ pandoc.Image({}, ue.qr, '', pandoc.Attr('', {}, { width = '25mm' })) }))
+          end
+        end
+        aus:extend(ue_kasten(inhalt, mit_qr))
+        if ue.todo then
+          local todo = meta_inlines(ue.todo, '')
+          if #todo > 0 then
+            todo:insert(1, pandoc.Space())
+            todo:insert(1, pandoc.Strong(pandoc.Inlines('ToDo:')))
+            local lk = lehrkraft(pandoc.Div({ pandoc.Para(todo) }, pandoc.Attr('', { 'lehrkraft', 'uebung-todo' })))
+            if lk.t == 'Div' then aus:insert(lk) else aus:extend(lk) end
+          end
+        end
+      end
+    else
+      aus:insert(b)
+    end
+  end
+  doc.blocks = aus
+  return doc
+end
+
+-- Begleitblatt zu einer Karte (Lehrkraft 10.12.2026): ::: {.begleit karte="blaetter/…/AB02_….md"} wird durch die Aufgaben
+-- (::: aufgaben, ::: gemeinsam) des Hauptblatts der Karte ersetzt, ohne individuelle Übung und ohne Tipps; Karofelder und
+-- Fachfilter aus fach.yaml (Liste `fachfilter:`, Pfade relativ zur Repo-Wurzel; tools/fach.py), gelesen mit Pandocs YAML-Leser
+local function fachfilter()
+  local f = io.open(fach_pfad('fach.yaml'), 'r')
+  if not f then return {} end
+  local text = f:read('a')
+  f:close()
+  local liste = {}
+  for _, x in ipairs(pandoc.read('---\n' .. text .. '\n---\n', 'markdown').meta.fachfilter or {}) do
+    table.insert(liste, pandoc.utils.stringify(x))
+  end
+  return liste
+end
+
+-- Lösungen bleiben (die Karte selbst zeigt mit schreibraum: karte keine Karofelder). Pfad relativ zur Repo-Wurzel.
+local function begleit_aufgaben(pfad)
+  local f = io.open(fach_pfad(pfad), 'r')
+  if not f then
+    io.stderr:write('FEHLER arbeitsblatt.lua: Begleitblatt: Karte ' .. pfad .. ' nicht gefunden\n')
+    return pandoc.Blocks({})
+  end
+  local text = f:read('a')
+  f:close()
+  local karte_doc = pandoc.read(text, 'markdown')
+  -- Fachfilter (fach.yaml, z. B. mhchem.lua für \ce, \pu) wie beim Export der Karte; sie laufen vor diesem Filter,
+  -- erreichen die eingefügten Blöcke also nicht
+  for _, pfad in ipairs(fachfilter()) do
+    local ok, mh = pcall(dofile, fach_pfad(pfad))
+    if ok and type(mh) == 'table' then
+      for _, f in ipairs(mh) do karte_doc = karte_doc:walk(f) end
+    else
+      io.stderr:write('WARNUNG arbeitsblatt.lua: Begleitblatt: Fachfilter ' .. pfad .. ' nicht geladen\n')
+    end
+  end
+  local aus, ebene = pandoc.Blocks({}), nil
+  for _, b in ipairs(karte_doc.blocks) do
+    if b.t == 'Header' then
+      if ebene and b.level <= ebene then ebene = nil end
+      if not ebene and ist_ue_kopf(b) then ebene = b.level end
+    end
+    if not ebene and b.t == 'Div' and not ist_ue_div(b)
+       and (b.classes:includes('aufgaben') or b.classes:includes('gemeinsam')) then
+      aus:insert(b:walk({ Div = function(d) if d.classes:includes('tipp') then return {} end end }))
+    end
+  end
+  if #aus == 0 then io.stderr:write('WARNUNG arbeitsblatt.lua: Begleitblatt: keine Aufgaben in ' .. pfad .. '\n') end
+  return aus
+end
+
+local function begleit_einbinden(doc)
+  return doc:walk({ Div = function(d)
+    if d.classes:includes('begleit') and d.attributes.karte then
+      local bl = pandoc.Blocks(d.content)
+      bl:extend(begleit_aufgaben(d.attributes.karte))
+      return bl
+    end
+  end })
+end
+
+-- Meta zuerst (Lösungsschalter), dann Begleitblatt einbinden, Teile der individuellen Übung markieren, Spans/Divs, zuletzt Haupt- bzw. Ü-Blatt.
+return {
+  { Meta = Meta },
+  { Pandoc = begleit_einbinden },
+  { Pandoc = ue_markieren },
+  { Pandoc = function(doc) zaehle_punkte(doc) end },
+  { Div = Testkopf },
+  { Span = Span, Div = Div, Figure = Figure, Math = Math },
+  { Pandoc = ue_aufteilen },
+}

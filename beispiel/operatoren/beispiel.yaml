@@ -1,0 +1,4 @@
+operatoren:
+  - name: nennen
+    definition: Elemente ohne Erläuterung aufzählen
+    anforderungsbereich: [I]

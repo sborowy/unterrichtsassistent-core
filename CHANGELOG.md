@@ -1,0 +1,19 @@
+# Änderungen am Kern
+
+## 0.2.0 (18.12.2026)
+- Kern ist jetzt ein installierbares Python-Paket `unterrichtsassistent` (`pyproject.toml`), statt als Kopie unter denselben Pfaden
+  im Fach-Repo zu liegen. Werkzeuge unter `unterrichtsassistent/werkzeuge/`, dazu `filter/`, `site/`, `styles/`, `deploy/`, `docs/`.
+- Pfade getrennt: `ROOT` = Fach-Repo (`UA_FACH` bzw. Suche nach `fach.yaml`), `KERN` = Paket (`werkzeuge/pfade.py`).
+- `python3 -m unterrichtsassistent einrichten [--pruefe]`: Weiterleitungen `tools/<name>.py` im Fach-Repo, Umstieg von der Kopie
+  (ersetzt `tools/kern.py` und `kern.yaml`). `python3 -m unterrichtsassistent pfad <name>` findet Kerndateien.
+- Fach-eigene statische Dateien: `site/static/` im Fach-Repo ergänzt die Website (3D-Moleküle und 3Dmol.js gehören jetzt zu Chemie).
+- Beispielfach `beispiel/` und Kern-Test `tests/test_beispiel.py`; dabei behoben: `tools/dokumente.py` ohne `gbu.py`,
+  `tools/lernszenario.py` ohne `lernszenarien/`.
+- `tools/oeffentlich.py`: Namen, die zugleich allgemeine Wörter sind, stehen jetzt in `herkunft/personen.yaml`
+  (`allgemeine_woerter:`) statt im Code.
+- Öffentlich unter EUPL-1.2; Beispiele in der Doku ohne echte Namen.
+
+## 0.1.0 (17.12.2026)
+- Erste Fassung, übernommen aus dem Chemie-Repo (Stand nach dem Meilenstein „Unterbau fachneutral“): Werkzeuge, Filter
+  `arbeitsblatt.lua`, `lernszenario.lua`, `oeffentlich.lua`, Website, Vorlagen, Deploy-Skripte, Format- und Betriebsdoku.
+  Einbindung als Kopie mit `tools/kern.py` und `kern.yaml`.

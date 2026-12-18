@@ -1,0 +1,202 @@
+{#- Klausurseite für Lernende (tools/klausurseiten.py, Daten: veroeffentlichung/klausurseiten.yaml).
+    Ohne fremde Server: Systemschrift, pdf.js aus ../vendor/. PDFs liegen in pdf/ und lassen sich direkt herunterladen.
+    Liniennetzplan: Stationen als Haltestellen, Linie im Farbverlauf der Stationen. -#}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{ s.titel }}</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#14161a,#eef0f3);--mut:light-dark(#555b66,#a8afba);--akzent:light-dark(#0a5cff,#5b93ff);--card:light-dark(#f4f5f7,#171b22);--edge:light-dark(#d9dce1,#2a303a){% for st in s.stationen %};--s{{ loop.index }}:light-dark({{ st.farbe[0] }},{{ st.farbe[1] }}){% endfor %}}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Liberation Sans",sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.zurueck{font-size:14px;color:var(--mut)}
+.zurueck a{color:inherit}
+h1{font-weight:800;font-size:clamp(30px,5vw,46px);line-height:1.08;letter-spacing:-.02em;margin:6px 0 10px}
+.lead{font-size:17px;max-width:66ch;margin:0;color:var(--mut)}
+.lead b{color:var(--ink)}
+.fig{position:relative;height:230px;margin-top:22px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;font:600 14px system-ui,sans-serif;fill:var(--ink)}
+.over{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:8px}
+h2{font-size:24px;line-height:1.15;margin:0 0 6px;letter-spacing:-.01em}
+.st{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px}
+.stat{border-top:6px solid var(--c);padding-top:12px;scroll-margin-top:16px}
+.stat .nr{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;border:4px solid var(--c);font-weight:800;font-size:14px;margin-right:8px;background:var(--bg)}
+.stat p{margin:0 0 10px;color:var(--mut)}
+.ab{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;align-items:center;background:var(--card);border:1px solid var(--edge);border-radius:8px;padding:10px 12px;margin-bottom:8px}
+.ab .t{font-weight:600}
+.ab .k{display:block;font-weight:400;font-size:13px;color:var(--mut)}
+.ab a{display:inline-flex;align-items:center;padding:8px 12px;border-radius:6px;font-weight:600;font-size:14px;text-decoration:none;white-space:nowrap;border:2px solid var(--ink);color:var(--ink);min-height:40px}
+.ab a.l{background:var(--ink);color:var(--bg)}
+.ab a.dl{border-color:var(--edge);padding:8px 10px}
+.ab a:hover,.ab a:focus-visible{outline:3px solid var(--akzent);outline-offset:2px}
+.tipp{background:var(--card);border-left:6px solid var(--s1);padding:14px 16px;border-radius:0 8px 8px 0}
+.tipp ol{margin:6px 0 0;padding-left:22px}
+.coach{margin-top:28px;padding:clamp(18px,3vw,32px);border-radius:14px;background:var(--card);border:1px solid var(--edge);position:relative;overflow:hidden}
+.coach::before{content:"";position:absolute;inset:0 0 auto 0;height:6px;background:linear-gradient(90deg{% for st in s.stationen %},var(--s{{ loop.index }}){% endfor %})}
+.coach p{margin:0 0 12px;max-width:66ch}
+.coach ul{margin:0 0 18px;padding-left:22px;display:grid;gap:6px;max-width:66ch}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:12px 20px;min-height:48px;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:800;font-size:17px;text-decoration:none}
+.btn:hover,.btn:focus-visible{outline:3px solid var(--akzent);outline-offset:3px}
+.coach small{display:block;margin-top:10px;color:var(--mut);font-size:13px}
+footer{color:var(--mut);font-size:14px}
+footer p{margin:0 0 6px;max-width:80ch}
+footer a{color:inherit}
+.pv{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column}
+.pv[hidden]{display:none}
+.pv-kopf{display:flex;gap:8px;align-items:center;padding:10px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--edge);background:var(--card)}
+.pv-kopf b{flex:1;font-size:16px;line-height:1.25}
+.pv-kopf a,.pv-kopf button{font:600 14px system-ui,sans-serif;padding:8px 12px;min-height:40px;border-radius:6px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center}
+.pv-kopf button.zu{background:var(--ink);color:var(--bg)}
+.pv-seiten{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px 16px 40px;background:light-dark(#e9ebef,#05070a)}
+.pv-seiten canvas{display:block;width:100%;max-width:900px;height:auto;margin:0 auto 12px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.pv-info{max-width:60ch;margin:24px auto;color:var(--mut);text-align:center}
+@media(max-width:600px){.ab{grid-template-columns:1fr 1fr 1fr}.ab .t{grid-column:1/4}.fig{height:{{ 60 + 46 * s.stationen|length }}px}}
+</style>
+</head>
+<body>
+{%- macro zeile(b) -%}
+<div class="ab"><span class="t">{{ b.titel }}<span class="k">{{ b.kenn }}</span></span>
+<a href="pdf/{{ b.datei }}.pdf" data-titel="{{ b.titel }} – Aufgaben">Aufgaben</a><a class="l" href="pdf/{{ b.datei }}_Loesung.pdf" data-titel="{{ b.titel }} – Lösung">Lösung</a><a class="dl" href="pdf/{{ b.datei }}.pdf" download title="Aufgaben und Lösung als PDF herunterladen" data-zweite="pdf/{{ b.datei }}_Loesung.pdf" aria-label="{{ b.titel }}: PDFs herunterladen">⬇</a></div>
+{%- endmacro %}
+<section class="band"><div class="wrap">
+  <p class="zurueck"><a href="../index.html">Alle Klausurseiten</a></p>
+  <h1>{{ s.titel }}</h1>
+  <p class="lead">{{ s.einleitung|fett }}</p>
+  <div class="fig" id="netz" aria-label="Linienplan der Klausurthemen"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  {% if s.vorgehen %}<div class="tipp">
+    <b>So gehst du vor</b>
+    <ol>{% for v in s.vorgehen %}<li>{{ v|fett }}</li>{% endfor %}</ol>
+  </div>{% endif %}
+  {% if s.lerncoach %}<section class="coach" aria-labelledby="coach-titel">
+    <h2 id="coach-titel">Lerncoach im AIS.chat</h2>
+    <p>{{ s.lerncoach.text|fett }}</p>
+    <ul>{% for p in s.lerncoach.punkte %}<li>{{ p|fett }}</li>{% endfor %}</ul>
+    <a class="btn" href="{{ s.lerncoach.url }}" target="_blank" rel="noopener">Lerncoach öffnen ↗</a>
+    <small>{{ s.lerncoach.hinweis }} Der Lerncoach ist ein Angebot von AIS.chat; dort gelten dessen Datenschutzhinweise.</small>
+  </section>{% endif %}
+  {% if s.ueberblick %}<h2 style="margin-top:28px">Überblick</h2>
+  <div class="over">{% for b in s.ueberblick %}{{ zeile(b) }}{% endfor %}</div>{% endif %}
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap st">
+{% for st in s.stationen %}<article class="stat" id="station-{{ loop.index }}" style="--c:var(--s{{ loop.index }})"><h2><span class="nr">{{ loop.index }}</span>{{ st.titel }}</h2><p>{{ st.text }}</p>{% for b in st.blaetter %}{{ zeile(b) }}{% endfor %}</article>
+{% endfor %}</div></section>
+
+<footer class="band" style="padding-top:0"><div class="wrap">
+  {% for p in s.fuss %}<p>{{ p|fett }}</p>{% endfor %}
+  <p><a href="../impressum.html">Impressum</a> · <a href="../datenschutz.html">Datenschutz</a></p>
+</div></footer>
+
+<div class="pv" id="pv" hidden role="dialog" aria-modal="true" aria-labelledby="pv-titel">
+  <div class="pv-kopf"><b id="pv-titel"></b><a id="pv-speichern" href="#" download>⬇ PDF herunterladen</a><button type="button" class="zu" id="pv-zu">Schließen</button></div>
+  <div class="pv-seiten" id="pv-seiten"></div>
+</div>
+<script id="stationen" type="application/json">{{ stationen_json|safe }}</script>
+<script>
+{
+const PDFJS = '../vendor/pdfjs/';
+const stationen = JSON.parse(document.getElementById('stationen').textContent);
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
+let pdfjsLaden = null;
+const ladePdfjs = () => pdfjsLaden || (pdfjsLaden = new Promise((ok, fehler) => {
+  const s = document.createElement('script');
+  s.src = PDFJS + 'pdf.min.js';
+  s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; ok(window.pdfjsLib); };
+  s.onerror = () => { pdfjsLaden = null; fehler(new Error('pdf.js')); };
+  document.head.appendChild(s);
+}));
+const pv = document.getElementById('pv'), pvSeiten = document.getElementById('pv-seiten');
+const pvTitel = document.getElementById('pv-titel'), pvSpeichern = document.getElementById('pv-speichern');
+let lauf = 0;
+const info = text => { const p = document.createElement('p'); p.className = 'pv-info'; p.textContent = text; pvSeiten.appendChild(p); };
+const schliessen = () => { pv.hidden = true; lauf++; pvSeiten.textContent = ''; document.body.style.overflow = ''; };
+document.getElementById('pv-zu').addEventListener('click', schliessen);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pv.hidden) schliessen(); });
+const zeigePdf = async (url, titel) => {
+  const meinLauf = ++lauf;
+  pvTitel.textContent = titel;
+  pvSpeichern.href = url;
+  pvSpeichern.setAttribute('download', url.split('/').pop());
+  pvSeiten.textContent = '';
+  pv.hidden = false;
+  document.body.style.overflow = 'hidden';
+  info('Lädt …');
+  try {
+    const lib = await ladePdfjs();
+    const pdf = await lib.getDocument(url).promise;
+    if (meinLauf !== lauf) return;
+    pvSeiten.textContent = '';
+    const breite = Math.min(pvSeiten.clientWidth - 32, 900), dpr = Math.min(window.devicePixelRatio || 1, 3);
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const seite = await pdf.getPage(i);
+      if (meinLauf !== lauf) return;
+      const v = seite.getViewport({scale: breite / seite.getViewport({scale: 1}).width * dpr});
+      const c = document.createElement('canvas');
+      c.width = Math.floor(v.width); c.height = Math.floor(v.height);
+      c.setAttribute('aria-label', `${titel}, Seite ${i} von ${pdf.numPages}`);
+      pvSeiten.appendChild(c);
+      await seite.render({canvasContext: c.getContext('2d'), viewport: v}).promise;
+    }
+  } catch (e) {
+    if (meinLauf !== lauf) return;
+    pvSeiten.textContent = '';
+    info('Das PDF konnte hier nicht angezeigt werden. Tippe auf „PDF herunterladen“, um es zu speichern.');
+  }
+};
+// Aufgaben und Lösung: Vorschau auf der Seite; ⬇ lädt beide PDFs herunter
+document.addEventListener('click', e => {
+  const a = e.target.closest('.ab a');
+  if (!a) return;
+  if (a.classList.contains('dl')) {
+    const zweite = document.createElement('a');
+    zweite.href = a.dataset.zweite; zweite.download = a.dataset.zweite.split('/').pop();
+    setTimeout(() => zweite.click(), 400);
+    return;
+  }
+  e.preventDefault();
+  zeigePdf(a.getAttribute('href'), a.dataset.titel);
+});
+const box = document.getElementById('netz');
+const draw = () => {
+  const W = box.clientWidth, H = box.clientHeight, schmal = W < 600;
+  const n = stationen.length, oben = Math.ceil(n / 2);
+  let pts;
+  if (!schmal) {
+    const x0 = 56, x1 = W - 56, yo = H * 0.34, yu = H * 0.66;
+    pts = stationen.map((s, i) => ({x: x0 + (x1 - x0) * i / Math.max(n - 1, 1), y: i < oben ? yo : yu}));
+  } else {
+    pts = stationen.map((s, i) => ({x: 28, y: 22 + (H - 44) * i / Math.max(n - 1, 1)}));
+  }
+  let d = `M${pts[0].x},${pts[0].y}`;
+  for (let i = 1; i < n; i++) {
+    const a = pts[i - 1], b = pts[i];
+    if (a.y === b.y || schmal) { d += ` L${b.x},${b.y}`; continue; }
+    const dy = b.y - a.y, mx = (a.x + b.x) / 2;
+    d += ` L${mx - dy / 2},${a.y} L${mx + dy / 2},${b.y} L${b.x},${b.y}`;
+  }
+  const g = schmal ? `x1="0" y1="${pts[0].y}" x2="0" y2="${pts[n - 1].y}"` : `x1="${pts[0].x}" y1="0" x2="${pts[n - 1].x}" y2="0"`;
+  const stops = stationen.map((s, i) => `<stop offset="${(i / Math.max(n - 1, 1)).toFixed(3)}" style="stop-color:var(--s${i + 1})"/>`).join('');
+  const marken = stationen.map((s, i) => {
+    const p = pts[i], o = !schmal && i < oben;
+    const tx = schmal ? p.x + 28 : p.x, ty = schmal ? p.y + 5 : (o ? p.y - 22 : p.y + 34), anker = schmal ? 'start' : 'middle';
+    return `<a href="#station-${i + 1}" aria-label="Station ${i + 1}: ${esc(s.titel)}"><circle cx="${p.x}" cy="${p.y}" r="13" fill="var(--bg)" stroke="var(--s${i + 1})" stroke-width="6"/>` +
+      `<text x="${p.x}" y="${p.y + 5}" text-anchor="middle" style="font-weight:800;stroke-width:0">${i + 1}</text>` +
+      `<text x="${tx}" y="${ty}" text-anchor="${anker}">${esc(schmal ? s.titel : s.kurz)}</text></a>`;
+  }).join('');
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img"><defs><linearGradient id="linie" gradientUnits="userSpaceOnUse" ${g}>${stops}</linearGradient></defs>` +
+    `<path d="${d}" fill="none" stroke="url(#linie)" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>${marken}</svg>`;
+};
+new ResizeObserver(draw).observe(box);
+}
+</script>
+</body>
+</html>

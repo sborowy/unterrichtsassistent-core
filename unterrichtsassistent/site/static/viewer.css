@@ -1,0 +1,232 @@
+/* Dokument-Viewer (site/templates/viewer.html). Farben und Schrift aus site.css (:root).
+   Drei Fassungen (Wunsch der Lehrkraft 08.12.2026), Umschaltung allein über Medienabfragen; viewer.js liest dieselben:
+     Desktop  ab 1024 px mit Maus:     Seitenleiste links, Menüband, Seiten im Raster, Referenzen rechts (feste Spalten)
+     Tablet   bis 1023 px oder Touch:  Seiten in voller Breite; Miniaturen und Referenzen als Schubladen über den Seiten
+     Handy    bis 699 px:              wie Tablet, Werkzeuge (Seiten, Export, Infos) in einer Leiste unten,
+                                       „Exportieren“ als Blatt von unten; Zoom mit zwei Fingern (Browser) */
+html:has(body.viewer) { height: 100%; overflow: hidden; }
+body.viewer { margin: 0; height: 100vh; height: 100dvh; overflow: hidden; background: #e8eaee; }
+.unsichtbar-bis-fokus { position: absolute; left: -9999px; }
+.unsichtbar-bis-fokus:focus { left: .5rem; top: .5rem; z-index: 80; background: #fff; padding: .4rem .6rem; border-radius: 6px; }
+
+.v-rahmen { --links: 200px; --rechts: 320px; display: grid; height: 100vh; height: 100dvh;
+  grid-template-columns: var(--links) minmax(0, 1fr) var(--rechts);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "links band rechts" "links mitte rechts"; }
+@media (max-width: 1200px) { .v-rahmen { --links: 150px; --rechts: 270px; } }
+.v-rahmen.ohne-links { --links: 0px; }
+.v-rahmen.ohne-rechts { --rechts: 0px; }
+.v-rahmen.ohne-links .v-links, .v-rahmen.ohne-rechts .v-rechts { display: none; }
+
+/* ---- linke Leiste: Miniaturen */
+.v-links { grid-area: links; overflow-y: auto; overscroll-behavior: contain; background: var(--flaeche);
+  border-right: 1px solid var(--linie); padding: .6rem .6rem 1rem; scrollbar-width: thin; }
+.v-leistentitel { font-size: .7rem; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--grau-text);
+  margin: .3rem .2rem .6rem; border: 0; padding: 0; }
+.v-miniaturen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .6rem; }
+.v-mini { display: block; text-align: center; text-decoration: none; color: var(--grau-text); font-size: .78rem;
+  border-radius: 8px; padding: .4rem; border: 2px solid transparent; }
+.v-mini .v-bild { border-radius: 2px; box-shadow: 0 1px 3px rgba(16, 24, 40, .18), 0 0 0 1px rgba(16, 24, 40, .06); }
+.v-mini span { display: block; margin-top: .3rem; }
+.v-mini:hover { background: var(--flaeche-2); text-decoration: none; }
+.v-mini[aria-current] { border-color: var(--akzent); background: var(--akzent-hell); color: var(--akzent); font-weight: 600; }
+.v-mini:focus-visible, .v-umschalter:focus-visible, .v-zk:focus-visible, .v-menue [role=menuitem]:focus-visible,
+.v-export-knopf:focus-visible, .v-teilen-knopf:focus-visible, .v-rechts a:focus-visible, .v-schliessen:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--akzent) 55%, transparent); outline-offset: 2px; }
+
+/* ---- Menüband */
+.v-band { grid-area: band; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap;
+  background: rgba(255, 255, 255, .94); border-bottom: 1px solid var(--linie); padding: .5rem .8rem;
+  position: relative; z-index: 10; }
+.v-werkzeuge { display: contents; }
+.v-schliessen { order: 1; }
+.v-umschalter[data-leiste=v-links] { order: 2; }
+.v-titel { order: 3; flex: 1 1 14rem; min-width: 0; }
+.v-seitenzahl, .v-zoom, .v-teilen-knopf, .v-export, .v-umschalter[data-leiste=v-rechts] { order: 4; }
+.v-band { flex-wrap: nowrap; }
+.v-band > *, .v-werkzeuge > * { flex: none; }
+.v-band > .v-titel { flex: 1 1 auto; }
+.v-titel h1 { font-size: 1.08rem; font-weight: 650; letter-spacing: -.01em; margin: 0; color: var(--ink); line-height: 1.3;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* Desktop mit wenig Platz: Leistenknöpfe nur als Symbol (Titel im Tooltip) */
+@media (max-width: 1599px) { .v-umschalter > span, .v-schliessen > span { position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; } .v-umschalter, .v-schliessen { padding: .4rem .5rem; } }
+.v-kennung { display: block; font-size: .72rem; font-weight: 600; color: var(--grau-text); letter-spacing: .04em; }
+.v-umschalter, .v-zk, .v-schliessen { font: inherit; font-size: .86rem; font-weight: 500; background: #fff; color: var(--ink-2);
+  border: 1px solid var(--linie-stark); border-radius: 8px; padding: .35rem .6rem; cursor: pointer; white-space: nowrap; }
+.v-umschalter[aria-expanded=false] { background: transparent; color: var(--grau-text); border-color: var(--linie); }
+.v-umschalter[aria-expanded=true] { color: var(--akzent); }
+.v-umschalter, .v-schliessen { display: inline-flex; align-items: center; gap: .4rem; }
+.v-kurz { display: none; }
+.v-icon { flex: none; display: block; }
+.v-umschalter:hover, .v-zk:hover, .v-schliessen:hover { background: var(--flaeche); }
+.v-seitenzahl { font-size: .86rem; color: var(--grau-text); font-variant-numeric: tabular-nums; white-space: nowrap; padding: 0 .2rem; }
+.v-seitenzahl b { color: var(--ink); font-weight: 600; }
+.v-zoom { display: flex; gap: 0; border: 1px solid var(--linie-stark); border-radius: 8px; overflow: hidden; background: #fff; }
+.v-zoom .v-zk { border: 0; border-radius: 0; min-width: 2.4rem; font-size: 1.1rem; line-height: 1.2; font-weight: 600;
+  padding: .2rem .55rem; background: #fff; color: var(--ink-2); }
+.v-zoom .v-zk:hover { background: var(--flaeche); }
+.v-zoom .v-zwert { min-width: 4.4rem; font-size: .86rem; font-variant-numeric: tabular-nums;
+  border-left: 1px solid var(--linie); border-right: 1px solid var(--linie); }
+/* „Teilen“ (viewer.js, nur wo der Browser Dateien teilen kann): PDF dieser Seite ans Share-Sheet, z. B. Goodnotes */
+.v-teilen-knopf { display: inline-flex; align-items: center; gap: .4rem; font: inherit; font-size: .9rem; font-weight: 500;
+  background: #fff; color: var(--akzent); border: 1px solid var(--akzent-rand, var(--linie-stark)); border-radius: 8px;
+  padding: .35rem .75rem; cursor: pointer; white-space: nowrap; }
+.v-teilen-knopf:hover { background: var(--akzent-hell); }
+.v-teilen-knopf .v-icon { width: 18px; height: 18px; }
+.v-laedt { cursor: progress; opacity: .6; }
+.v-nochmal { background: var(--akzent-hell); }
+.v-export { position: relative; }
+.v-export-knopf { padding: .4rem .85rem; font-size: .9rem; }
+.v-export-icon { display: none; }
+.v-menue { position: absolute; right: 0; top: calc(100% + .4rem); min-width: 16rem; margin: 0; padding: .35rem 0;
+  list-style: none; background: #fff; border: 1px solid var(--linie); border-radius: 12px;
+  box-shadow: var(--schatten-gross); z-index: 20; }
+.v-menue[hidden] { display: none; }
+.v-menue [role=menuitem] { display: block; width: 100%; text-align: left; font: inherit; background: none; border: 0;
+  padding: .45rem .9rem; color: var(--ink); text-decoration: none; cursor: pointer; }
+.v-menue [role=menuitem]:hover, .v-menue [role=menuitem]:focus { background: var(--flaeche); }
+.v-menue [aria-disabled=true] { cursor: not-allowed; color: var(--grau-text); }
+.v-menue strong { display: block; color: var(--ink); font-weight: 600; }
+.v-menue [aria-disabled=true] strong { color: var(--grau-text); }
+.v-menue-info { display: block; font-size: .8rem; color: var(--grau-text); }
+/* Gruppen je Fassung (Schülerfassung, Lösung, Für Lehrkräfte); die Fassung der Seite ist markiert */
+.v-menue { max-height: calc(100vh - 5rem); overflow-y: auto; }
+.v-menue-gruppe { padding: .6rem .9rem .15rem; font-size: .8rem; font-weight: 650;
+  color: var(--grau-text); border-top: 1px solid var(--linie); }
+.v-menue-gruppe:first-child { border-top: 0; }
+.v-menue-gruppe .v-menue-info { display: inline; font-weight: normal; }
+.v-menue-aktuell { color: var(--akzent); }
+
+/* Zeile je Format: Name links, Symbole (Auge = ansehen, Pfeil = herunterladen) rechts */
+.v-menue .v-fmt { display: flex; align-items: center; gap: .2rem; padding: .15rem .5rem .15rem .9rem; }
+.v-menue .v-fmt-name { flex: 1; min-width: 0; }
+.v-menue .v-fmt-name[aria-disabled=true] { padding: .3rem 0; }
+.v-menue [role=menuitem].v-ico { display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 2.4rem; height: 2.4rem; padding: 0; border-radius: 8px; color: var(--akzent); }
+.v-menue [role=menuitem].v-ico:hover, .v-menue [role=menuitem].v-ico:focus { background: var(--akzent-hell); }
+.v-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---- Mitte: Seiten
+   Der Rollbereich (main.v-mitte) füllt die ganze Gridspalte: site.css setzt für jedes <main>
+   max-width 1080px; ohne das Zurücksetzen unten saß die Bildlaufleiste mitten im Fenster.
+   Die Seiten liegen in einem Raster (.v-raster) in Leserichtung; Spaltenzahl folgt aus der Breite.
+   --sb = Seitenbreite (794 px = A4 bei 96 dpi mal Zoom). */
+.v-mitte { grid-area: mitte; overflow: auto; padding: 1.2rem .8rem 3rem; outline: none; scroll-behavior: smooth;
+  max-width: none; width: auto; margin: 0; box-sizing: border-box; min-width: 0; --sb: 675px;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.v-raster { display: grid; gap: 1.2rem; justify-content: center; box-sizing: border-box;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--sb), 100%), var(--sb))); }
+.v-mitte.zoom .v-raster { min-width: var(--sb); }
+.v-mitte.passend .v-raster { grid-template-columns: minmax(min(var(--sb), 100%), var(--sb)); }
+.v-seite { margin: 0; width: 100%; background: #fff; scroll-margin-top: 1rem; border-radius: 2px;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, .12), 0 4px 14px rgba(16, 24, 40, .08), 0 0 0 1px rgba(16, 24, 40, .05); }
+.v-seite.v-gewaehlt { outline: 3px solid var(--akzent); outline-offset: 3px; }
+.v-bild { display: block; width: 100%; background: #fff; overflow: hidden; }
+.v-bild canvas { display: block; width: 100%; height: 100%; }
+.v-ohne-vorschau { margin: 0 0 1rem; }
+.v-raster > .hinweis { grid-column: 1 / -1; max-width: 40rem; margin: 2rem auto; background: #fff; }
+
+/* ---- rechte Leiste */
+.v-rechts { grid-area: rechts; overflow-y: auto; overscroll-behavior: contain; background: #fff; border-left: 1px solid var(--linie);
+  padding: .5rem 1.1rem 2rem; font-size: .9rem; scrollbar-width: thin; }
+.v-abschnitt > h2 { font-size: .7rem; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--grau-text);
+  border: 0; margin: 1rem 0 .3rem; padding: 0; }
+.v-gruppe h3 { font-size: .92rem; font-weight: 650; color: var(--ink); margin: .8rem 0 .25rem; }
+.v-gruppe .leer { margin: .1rem 0; }
+.v-liste { list-style: none; margin: 0; padding: 0; }
+.v-liste li { margin: .3rem 0; padding: .35rem .6rem; border: 1px solid var(--linie); border-radius: 8px; background: var(--flaeche); }
+.v-art-loesung .v-liste li { border-left: 3px solid var(--ok); }
+.v-ort, .v-hinweis { display: block; font-size: .8rem; color: var(--grau-text); overflow-wrap: anywhere; }
+.v-daten { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .2rem .8rem; margin: .2rem 0; }
+.v-daten dt { font-weight: 600; color: var(--grau-text); font-size: .84rem; }
+.v-daten dd { margin: 0; overflow-wrap: anywhere; }
+.v-zurueck { margin-top: 1.5rem; }
+.v-schleier { display: none; }
+
+/* ================================================================ Tablet (iPad) und schmale Fenster
+   Seiten in voller Breite; Miniaturen und Referenzen schieben sich als Schubladen über die Seiten
+   (viewer.js schließt sie beim Start). Gleiche Abfrage wie in viewer.js (SCHUBLADEN). */
+@media (max-width: 1023px), (pointer: coarse) {
+  .v-rahmen, .v-rahmen.ohne-links, .v-rahmen.ohne-rechts { grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "band" "mitte"; }
+  .v-band { padding: .55rem max(.8rem, env(safe-area-inset-right)) .55rem max(.8rem, env(safe-area-inset-left));
+    padding-top: max(.55rem, env(safe-area-inset-top)); flex-wrap: nowrap; }
+  .v-links, .v-rechts, .v-rahmen.ohne-links .v-links, .v-rahmen.ohne-rechts .v-rechts {
+    display: block; position: fixed; z-index: 60; top: var(--band-h, 0px); bottom: 0;
+    box-shadow: var(--schatten-gross); visibility: visible; transition: transform .25s ease; }
+  .v-links { left: 0; width: min(220px, 70vw); padding-top: .8rem;
+    padding-left: max(.6rem, env(safe-area-inset-left)); border-right: 1px solid var(--linie); }
+  .v-rechts { right: 0; width: min(380px, 92vw); padding-top: .6rem;
+    padding-right: max(1.1rem, env(safe-area-inset-right)); padding-bottom: max(2rem, env(safe-area-inset-bottom)); }
+  .v-rahmen.ohne-links .v-links { transform: translateX(-105%); visibility: hidden; transition: transform .25s ease, visibility 0s linear .25s; }
+  .v-rahmen.ohne-rechts .v-rechts { transform: translateX(105%); visibility: hidden; transition: transform .25s ease, visibility 0s linear .25s; }
+  /* Menüband bleibt über Schleier und Schubladen bedienbar (viewer.js setzt --band-h) */
+  .v-band { z-index: 65; }
+  .v-schleier { display: block; position: fixed; inset: var(--band-h, 0px) 0 0 0; z-index: 55; background: rgba(17, 24, 39, .38);
+    opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s linear .2s; }
+  .v-rahmen:not(.ohne-links) .v-schleier, .v-rahmen:not(.ohne-rechts) .v-schleier { opacity: 1; visibility: visible; transition: opacity .2s; }
+  .v-umschalter[aria-expanded=true] { background: var(--akzent-hell); border-color: var(--akzent-rand); }
+  .v-titel { flex: 1 1 auto; }
+  .v-titel h1 { font-size: 1rem; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .v-mitte { padding: 1rem max(.8rem, env(safe-area-inset-right)) calc(2.5rem + env(safe-area-inset-bottom)) max(.8rem, env(safe-area-inset-left)); }
+  .v-seite { scroll-margin-top: .8rem; }
+  .v-menue { min-width: 16rem; max-width: calc(100vw - 1rem); }
+}
+/* Touch: Tippflächen ≥ 44 px */
+@media (pointer: coarse) {
+  .v-umschalter, .v-schliessen, .v-export-knopf, .v-teilen-knopf, .v-zoom .v-zk { min-height: 44px; }
+  .v-zoom .v-zk { min-width: 44px; }
+  .v-menue [role=menuitem].v-ico { width: 44px; height: 44px; }
+  .v-mini { padding: .5rem; }
+}
+
+/* ================================================================ Handy (iPhone)
+   Oben nur Schließen und Titel; unten eine Werkzeugleiste wie in iOS-Apps. Zoomknöpfe entfallen (zwei Finger). */
+@media (max-width: 699px) {
+  .v-band { gap: .35rem; padding-left: max(.4rem, env(safe-area-inset-left)); }
+  .v-schliessen { border: 0; background: transparent; padding: .35rem .5rem; color: var(--ink); }
+  .v-schliessen span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .v-schliessen .v-icon { width: 22px; height: 22px; }
+  .v-titel h1 { font-size: .98rem; }
+  .v-kennung { font-size: .68rem; }
+  .v-zoom { display: none; }
+  .v-werkzeuge { display: flex; position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; align-items: stretch;
+    justify-content: space-around; gap: .25rem;
+    padding: .3rem max(.5rem, env(safe-area-inset-right)) max(.3rem, env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left));
+    background: rgba(255, 255, 255, .92); -webkit-backdrop-filter: saturate(180%) blur(14px); backdrop-filter: saturate(180%) blur(14px);
+    border-top: 1px solid var(--linie); }
+  .v-werkzeuge .v-umschalter, .v-werkzeuge .v-export-knopf, .v-werkzeuge .v-teilen-knopf { flex: 1 1 0; flex-direction: column; justify-content: center; gap: .15rem;
+    min-height: 50px; padding: .25rem .2rem; border: 0; border-radius: 10px; background: transparent; color: var(--ink-2);
+    font-size: .7rem; font-weight: 500; box-shadow: none; }
+  .v-werkzeuge .v-umschalter .v-icon, .v-werkzeuge .v-export-icon, .v-werkzeuge .v-teilen-knopf .v-icon { width: 22px; height: 22px; }
+  .v-werkzeuge .v-umschalter[aria-expanded=true] { color: var(--akzent); background: var(--akzent-hell); }
+  .v-werkzeuge .v-umschalter[data-leiste=v-rechts] { flex-direction: column-reverse; }
+  .v-werkzeuge .v-umschalter > span { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+  .v-lang { display: none; }
+  .v-kurz { display: inline; }
+  .v-export { flex: 1 1 0; display: flex; position: static; }
+  .v-export-icon { display: block; }
+  .v-export-knopf .v-pfeil { display: none; }
+  .v-export-knopf .v-export-text::after { content: ""; }
+  .v-werkzeuge .v-export-knopf[aria-expanded=true] { color: var(--akzent); background: var(--akzent-hell); }
+  .v-seitenzahl { display: none; }   /* Lehrkraft 08.12.: am Handy keine Seitenzahl in der Leiste */
+  /* „Exportieren“ als Blatt von unten über der Werkzeugleiste */
+  .v-menue { position: fixed; left: max(.5rem, env(safe-area-inset-left)); right: max(.5rem, env(safe-area-inset-right)); top: auto;
+    bottom: calc(62px + env(safe-area-inset-bottom)); min-width: 0; max-width: none; max-height: 70vh; border-radius: 14px; }
+  .v-menue .v-fmt { padding-top: .25rem; padding-bottom: .25rem; }
+  .v-mitte { padding: .6rem .45rem calc(76px + env(safe-area-inset-bottom)); }
+  .v-raster { gap: .7rem; }
+  /* Schubladen enden über der Werkzeugleiste: dieselben Knöpfe schließen sie wieder */
+  .v-links, .v-rechts, .v-rahmen.ohne-links .v-links, .v-rahmen.ohne-rechts .v-rechts { bottom: calc(62px + env(safe-area-inset-bottom)); }
+  .v-band { z-index: auto; }          /* kein eigener Stapelkontext: die Werkzeugleiste liegt über dem Schleier */
+  .v-werkzeuge { z-index: 70; }
+  .v-links { width: min(200px, 64vw); }
+  .v-rechts { width: 100vw; border-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v-mitte { scroll-behavior: auto; }
+  .v-links, .v-rechts, .v-schleier { transition: none !important; }
+}
+@media print { .v-band, .v-links, .v-rechts, .v-schleier { display: none !important; } }

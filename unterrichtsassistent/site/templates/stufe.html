@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block titel %}{{ stufe.name }}{% endblock %}
+{% block inhalt %}
+<p class="pfad">{{ stufe.bereich }}</p>
+<div class="titelzeile"><h1>{{ stufe.name }}: Verlaufsplan</h1><button type="button" class="knopf zweit drucken" data-drucken title="Diese Seite drucken (A4)">Drucken</button></div>
+
+{% if stufe.uvs %}
+<table class="verlauf">
+  <thead><tr><th>UV</th><th>Thema und Leitfrage</th><th>Inhaltsfeld und Schwerpunkte</th><th>Std.</th></tr></thead>
+  <tbody>
+  {% for uv in stufe.uvs %}
+  <tr class="{% if not uv.pfad %}leer{% endif %}">
+    <td class="nr"><a href="{{ uv.seite }}">{{ uv.nr }}</a></td>
+    <td><a href="{{ uv.seite }}"><strong>{{ uv.titel }}</strong></a>
+      {% if uv.meta.leitfrage %}<br><span class="leitfrage">{{ uv.meta.leitfrage|liste }}</span>{% endif %}</td>
+    <td data-titel="Inhaltsfeld und Schwerpunkte">{{ uv.meta.inhaltsfeld|liste }}
+      {% if uv.meta.schwerpunkte %}<ul class="knapp">{% for s in uv.meta.schwerpunkte %}<li>{{ s }}</li>{% endfor %}</ul>{% endif %}</td>
+    <td class="nr" data-titel="Stunden">{{ uv.meta.stunden or "" }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Unterrichtsvorhaben im Einzelnen</h2>
+{% for uv in stufe.uvs if uv.pfad %}
+<section class="karte">
+  <h3><a href="{{ uv.seite }}">UV {{ uv.nr }}: {{ uv.titel }}</a></h3>
+  {% if uv.meta.leitfrage %}<p class="leitfrage">{{ uv.meta.leitfrage|liste }}</p>{% endif %}
+  <p><strong>Kompetenzerwartungen</strong> ({{ (uv.meta.kompetenzerwartungen or [])|length }})</p>
+  <ul>{% for k in uv.meta.kompetenzerwartungen or [] %}<li>{{ k }}</li>{% endfor %}</ul>
+</section>
+{% endfor %}
+{% else %}
+<p class="hinweis">Für diese Stufe sind noch keine Unterrichtsvorhaben erfasst.</p>
+{% endif %}
+
+<h2>Deckung mit dem Kernlehrplan</h2>
+{% if felder %}
+{% set gedeckt = deckung|selectattr("uvs")|list|length %}
+{% set aehnlich = deckung|rejectattr("uvs")|selectattr("aehnlich")|list|length %}
+<p>{{ gedeckt }} von {{ deckung|length }} Kompetenzerwartungen des KLP sind einem Unterrichtsvorhaben wörtlich zugeordnet,
+  {{ aehnlich }} mit abweichendem Wortlaut (gelb, Text im UV prüfen), {{ deckung|length - gedeckt - aehnlich }} gar nicht (rot).</p>
+<table class="deckung">
+  <thead><tr><th>Inhaltsfeld</th><th>Kompetenzerwartung (KLP)</th><th>Unterrichtsvorhaben</th><th>Stunden</th></tr></thead>
+  <tbody>
+  {% for z in deckung %}
+  <tr class="{{ 'ok' if z.uvs else ('aehnlich' if z.aehnlich else 'luecke') }}">
+    <td>{{ z.feld }}</td>
+    <td>{{ z.ke.text }}</td>
+    <td>{% for u in z.uvs %}<a href="{{ u.seite }}">{% if u.stufe_id != stufe.id %}{{ u.stufe_id|upper }} {% endif %}UV {{ u.nr }}</a>{% if not loop.last %}, {% endif %}{% else %}{% for u in z.aehnlich %}<a href="{{ u.seite }}">{% if u.stufe_id != stufe.id %}{{ u.stufe_id|upper }} {% endif %}UV {{ u.nr }}</a> <span class="frage-text">(Wortlaut abweichend)</span>{% if not loop.last %}, {% endif %}{% else %}<span class="luecke-text">nicht zugeordnet</span>{% endfor %}{% endfor %}</td>
+    <td>{% for u, s in z.stds %}<a href="{{ s.seite }}">{{ s.stunden }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="hinweis">{{ klp_hinweis }}</p>
+{% endif %}
+{% endblock %}

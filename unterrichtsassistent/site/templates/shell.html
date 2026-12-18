@@ -1,0 +1,36 @@
+{#- Hauptseite (export/site/index.html). Navigation links, Inhalt aus seiten/<name>.html (app.js),
+    Seitenwahl über den Anker: #uv-q2-gk-08, #kompaktwoche?stufe=q2-gk. -#}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>{{ freigabe.titel if freigabe else fach_titel }}</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="site.css">
+</head>
+<body data-titel="{{ freigabe.titel if freigabe else fach_titel }}">
+<header class="kopfleiste">
+  {#- Menüknopf: nur Tablet und Handy (site.css), öffnet die Navigation als Schublade (app.js) -#}
+  <button type="button" class="menue-knopf" id="menue-knopf" aria-controls="navigation" aria-expanded="false" aria-label="Navigation öffnen">
+    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" focusable="false"><path d="M3 6h16M3 11h16M3 16h16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
+  <a class="marke" href="index.html">{% include "_marke.svg" %}<span class="marke-text">{{ freigabe.titel if freigabe else fach_titel }}</span> <span class="beta">Beta</span></a>
+  {#- Öffentliche Fassung: Kopfzeile aus der Freigabeliste (veroeffentlichung/oeffentlich.yaml), ohne Schulname -#}
+  {% if freigabe %}{% if freigabe.kopf %}<span class="schule">{{ freigabe.kopf }}</span>{% endif %}
+  {% else %}<span class="schule">{{ schule_name ~ " · " if schule_name }}Fachschaft {{ fach_name }}</span>{% endif %}
+</header>
+<div class="rahmen">
+{% include "_nav.html" %}
+<div class="schleier" id="schleier" aria-hidden="true"></div>
+<main id="inhalt" aria-live="polite"><p class="leer">Wird geladen …</p></main>
+</div>
+{% if freigabe %}
+<footer class="fussleiste"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></footer>
+{% endif %}
+<script src="daten.js"></script>
+<script src="kompaktwoche.js"></script>
+<script src="medien.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

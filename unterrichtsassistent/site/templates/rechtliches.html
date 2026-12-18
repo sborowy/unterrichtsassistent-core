@@ -1,0 +1,8 @@
+{#- Seitenbaustein Impressum bzw. Datenschutzerklärung (nur öffentliche Website, tools/website.py --oeffentlich). -#}
+{% extends "base.html" %}
+{% block titel %}{{ titel }}{% endblock %}
+{% block inhalt %}
+<article class="rechtliches">
+{{ inhalt|safe }}
+</article>
+{% endblock %}

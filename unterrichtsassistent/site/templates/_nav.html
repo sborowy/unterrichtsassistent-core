@@ -1,0 +1,46 @@
+{% from "_status.html" import symbol %}
+<nav class="links" id="navigation" aria-label="Navigation">
+  {% for bereich in ["Sek I", "Sek II"] %}
+  <h2>{{ bereich }}</h2>
+  <ul class="baum">
+    {% for st in stufen if st.bereich == bereich %}
+    <li>
+      {#- Klick auf den Namen klappt nur auf und zu; die Seite der Stufe bzw. des UV heißt „Allgemeine Hinweise“
+          und steht als erster Eintrag darunter. Stunden sind einfache Links (Material steht auf der Stundenseite). #}
+      <details {% if aktiv.stufe == st.id %}open{% endif %}>
+        <summary>{{ st.name }}{% if st.uvs %} <span class="zahl">{{ st.uvs|length }}</span>{% endif %}</summary>
+        <ul>
+          <li class="hinweise"><a class="eintrag" href="{{ st.seite }}" {% if seite == st.seite %}aria-current="page"{% endif %}>Allgemeine Hinweise</a></li>
+          {% for uv in st.uvs %}
+          <li>
+            <details {% if aktiv.uv == uv.seite %}open{% endif %}>
+              <summary class="{% if not uv.pfad %}leer{% endif %}">UV {{ uv.nr }}: {{ uv.titel }}</summary>
+              <ul>
+                <li class="hinweise"><a class="eintrag{% if not uv.pfad %} leer{% endif %}" href="{{ uv.seite }}" {% if seite == uv.seite %}aria-current="page"{% endif %}>Allgemeine Hinweise</a></li>
+                {% for std in uv.stunden %}
+                <li><a class="eintrag" href="{{ std.seite }}" {% if seite == std.seite %}aria-current="page"{% endif %}>Std. {{ std.stunden }}: {{ std.titel }} {{ symbol(std) }}</a></li>
+                {% endfor %}
+                {% if not uv.stunden and uv.pfad %}<li class="leer">Stunden noch nicht geplant</li>{% endif %}
+              </ul>
+            </details>
+          </li>
+          {% endfor %}
+          {% if st.kompaktwoche %}
+          <li class="kw-eintrag"><a href="kompaktwoche.html?stufe={{ st.id }}" data-stufe="{{ st.id }}">Kompaktwoche</a></li>
+          {% endif %}
+          {% if not st.uvs %}<li class="leer">noch keine UV erfasst</li>{% endif %}
+        </ul>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endfor %}
+  {% if pruefungen %}
+  {#- Seite „Prüfungen“ (nur interne Website): Klausuren aus den Bauplänen, Tests, Aufgabenpool -#}
+  <h2><a href="pruefungen.html" id="nav-pruefungen">Prüfungen</a></h2>
+  {% endif %}
+  {% if medien_offen is defined %}
+  {#- Seite „Medien freigeben“ (nur interne Website): Medien-Todos an ihren Einsatzstellen, docs/medien/medien-todo.md -#}
+  <h2><a href="medien.html" id="nav-medien">Medien freigeben{% if medien_offen %} <span class="zahl">{{ medien_offen }}</span>{% endif %}</a></h2>
+  {% endif %}
+</nav>

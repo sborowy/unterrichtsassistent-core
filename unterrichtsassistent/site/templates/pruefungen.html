@@ -1,0 +1,39 @@
+{#- Seite „Prüfungen“ (nur interne Website, tools/website.py, pruefungen_uebersicht): Klausuren aus den Bauplänen
+    (pool/bauplaene/, Viewer in klausuren/ von tools/klausur_viewer.py), Tests (Blätter mit `ab: Test …`) und der Aufgabenpool. -#}
+{% extends "base.html" %}
+{% block titel %}Prüfungen{% endblock %}
+{% block inhalt %}
+<h1>Prüfungen</h1>
+<p class="einleitung">Klausuren und Tests mit Lösung bzw. Erwartungshorizont. Klausuren entstehen aus dem Aufgabenpool
+(Bauplan, <code>tools/klausur_bauen.py</code>); der Viewer zeigt Schülerfassung und Lösung mit PDF und Word.
+Nur auf der internen Website.</p>
+<h2>Klausuren</h2>
+{% if pruefungen.klausuren %}
+<table class="uebersicht">
+  <thead><tr><th>Datum</th><th>Klausur</th><th>Kurs</th><th>Titel</th></tr></thead>
+  <tbody>
+  {% for k in pruefungen.klausuren %}
+  <tr>
+    <td>{{ k.datum_de }}</td>
+    <td>{% if k.link %}<a href="{{ k.link }}" target="_blank" rel="noopener">{{ k.kennung or k.titel }}</a>{% else %}{{ k.kennung or k.titel }} <small>(Viewer nicht gebaut)</small>{% endif %}</td>
+    <td>{{ k.kurs }}</td>
+    <td>{{ k.titel }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p>Noch keine Baupläne in <code>pool/bauplaene/</code>.</p>{% endif %}
+<h2>Tests</h2>
+{% for g in pruefungen.tests %}
+<h3><a href="{{ g.seite }}">{{ g.name }}</a></h3>
+<ul>
+  {% for b in g.blaetter %}
+  <li><a href="{{ b.dok }}">{{ b.kennung }}: {{ b.titel }}</a></li>
+  {% endfor %}
+</ul>
+{% else %}<p>Noch keine Tests.</p>{% endfor %}
+{% if pruefungen.pool %}
+<h2>Aufgabenpool</h2>
+<p><a href="aufgabenpool.html">Aufgabenpool</a>: einzelne Klausur- und Testaufgaben mit eigenem Erwartungshorizont, nach Unterrichtsvorhaben.</p>
+{% endif %}
+{% endblock %}

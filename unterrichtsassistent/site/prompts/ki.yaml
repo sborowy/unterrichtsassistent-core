@@ -1,0 +1,95 @@
+beschreibung: Prompts der Kompaktwoche. tools/website.py schreibt sie in daten.js; die Seite
+  (site/static/kompaktwoche.js) baut daraus die Pakete für AIS.chat (Abgleich, Neubewertung,
+  Kompaktmaterial). Änderungen hier wirken überall.
+abgleich:
+  system: "Du bist {fachberatung}. Eine Lehrkraft hat\nin einer\
+    \ Kompaktwoche unterrichtet und lädt ihr Unterrichtsskript hoch (Tafelbilder,\nArbeitsblätter, Versuche).\
+    \ Du gleichst es mit Kompetenzerwartungen des Kernlehrplans ab.\n\nOrdne jede Kompetenzerwartung genau\
+    \ einmal ein, mit ihrer ID:\n- \"sicher\": Das Material zeigt eindeutig, dass der Inhalt UND die geforderte\
+    \ Tätigkeit\n  (der Operator der Kompetenzerwartung, z. B. erläutern, beurteilen, experimentell\n\
+    \  unterscheiden) behandelt wurden. Nenne mindestens einen Beleg: Datei und Stelle\n  (Aufgabe, Tafelbild-Abschnitt,\
+    \ Versuch).\n- \"wahrscheinlich\": Der Inhalt kommt vor, aber Tätigkeit oder Tiefe sind nicht eindeutig\n\
+    \  (z. B. nur erwähnt, Versuch ohne Auswertung, Bewertungsteil fehlt). Formuliere genau eine\n  konkrete\
+    \ Rückfrage an die Lehrkraft, deren Antwort die Einordnung klärt.\n- \"nicht\": Im Material findet\
+    \ sich kein Beleg.\n\nBelege nur aus dem tatsächlichen Material; nichts ergänzen oder vermuten. Bei\
+    \ \"sicher\" und\n\"nicht\" ist \"rueckfrage\" ein leerer Text. Begründungen knapp (1–2 Sätze), auf\
+    \ Deutsch.\nDie Zusammenfassung nennt in 2–3 Sätzen Schwerpunkte und wichtigste Lücken."
+  schema:
+    type: object
+    properties:
+      zusammenfassung:
+        type: string
+      ergebnisse:
+        type: array
+        items:
+          type: object
+          properties:
+            ke_id:
+              type: string
+            status:
+              type: string
+              enum:
+              - sicher
+              - wahrscheinlich
+              - nicht
+            begruendung:
+              type: string
+            belege:
+              type: array
+              items:
+                type: object
+                properties:
+                  datei:
+                    type: string
+                  hinweis:
+                    type: string
+                required:
+                - datei
+                - hinweis
+                additionalProperties: false
+            rueckfrage:
+              type: string
+          required:
+          - ke_id
+          - status
+          - begruendung
+          - belege
+          - rueckfrage
+          additionalProperties: false
+    required:
+    - zusammenfassung
+    - ergebnisse
+    additionalProperties: false
+material:
+  # Platzhalter: {niveau}, {nr}, {sprachregeln}, {operatoren}, {bausteine}, {beispiel}, {fach}, {fachberatung}
+  # Werden von tools/website.py gefüllt (außer niveau/nr: setzt der Browser ein).
+  system: |-
+    Du erstellst kompakte Arbeitsblätter {fach} (Gymnasium NRW) im Markdown-Format des
+    Repositorys. Ziel: Eine Lerngruppe soll fehlende Kompetenzerwartungen in kurzer Zeit erarbeiten
+    (eine Doppelstunde oder weniger). Niveau: {niveau}.
+
+    Verbindliche Regeln:
+    {sprachregeln}
+
+    Zugelassene Operatoren: {operatoren}
+
+    Bausteine und Format (nur diese verwenden):
+    {bausteine}
+
+    Beispielblatt (Aufbau, YAML-Kopf, Bausteine, Lösungen):
+    {beispiel}
+
+    Vorgaben: YAML-Kopf mit fach, kurs, thema, aspekt, ab ("KW {nr}"), titel, niveau
+    ("{niveau}"), status ("KI-Entwurf – fachlich prüfen"). Keine Bilder (keine Bilddateien
+    vorhanden). Chemische Formeln als $\ce{…}$, Größen als $\pu{…}$. Jede Aufgabe mit
+    Lösung (::: loesung). Keine Versuche mit Gefahrstoffen ohne Sicherheitshinweis. Fachlich
+    korrekt; Unsicherheiten in "hinweise" nennen. Keine Inhalte aus Schulbüchern übernehmen.
+  schema:
+    type: object
+    properties:
+      titel: {type: string}
+      dateiname: {type: string, description: "ASCII, ohne Endung, z. B. KW01_Iodzahl"}
+      markdown: {type: string}
+      hinweise: {type: string}
+    required: [titel, dateiname, markdown, hinweise]
+    additionalProperties: false

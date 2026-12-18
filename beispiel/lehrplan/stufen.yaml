@@ -1,0 +1,8 @@
+stufen:
+  - id: ef
+    name: "Einführungsphase"
+    bereich: Sek II
+    niveau: sek2
+    uv:
+      - nr: 1
+        titel: "Erstes Vorhaben"

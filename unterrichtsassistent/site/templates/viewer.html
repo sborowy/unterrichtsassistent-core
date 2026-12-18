@@ -1,0 +1,149 @@
+{#- Dokument-Viewer (tools/dokumente.py): eine eigenständige Seite je Dokument unter dok/.
+    Links: Seitenminiaturen · Mitte: Menüband + Seiten · Rechts: Referenzen und Informationen.
+    Fassungen (viewer.css): Desktop mit festen Leisten; Tablet (bis 1023 px oder Touch) mit Leisten als Schubladen;
+    Handy (bis 699 px) zusätzlich mit Werkzeugleiste unten (.v-werkzeuge). Am Desktop löst sich .v-werkzeuge auf (display: contents).
+    Seiten: keine Bilddateien, viewer.js zeichnet sie mit pdf.js aus der PDF (data-pdf); die Platzhalter haben
+    schon das Seitenformat (aspect-ratio aus pdfinfo). Per file:// oder bei Fehlern erscheint #v-ohne-vorschau. -#}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>{{ kennung ~ ': ' if kennung }}{{ titel }} – {{ fach_titel }}</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="../viewer.css">
+</head>
+<body class="viewer">
+<a class="v-sprung unsichtbar-bis-fokus" href="#v-seiten">Zu den Seiten springen</a>
+<div class="v-rahmen" id="v-rahmen">
+
+<nav class="v-links" id="v-links" aria-label="Seitenübersicht">
+  <h2 class="v-leistentitel">Seiten</h2>
+  {% if seiten %}
+  <ol class="v-miniaturen">
+    {% for s in seiten %}
+    <li><a class="v-mini" href="#seite-{{ s.nr }}" data-seite="{{ s.nr }}"{% if loop.first %} aria-current="true"{% endif %}>
+      <span class="v-bild" data-seite="{{ s.nr }}" style="aspect-ratio: {{ s.breite }} / {{ s.hoehe }}" aria-hidden="true"></span>
+      <span>Seite {{ s.nr }}</span></a></li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="leer klein">Keine Seitenvorschau vorhanden.</p>
+  {% endif %}
+</nav>
+
+<header class="v-band" aria-label="Menüband">
+  <button type="button" class="v-schliessen" id="v-schliessen" title="Dieses Fenster schließen und zum Unterrichtsassistenten zurückkehren">
+    <svg class="v-icon" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><path d="M4 4l10 10M14 4L4 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <span>Schließen</span></button>
+  <div class="v-titel">
+    {% if kennung %}<span class="v-kennung"{% if kurz %} title="Im UV: {{ kurz }}"{% endif %}>{{ kennung }}</span>{% endif %}
+    <h1>{{ titel }}{% if status_kurz %} <span class="status status-{{ status }}" title="{{ status_titel }}">{{ status_kurz }}</span>{% endif %}{% if klp_hinweis %} <span class="status status-klp" title="{{ klp_hinweis }}" tabindex="0">außerhalb KLP</span>{% endif %}</h1>
+  </div>
+  <div class="v-werkzeuge">
+  <button type="button" class="v-umschalter" data-leiste="v-links" aria-controls="v-links" aria-expanded="true"
+    title="Seitenübersicht ein- oder ausblenden"><svg class="v-icon" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><rect x="1.9" y="2.9" width="14.2" height="12.2" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.6 3v12" fill="none" stroke="currentColor" stroke-width="1.6"/></svg> <span>Seiten</span></button>
+  {% if seiten %}
+  <span class="v-seitenzahl" id="v-seitenzahl" title="Aktuelle Seite"><span class="v-sr">Seite </span><b>1</b> / {{ seiten|length }}</span>
+  <div class="v-zoom" role="group" aria-label="Zoom">
+    <button type="button" class="v-zk" data-zoom="-" title="Verkleinern (Taste −)" aria-label="Verkleinern">−</button>
+    <button type="button" class="v-zk v-zwert" data-zoom="0" title="An Breite anpassen (Taste 0)" aria-label="Zoom zurücksetzen: an Breite anpassen">85 %</button>
+    <button type="button" class="v-zk" data-zoom="+" title="Vergrößern (Taste +)" aria-label="Vergrößern">+</button>
+  </div>
+  {% endif %}
+  <div class="v-export">
+    <button type="button" class="knopf v-export-knopf" id="v-export-knopf" aria-haspopup="menu"
+      aria-expanded="false" aria-controls="v-export-menue"><svg class="v-icon v-export-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="v-export-text">Exportieren</span> <span class="v-pfeil" aria-hidden="true">▾</span></button>
+    {#- Je Fassung (Schülerfassung, Lösung, ggf. Für Lehrkräfte) PDF und Word; die Fassung dieser
+        Seite ist markiert, ihr Word-Link hat die Klasse v-word. -#}
+    <ul class="v-menue" id="v-export-menue" role="menu" aria-labelledby="v-export-knopf" hidden>
+      {% for f in fassungen or [{"fassung": fassung, "titel": "", "pdf": pdf, "docx": docx, "aktuell": true}] %}
+      {% if f.titel %}<li role="none" class="v-menue-gruppe{% if f.aktuell %} v-menue-aktuell{% endif %}"><span id="v-menue-{{ f.fassung }}">{{ f.titel }}{% if f.aktuell %} <span class="v-menue-info">(diese Seite)</span>{% endif %}</span></li>{% endif %}
+      {#- Je Format eine Zeile: Name links, rechts Symbole. PDF: Auge (ansehen, neuer Tab) und Pfeil (direkt
+          herunterladen); Word lässt sich im Browser nicht ansehen und hat nur den Pfeil. Die Symbole sind
+          Menüeinträge mit verstecktem Text für Tastatur und Screenreader. -#}
+      {% set beschr = ' aria-describedby="v-menue-' ~ f.fassung ~ '"' if f.titel else '' %}
+      {% if f.pdf %}<li role="none" class="v-fmt"><span class="v-fmt-name"><strong>PDF</strong><span class="v-menue-info">ansehen oder herunterladen</span></span>
+        <a role="menuitem" class="v-ico v-pdf" data-fassung="{{ f.fassung }}" href="{{ f.pdf }}" target="_blank" rel="noopener" title="PDF ansehen (neuer Tab)"{{ beschr|safe }}>
+          <svg class="v-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="v-sr">PDF ansehen</span></a>
+        <a role="menuitem" class="v-ico v-pdf-dl" data-fassung="{{ f.fassung }}" href="{{ f.pdf }}" download="{{ f.pdf.rsplit('/', 1)[-1] }}" title="PDF herunterladen"{{ beschr|safe }}>
+          <svg class="v-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="v-sr">PDF herunterladen</span></a></li>
+      {% else %}<li role="none" class="v-fmt"><span class="v-fmt-name v-aus" role="menuitem" aria-disabled="true" tabindex="-1" data-fassung="{{ f.fassung }}"><strong>PDF</strong><span class="v-menue-info">noch nicht erzeugt</span></span></li>{% endif %}
+      <li role="none" class="v-fmt"><span class="v-fmt-name"><strong>Word (.docx)</strong><span class="v-menue-info">zum Weiterbearbeiten</span></span>
+        <a role="menuitem" class="v-ico {{ 'v-word' if f.aktuell else 'v-word-andere' }}" data-fassung="{{ f.fassung }}" href="{{ f.docx.pfad }}" download="{{ f.docx.name }}" title="Word herunterladen"{{ beschr|safe }}>
+          <svg class="v-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="v-sr">Word herunterladen</span></a></li>
+      {% endfor %}
+    </ul>
+  </div>
+  <button type="button" class="v-umschalter" data-leiste="v-rechts" aria-controls="v-rechts" aria-expanded="true"
+    title="Referenzen und Informationen ein- oder ausblenden"><span class="v-lang">Referenzen</span><span class="v-kurz">Infos</span> <svg class="v-icon" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><rect x="1.9" y="2.9" width="14.2" height="12.2" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11.4 3v12" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+  </div>
+</header>
+
+<main class="v-mitte" id="v-seiten" tabindex="-1" aria-label="Vorschau"{% if pdf %} data-pdf="{{ pdf }}"{% endif %}>
+  {% if seiten %}
+  <p class="hinweis v-ohne-vorschau" id="v-ohne-vorschau"{% if pdf %} hidden{% endif %}>Die Seitenvorschau erscheint nur, wenn die Website
+    über einen Webserver aufgerufen wird{% if pdf %}. <a href="{{ pdf }}" target="_blank" rel="noopener">PDF öffnen</a>{% endif %}<span class="v-fehler"></span></p>
+  <noscript><p class="hinweis">Die Seitenvorschau braucht JavaScript.{% if pdf %} <a href="{{ pdf }}">PDF öffnen</a>{% endif %}</p></noscript>
+  {% endif %}
+  <div class="v-raster" id="v-raster">
+  {% for s in seiten %}
+  <figure class="v-seite" id="seite-{{ s.nr }}" data-seite="{{ s.nr }}">
+    <div class="v-bild" data-seite="{{ s.nr }}" style="aspect-ratio: {{ s.breite }} / {{ s.hoehe }}" role="img"
+      aria-label="Seite {{ s.nr }} von {{ seiten|length }}"></div>
+  </figure>
+  {% else %}
+  <p class="hinweis">Für dieses Dokument wurde noch keine Seitenvorschau erzeugt (PDF fehlt). Bitte
+    <code>python3 tools/website.py</code> ohne <code>--ohne-material</code> ausführen.</p>
+  {% endfor %}
+  </div>
+</main>
+
+<div class="v-schleier" id="v-schleier" aria-hidden="true"></div>
+
+<aside class="v-rechts" id="v-rechts" aria-label="Referenzen und Informationen">
+  <section class="v-abschnitt" aria-labelledby="v-ref-titel">
+    <h2 id="v-ref-titel">Referenzen</h2>
+    {% for g in referenzen %}
+    <section class="v-gruppe v-art-{{ g.art }}">
+      <h3>{{ g.titel }}</h3>
+      {% if g.eintraege %}
+      <ul class="v-liste">
+        {% for e in g.eintraege %}
+        <li>{% if e.href %}<a href="{{ e.href }}"{% if e.extern %} target="_blank" rel="noopener"{% endif %}>{{ e.titel }}</a>{% else %}<span>{{ e.titel }}</span>{% endif %}
+          {% if e.ort %}<span class="v-ort">{{ e.ort }}</span>{% endif %}
+          {% if e.hinweis %}<span class="v-hinweis">{{ e.hinweis }}</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="leer klein">{{ leer }}</p>
+      {% endif %}
+    </section>
+    {% endfor %}
+  </section>
+  <section class="v-abschnitt" aria-labelledby="v-info-titel">
+    <h2 id="v-info-titel">Informationen</h2>
+    {% for g in info %}
+    <section class="v-gruppe">
+      <h3>{{ g.titel }}</h3>
+      {% if g.zeilen %}
+      {% if g.hinweis %}<p class="klein">{{ g.hinweis }}</p>{% endif %}
+      <dl class="v-daten">
+        {% for k, v in g.zeilen %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}
+      </dl>
+      {% else %}
+      <p class="leer klein">{{ leer }}</p>
+      {% endif %}
+    </section>
+    {% endfor %}
+  </section>
+  <p class="v-zurueck klein"><a href="../index.html">Zum Unterrichtsassistenten</a></p>
+</aside>
+
+</div>
+{% if seiten and pdf %}<script src="../vendor/pdfjs-3.11.174/pdf.min.js"></script>{% endif %}
+<script src="../viewer.js"></script>
+</body>
+</html>

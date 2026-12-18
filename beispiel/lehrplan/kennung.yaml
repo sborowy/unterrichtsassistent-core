@@ -1,0 +1,11 @@
+# Kennung der Blätter (docs/datenformate.md, Abschnitt 5, „Kennung der Blätter“), z. B. QGK-UV06-AB01.
+# Einzige Stelle für das Schema: gelesen von tools/dokumente.py (kennung()) und filter/arbeitsblatt.lua (Meta).
+# Platzhalter (abgeleitet aus `uv:` und `ab:` im YAML-Kopf des Blatts):
+#   {stufe}  J7, J9, J10 (Sek I, aus jgNN_), EF (Ordner ef/), Q (Ordner q1/ und q2/ mit gk_/lk_: die UV-Nummern
+#            laufen über Q1 und Q2 durch, Q2 GK beginnt mit UV 6, Q2 LK mit UV 7)
+#   {kurs}   GK oder LK (aus gk_/lk_), sonst leer
+#   {uv}     Nummer des UV, zweistellig (06)
+#   {blatt}  aus `ab:`: „AB 01“ -> AB01, „Ü 01“ -> Ü01, sonst Wörter mit „-“ verbunden, groß („Test A“ -> TEST-A)
+# Format: eine Zeile, Wert in doppelten Anführungszeichen (der Lua-Filter liest die Zeile ohne YAML-Bibliothek).
+# Nach einer Änderung: python3 tests/dokumente/test_kennung.py (Python und Lua liefern dasselbe).
+muster: "{stufe}{kurs}-UV{uv}-{blatt}"

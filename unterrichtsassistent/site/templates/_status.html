@@ -1,0 +1,31 @@
+{#- Status einer Stunde (tools/stundenstatus.py, Spec docs/datenformate.md, Abschnitt 4).
+    symbol: Postfix am Stundentitel (❌ ungeplant, 🟡 Planung/geplant, ✅ geprüft; aus dem Status abgeleitet)
+    regler: dreiteiliger Balken mit vier Rastpositionen über dem Abschnitt Material
+    eule:   Badge „im Unterricht erprobt“, nur wenn `erprobt` gesetzt ist -#}
+{% macro symbol(std) -%}
+{%- set s = std.status -%}
+<span class="stufe stufe-{{ s.stufe }}" role="img" title="{{ s.kurz }}" aria-label="{{ s.kurz }}">{{ s.symbol }}</span>
+{%- endmacro %}
+
+{% macro regler(std) -%}
+{%- set s = std.status -%}
+{%- set namen = {"ungeplant": "Ungeplant", "planung": "Planung", "geplant": "Geplant", "geprueft": "Geprüft"} -%}
+<div class="regler regler-{{ s.stufe }}" role="img" title="{{ s.text }}"
+     aria-label="Status der Stunde: {{ s.kurz }} (Stufe {{ s.nr + 1 }} von 4). {{ s.text }}">
+  <div class="regler-balken" aria-hidden="true">
+    <span class="regler-spur">{% for i in range(3) %}<span class="regler-seg{% if i < s.nr %} voll{% endif %}" title="{{ s.text }}"></span>{% endfor %}</span>
+    {% for k in stufen_reihenfolge %}<span class="regler-rast{% if loop.index0 <= s.nr %} erreicht{% endif %}" style="left: {{ (loop.index0 * 100 / 3)|round(2) }}%"></span>{% endfor %}
+    <span class="regler-punkt" style="left: {{ (s.nr * 100 / 3)|round(2) }}%" title="{{ s.text }}"></span>
+  </div>
+  <div class="regler-marken" aria-hidden="true">
+    {% for k in stufen_reihenfolge %}<span class="regler-marke regler-marke-{{ k }}{% if loop.index0 == s.nr %} aktuell{% endif %}" style="left: {{ (loop.index0 * 100 / 3)|round(2) }}%" title="{{ stufen_status[k].text }}">{{ namen[k] }}</span>{% endfor %}
+  </div>
+</div>
+<p class="regler-text klein"><strong>Status:</strong> {{ s.kurz }}{% if s.quelle == "erprobt" %} (erprobt am {{ datum_de(s.erprobt) }}){% elif s.freigegeben_am %} (freigegeben von {{ s.freigegeben_von }} am {{ datum_de(s.freigegeben_am) }}){% endif %}</p>
+{%- endmacro %}
+
+{% macro eule(std) -%}
+{%- if std.status.erprobt -%}
+<span class="eule" role="img" title="{{ std.status.erprobt_text }}" aria-label="{{ std.status.erprobt_text }}"><img src="eule.svg" alt="" width="40" height="40"></span>
+{%- endif -%}
+{%- endmacro %}

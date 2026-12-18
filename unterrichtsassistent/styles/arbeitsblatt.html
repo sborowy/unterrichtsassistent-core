@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>$if(kennung)$$kennung$$else$$ab$$endif$ – $titel$</title>
+$for(css)$
+<link rel="stylesheet" href="$css$">
+$endfor$
+</head>
+<body class="$if(loesung)$loesungsfassung$else$schuelerfassung$endif$$if(lehrkraft)$ lehrkraftfassung$endif$">
+<header class="kopf">
+  <div class="kurs">$fach$ $kurs$</div>
+  <div class="thema">$thema$</div>
+  <div class="datum">Datum:</div>
+  <div class="aspekt">$aspekt$</div>
+  <div class="abnr"$if(ab)$ title="$ab$"$endif$><span>$if(kennung_html)$$kennung_html$$elseif(kennung)$$kennung$$else$$ab$$endif$</span></div>
+</header>
+<h1 class="titel">$titel$</h1>
+$body$
+</body>
+</html>

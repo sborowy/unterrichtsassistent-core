@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>$titel$</title>
+$for(css)$
+<link rel="stylesheet" href="$css$">
+$endfor$
+<style>
+  @page { margin-top: $if(loesung)$$rand_oben_lehrkraft_mm$$else$$rand_oben_mm$$endif$mm; }
+  @page :first { margin-top: $if(loesung)$$rand_oben_lehrkraft_mm$$else$$rand_oben_mm$$endif$mm; }
+</style>
+</head>
+<!-- Layout klausur_oberstufe (Bauplan `layout: klausur_oberstufe`, styles/klausur_oberstufe.css, tools/layout.py).
+     Kopf- und Fußzeile jeder PDF-Seite: <template id="druck-kopf"> und <template id="druck-fuss">, eingesetzt von
+     tools/html2pdf.cjs (Chromium: pageNumber, totalPages). Am Bildschirm zeigt header.bildschirmkopf dasselbe einmal. -->
+<body class="klausur-oberstufe $if(loesung)$loesungsfassung$else$schuelerfassung$endif$$if(lehrkraft)$ lehrkraftfassung$endif$">
+<template id="druck-kopf">
+<style>
+  .k { width: 100%; margin: 0 27mm; padding-top: 10mm; box-sizing: border-box; color: #000;
+       font-family: Arial, "Liberation Sans", Helvetica, sans-serif; -webkit-print-color-adjust: exact; }
+  .z { display: flex; justify-content: space-between; align-items: flex-start; }
+  .l { display: flex; align-items: center; gap: 3mm; }
+  .l img { display: block; }
+  .s { font-size: 10pt; line-height: 1.2; }
+  .r { text-align: right; }
+  .f { font-size: 14pt; font-weight: bold; line-height: 1.15; }
+  .p { font-size: 11pt; line-height: 1.3; }
+  .n { display: flex; justify-content: space-between; margin-top: 3mm;
+       font-family: "Times New Roman", "Liberation Serif", Times, serif; font-size: 12pt; }
+</style>
+<div class="k">
+  <div class="z">
+    <div class="l">$if(wappen)$<img src="$wappen$" style="height:$wappen_hoehe_mm$mm" alt="">$endif$<div class="s">$if(schule)$<div>$schule$</div>$endif$$if(schule_ort)$<div>$schule_ort$</div>$endif$</div></div>
+    <div class="r"><div class="f">$kopf_rechts$</div><div class="p">Seite <span class="pageNumber"></span> von <span class="totalPages"></span></div></div>
+  </div>
+$if(loesung)$$else$
+  <div class="n"><span>Name: ______________________________</span>$if(datum_text)$<span>Datum: $datum_text$</span>$endif$</div>
+$endif$
+</div>
+</template>
+<template id="druck-fuss">
+<div style="width: 100%; margin: 0 27mm 9mm; text-align: center; color: #000; font-size: 9pt;
+            font-family: 'Times New Roman', 'Liberation Serif', Times, serif;">$fusszeile$</div>
+</template>
+<header class="bildschirmkopf">
+  <div class="bk-links">$if(wappen)$<img src="$wappen$" style="height:$wappen_hoehe_mm$mm" alt="">$endif$<div class="bk-schule">$if(schule)$<div>$schule$</div>$endif$$if(schule_ort)$<div>$schule_ort$</div>$endif$</div></div>
+  <div class="bk-rechts"><div class="bk-fach">$kopf_rechts$</div></div>
+</header>
+$body$
+</body>
+</html>

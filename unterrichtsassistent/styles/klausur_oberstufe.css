@@ -1,0 +1,109 @@
+/* Layout „klausur_oberstufe“ für Klausuren der Oberstufe (Bauplan `layout: klausur_oberstufe`,
+   docs/datenformate.md, Abschnitt 9). Wird NACH styles/arbeitsblatt.css geladen und überschreibt nur die Gestaltung.
+   Nachgebaut nach der Gestaltung einer NRW-Abiturklausur (Maße gemessen, keine Inhalte übernommen):
+   Satzspiegel 156 mm (Rand links und rechts 27 mm), Fließtext Times New Roman/Liberation Serif 12 pt mit Zeilenabstand
+   1,15, Überschriften Arial/Liberation Sans fett 12–13 pt, Titel 20 pt fett und 16 pt kursiv mit Linie darunter,
+   BE kursiv rechtsbündig am Ende der Teilaufgabe, Tabellen mit schwarzen Linien 0,75 pt in 11 pt,
+   Abbildungen mit Rahmen und Unterschrift 10 pt, Fußzeile 9 pt zentriert.
+   Kopf- und Fußzeile jeder Seite (Wappen, Schulname, Fach und Kurs, „Seite x von y“, Namenszeile) kommen aus der
+   Vorlage styles/klausur_oberstufe.html (<template id="druck-kopf">) und werden von tools/html2pdf.cjs eingesetzt;
+   die Ränder oben setzt die Vorlage passend zur Wappenhöhe (rand_oben_mm im YAML-Kopf). */
+
+:root {
+  --schrift: "Times New Roman", "Liberation Serif", Times, serif;   /* Fließtext und Formeln */
+  --schrift-sans: Arial, "Liberation Sans", Helvetica, sans-serif;  /* Überschriften, Titel */
+  --linie: 0.75pt solid #000;
+}
+
+@page { size: A4; margin: 44mm 27mm 25mm 27mm; }
+@page :first { margin-top: 44mm; }
+
+body.klausur-oberstufe {
+  width: auto; padding: 0; margin: 0;
+  font-family: var(--schrift); font-size: 12pt; line-height: 1.15; color: #000;
+}
+template { display: none; }
+.bildschirmkopf { display: none; }
+@media screen {
+  body.klausur-oberstufe { width: 156mm; margin: 10mm auto; padding: 10mm 27mm 20mm; }
+  .bildschirmkopf { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8mm;
+                    font-family: var(--schrift-sans); }
+  .bk-links { display: flex; align-items: center; gap: 3mm; font-size: 10pt; }
+  .bk-fach { font-size: 14pt; font-weight: bold; }
+}
+
+/* Fließtext */
+.klausur-oberstufe p { margin: 10pt 0 0; text-align: justify; hyphens: auto; }
+.klausur-oberstufe li p { text-align: left; }
+.klausur-oberstufe p:has(math) { text-align: left; }   /* Blocksatz würde Zeilen mit Formeln weit sperren */
+
+/* Titelblock: Balken „Unterlagen für die Lehrkraft“ (nur Lösungsfassung), Titel 20 pt fett, Fach und Kurs 16 pt kursiv,
+   Linie unter dem Block über die ganze Satzspiegelbreite */
+.klausurtitel { text-align: center; margin: 4mm 0 0; padding-bottom: 4mm; border-bottom: var(--linie); }
+.klausurtitel p { text-align: center; hyphens: manual; margin: 0; }
+.klausurtitel .loesung { border: 0; padding: 0; margin: 0 0 5mm; color: #000; font-size: inherit; }
+.lehrkraftbalken { background: #D9D9D9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.lehrkraftbalken p { font-family: var(--schrift-sans); font-size: 16pt; font-style: italic; line-height: 1.4; }
+.titelzeile p { font-family: var(--schrift-sans); font-size: 20pt; font-weight: bold; line-height: 1.2; }
+.unterzeile p { font-family: var(--schrift-sans); font-size: 16pt; font-style: italic; margin-top: 3mm; }
+.namenszeile { display: none; }   /* im PDF steht die Namenszeile in der Kopfzeile jeder Seite; im Word-Dokument im Text */
+.klausurhinweise { margin-top: 8mm; }
+.klausurhinweise p { text-align: left; }
+
+/* Überschriften: Aufgabe (13 pt), Arbeitsaufträge / Material (12 pt) serifenlos fett; Material M1 … serif fett 12 pt */
+.klausur-oberstufe h2 { font-family: var(--schrift-sans); font-size: 13pt; font-weight: bold; color: #000;
+                        margin: 12mm 0 0; line-height: 1.2; }
+.klausur-oberstufe h2.neueseite, .klausur-oberstufe h3.neueseite { margin-top: 0; }
+.klausur-oberstufe h2 + p { margin-top: 4pt; }
+.klausur-oberstufe h3 { font-family: var(--schrift-sans); font-size: 12pt; font-weight: bold; color: #000;
+                        margin: 10mm 0 0; }
+.klausur-oberstufe h3 + p, .klausur-oberstufe h3 + div > ol:first-child > li:first-child { margin-top: 4pt; }
+.klausur-oberstufe .klausurmaterial h4 { font-family: var(--schrift); font-size: 12pt; font-weight: bold; color: #000;
+                                         margin: 9mm 0 0; }
+.klausur-oberstufe h3 + .klausurmaterial h4:first-child { margin-top: 4pt; }
+.klausur-oberstufe .klausurmaterial h4 + p { margin-top: 0; }
+
+/* Teilaufgaben a), b) …: Kennbuchstabe bündig, Text hängend 6 mm; BE kursiv rechtsbündig am Ende der letzten Zeile */
+.klausur-oberstufe ol { padding-left: 6mm; }
+.klausur-oberstufe ol > li::before { left: -6mm; }
+.klausur-oberstufe ol > li { margin-top: 10pt; }
+.klausur-oberstufe .arbeitsauftraege ol > li > p { display: flow-root; }
+.klausur-oberstufe .punkte { float: right; margin-left: 4mm; font-weight: normal; font-style: italic; color: #000; }
+.klausur-oberstufe ol table, .klausur-oberstufe ol figure { margin-left: -6mm; width: calc(100% + 6mm); }
+.klausur-oberstufe ol .loesung { margin-left: -6mm; }
+.klausur-oberstufe .karo { width: 100%; overflow: hidden; }   /* Raster bleibt 5 mm, wird am Satzspiegel abgeschnitten */
+.klausur-oberstufe ol .karo { margin-left: -6mm; width: calc(100% + 6mm); }
+.klausur-oberstufe ul { padding-left: 6mm; }
+
+/* Abbildungen: dünner Rahmen um das Bild, Unterschrift 10 pt zentriert darunter („Abbildung n:“ nicht fett) */
+.klausur-oberstufe figure { margin: 8pt 0 4pt; }
+.klausur-oberstufe figure img { border: var(--linie); padding: 2mm; box-sizing: border-box; background: #fff; }
+.klausur-oberstufe figcaption { font-size: 10pt; margin: 3pt 0 0; }
+.klausur-oberstufe figcaption strong { font-weight: normal; }
+.klausur-oberstufe .erwartungshorizont figure img { border: 0; padding: 0; }
+.klausur-oberstufe .quellenangabe { font-size: 9pt; color: #000; }
+.klausur-oberstufe .klausurmaterial p:has(> .quellenangabe) { margin-top: 4pt; text-align: left; }
+
+/* Tabellen: schwarze Linien, 11 pt, Kopf fett ohne Füllung */
+.klausur-oberstufe table { font-size: 11pt; margin: 6pt 0 4pt; }
+.klausur-oberstufe th, .klausur-oberstufe td { border: var(--linie); padding: 1mm 1.9mm; height: auto; }
+.klausur-oberstufe th { background: none; font-weight: bold; vertical-align: bottom; }
+
+/* Lösungsfassung: schwarz statt blau, ohne Kasten; Erwartungshorizont 11 pt mit Kopf „Erwartungshorizont“ */
+.klausur-oberstufe .loesung { border: 0; padding: 0; margin: 8pt 0 0; font-size: 11pt; color: #000; }
+.klausur-oberstufe .loesung p { text-align: left; }
+.klausur-oberstufe .erwartungshorizont > p:first-child { font-family: var(--schrift-sans); font-size: 12pt; margin-top: 10mm; }
+.klausur-oberstufe .erwartungshorizont td:last-child, .klausur-oberstufe .erwartungshorizont th:last-child,
+.klausur-oberstufe .erwartungshorizont td:nth-last-child(2), .klausur-oberstufe .erwartungshorizont th:nth-last-child(2) {
+  text-align: center; }
+.klausur-oberstufe .loesung h2 { margin-top: 10mm; }
+.klausur-oberstufe .loesung h3 { font-size: 11pt; margin-top: 7mm; }
+.klausur-oberstufe .loesung pre { font-size: 9pt; }
+.klausur-oberstufe pre, .klausur-oberstufe pre code { white-space: pre-wrap !important; overflow-wrap: anywhere; }
+
+/* Bewertungsbogen (nur Lösungsfassung, neue Seite): Zeilen hoch genug zum Eintragen */
+.bewertungsbogen td { height: 6mm; vertical-align: middle; }
+.bewertungsbogen td:nth-child(n+3), .bewertungsbogen th:nth-child(n+3) { text-align: center; }
+.bewertungsbogen table:last-of-type td:nth-child(n+2), .bewertungsbogen table:last-of-type th:nth-child(n+2) { text-align: center; }
+.bewertungsbogen table { break-inside: avoid; }
+.bewertungsbogen h3 { break-after: avoid; }

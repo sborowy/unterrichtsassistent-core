@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block titel %}Start{% endblock %}
+{% block inhalt %}
+<h1>{{ fach_titel }}</h1>
+<p class="einleitung">Verlaufspläne, Unterrichtsvorhaben, Stundenplanungen und Material –
+abgeglichen mit dem Kernlehrplan NRW. Wähle links eine Stufe.</p>
+<table class="uebersicht">
+  <thead><tr><th>Stufe</th><th>Unterrichtsvorhaben</th><th>davon erfasst</th><th>geplante Stunden-Dateien</th></tr></thead>
+  <tbody>
+  {% for st in stufen %}
+  <tr>
+    <td><a href="{{ st.seite }}">{{ st.name }}</a></td>
+    <td>{{ st.uvs|length }}</td>
+    <td>{{ st.uvs|selectattr("pfad")|list|length }}</td>
+    <td>{{ st.uvs|map(attribute="stunden")|map("length")|sum }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if pool %}<p><a href="aufgabenpool.html">Aufgabenpool</a>: einzelne Klausur- und Testaufgaben nach
+Unterrichtsvorhaben ({{ pool.gruppen|sum(attribute="aufgaben", start=[])|length }} Aufgaben).</p>{% endif %}
+{% if medien %}<p><a href="medien.html">Medien freigeben</a>: vorgeschlagene Videos und andere Medien an ihrer Einsatzstelle
+im Material; ein Klick kopiert den Prompt für die Freigabe.</p>{% endif %}
+<p class="hinweis">Beta: Inhalte werden aus dem Repository erzeugt. Fehlende Angaben sind als
+„noch nicht erfasst“ markiert, nicht ergänzt.</p>
+{% endblock %}

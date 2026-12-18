@@ -1,0 +1,52 @@
+{#- Seite „Medien freigeben“ (nur interne Website): alle Medien-Todos (::: medien-todo, tools/medien_todos.py,
+    docs/medien/medien-todo.md) nach Stufe und UV. Die Seite führt nichts aus: Die Knöpfe kopieren einen Prompt in
+    die Zwischenablage (site/static/medien.js), den die Lehrkraft dem Assistenten schickt. -#}
+{% extends "base.html" %}
+{% block titel %}Medien freigeben{% endblock %}
+{% block inhalt %}
+<h1>Medien freigeben</h1>
+<p class="einleitung">Vorgeschlagene Medien (Videos, Animationen, Simulationen, interaktive Inhalte, Fotos, Grafiken, Quellen u. a.), jeweils an der Stelle im Material, an der sie eingesetzt
+werden sollen ({{ medien.anzahl }} offene Stellen). „Stelle ansehen“ öffnet die Lehrkraftfassung auf der Seite mit dem
+gestrichelten Kasten. „Freigeben“ kopiert einen Prompt in die Zwischenablage: Schicke ihn dem Assistenten (Koordinator),
+dann trägt er das Medium ins Blatt ein. Mit „Vormerken“ sammelst du mehrere Freigaben und kopierst sie unten auf einmal.
+Die Seite selbst ändert nichts.</p>
+<div class="medien-seite" data-kopf="{{ medien.kopf }}" data-fuss="{{ medien.fuss }}">
+{% if not medien.gruppen %}<p>Zurzeit gibt es keine offenen Medien-Todos.</p>{% endif %}
+{% for g in medien.gruppen %}
+<h2>{% if g.seite %}<a href="{{ g.seite }}">{{ g.name }}</a>{% else %}{{ g.name }}{% endif %}</h2>
+{% for t in g.todos %}
+<section class="medien-todo-eintrag" id="medien-{{ t.id }}" data-id="{{ t.id }}">
+  <h3>{{ t.kennung }}: {{ t.titel }}{% if t.stunden %} <small>(Std. {{ t.stunden }})</small>{% endif %}</h3>
+  <p><strong>{{ t.art }} für:</strong> {{ t.zweck }}. <strong>Einsatz:</strong> {{ t.einsatz }}.
+  {% if t.link %}<a href="{{ t.link }}">Stelle ansehen{% if t.seite %} (Lehrkraftfassung, S. {{ t.seite }}){% endif %}</a>{% endif %}
+  <small class="medien-kennung">Kennung <code>{{ t.id }}</code>{% if t.medienwunsch %}, {{ t.medienwunsch }}{% endif %}</small></p>
+  {% for n in t.notizen %}<p class="hinweis">{{ n }}</p>{% endfor %}
+  {% if t.vorschlaege %}
+  <ol class="medien-vorschlaege">
+    {% for v in t.vorschlaege %}
+    <li>
+      <a class="medien-titel" href="{{ v.url }}" target="_blank" rel="noopener">{{ v.titel }}</a>
+      <span class="medien-angaben">{{ v.kanal }}{% if v.dauer %}, {{ v.dauer }} min{% endif %}</span>
+      {% if v.hinweis %}<br><span class="medien-hinweis">{{ v.hinweis }}</span>{% endif %}
+      <span class="medien-knoepfe">
+        <button type="button" class="knopf" data-medien-kopieren data-prompt="{{ v.prompt }}">Freigeben</button>
+        <label><input type="checkbox" data-medien-vormerken data-prompt="{{ v.prompt }}"> Vormerken</label>
+      </span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+  <p class="medien-zeile">
+    <label>Anmerkung (z. B. Haltepunkte): <input type="text" data-medien-anmerkung size="40"></label>
+    <button type="button" class="knopf knopf-leise" data-medien-kopieren data-prompt="{{ t.ablehnen }}">Keiner passt, neu suchen</button>
+  </p>
+</section>
+{% endfor %}
+{% endfor %}
+<div class="medien-auswahl">
+  <button type="button" class="knopf" data-medien-auswahl disabled>Vorgemerkte kopieren (0)</button>
+  <span class="medien-status" role="status" aria-live="polite"></span>
+</div>
+<details class="medien-vorschau"><summary>Zuletzt kopierter Prompt</summary><pre></pre></details>
+</div>
+{% endblock %}

@@ -1,0 +1,6 @@
+{#- Seitenbaustein seiten/<name>.html: app.js lädt ihn in die Hauptseite (index.html, shell.html).
+    f-titel: Titel des Browser-Tabs · f-inhalt: Inhalt des Hauptbereichs. -#}
+<div class="fragment" data-seite="{{ seite }}">
+<template class="f-titel">{% block titel %}{{ fach_titel }}{% endblock %}</template>
+<div class="f-inhalt">{% block inhalt %}{% endblock %}</div>
+</div>

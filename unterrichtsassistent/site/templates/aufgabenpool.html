@@ -1,0 +1,28 @@
+{#- Übersicht des Aufgabenpools (pool/, docs/datenformate.md Abschnitt 9). Nur Kopfdaten, keine
+    Aufgabentexte und keine Erwartungshorizonte. Erzeugt nur, wenn pool/ Aufgaben enthält. -#}
+{% extends "base.html" %}
+{% block titel %}Aufgabenpool{% endblock %}
+{% block inhalt %}
+<h1>Aufgabenpool</h1>
+<p class="einleitung">Einzelne Klausur- und Testaufgaben mit eigenem Erwartungshorizont, nach Unterrichtsvorhaben.
+Klausuren entstehen daraus mit <code>tools/klausur_bauen.py</code> (Bauplan mit Punkten je UV).
+Aufgabentexte und Erwartungshorizonte stehen nicht auf der Website.
+Das Kennzeichen „außerhalb KLP“ markiert Aufgaben, die nicht (mehr) zum Kernlehrplan der Stufe gehören
+(Vertiefung); die Begründung steht als Tooltip am Kennzeichen.</p>
+{% for g in pool.gruppen %}
+<h2>{{ g.name }}</h2>
+<table class="uebersicht">
+  <thead><tr><th>Aufgabe</th><th>Thema</th><th>Typ</th><th>BE</th><th>AFB</th><th>Operatoren</th><th>Familie</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for a in g.aufgaben %}
+  <tr>
+    <td><code>{{ a.id }}</code></td><td>{{ a.thema }}</td><td>{{ a.typ }}</td><td>{{ a.be }}</td><td>{{ a.afb }}</td>
+    <td>{{ a.operatoren|liste(", ") }}</td><td>{{ a.familie }}</td><td>{{ a.status }}
+      {%- if a.klp_ausserhalb %} <span class="status status-klp" title="{{ a.klp_hinweis or 'nicht (mehr) Teil des KLP' }}" tabindex="0">außerhalb KLP</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endfor %}
+{% if pool.ohne_freigabe %}<p class="hinweis">{{ pool.ohne_freigabe }} Aufgabe(n) von Kolleg:innen ohne erteilte Freigabe sind nicht aufgeführt.</p>{% endif %}
+{% endblock %}

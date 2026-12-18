@@ -1,0 +1,40 @@
+{#- Startseite der Domain (tools/klausurseiten.py): Sammlung der Werkzeuge (klausurseiten.yaml, startseite:),
+    darunter die Klausurseiten; Impressum und Datenschutz. Ohne startseite: nur die Klausurseiten. -#}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ start.titel or d.titel }}</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;--ink:light-dark(#14161a,#eef0f3);--mut:light-dark(#555b66,#a8afba);--card:light-dark(#f4f5f7,#171b22);--edge:light-dark(#d9dce1,#2a303a)}
+body{font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Liberation Sans",sans-serif;margin:0;padding:clamp(24px,5vw,56px) max(5vw,16px)}
+main{max-width:52rem;margin:0 auto}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.1;margin:0 0 8px}
+h2{font-size:20px;margin:32px 0 4px}
+p{color:var(--mut)}
+ul{list-style:none;padding:0;display:grid;gap:10px}
+li a,li .folgt{display:block;padding:14px 16px;border-radius:10px;background:var(--card);border:1px solid var(--edge);color:var(--ink);text-decoration:none}
+li b{display:block}li small{display:block;color:var(--mut);font-size:14px}
+li .folgt{opacity:.7}li .folgt b::after{content:" · folgt";font-weight:400;color:var(--mut)}
+li a:hover,li a:focus-visible{outline:3px solid #0a5cff;outline-offset:2px}
+footer{margin-top:32px;font-size:14px;color:var(--mut)}footer a{color:inherit}
+</style>
+</head>
+<body>
+<main>
+{% if start %}
+<h1>{{ start.titel }}</h1>
+<p>{{ start.einleitung }}</p>
+<ul>{% for w in start.werkzeuge or [] %}<li>{% if w.url %}<a href="{{ w.url }}"><b>{{ w.titel }}</b><small>{{ w.text }}</small></a>{% else %}<span class="folgt"><b>{{ w.titel }}</b><small>{{ w.text }}</small></span>{% endif %}</li>{% endfor %}</ul>
+<h2>{{ d.titel }}</h2>
+{% else %}
+<h1>{{ d.titel }}</h1>
+{% endif %}
+<p>{{ d.einleitung }}</p>
+<ul>{% for s in seiten %}<li><a href="{{ s.ordner }}/index.html"><b>{{ s.titel }}</b></a></li>{% endfor %}</ul>
+<footer><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></footer>
+</main>
+</body>
+</html>

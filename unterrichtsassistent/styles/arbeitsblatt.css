@@ -1,0 +1,378 @@
+/* Arbeitsblatt Chemie, A4 – Druck-Stylesheet
+   Grundlage: Formatspezifikation V1.0 (docs/formatspezifikation.md), abgeleitet aus
+   Vorlage_Allgemein.docx und AB 04–09. Maße wie in der Spezifikation. */
+
+:root {
+  --text: #000000;
+  --akzent: #002060;      /* Aspektzeile, Zwischenüberschriften, Aufgabenkopf, Leitfrage */
+  --blau: #0070C0;        /* Hinweis, Behälter, Lösung */
+  --rand-text: #404040;
+  --rahmen-kopf: #7F7F7F;
+  --rahmen-tabelle: #A6A6A6;
+  --rahmen-hell: #D9D9D9; /* Karoraster, Kästen, Randfelder */
+  --fuell-kopf: #F2F2F2;
+  --fuell-hell: #FBFBFB;
+  --schrift: Arial, "Liberation Sans", Helvetica, sans-serif;
+  --schrift-hand: "Blokletters Balpen", Arial, "Liberation Sans", sans-serif;
+}
+
+/* Linker und rechter Rand als Innenabstand des body: Der graue Kopfbalken reicht von
+   Papierkante zu Papierkante. Im Seitenrand würde Chromium ihn links abschneiden und
+   rechts die ganze Seite verkleinern (Kästchen dann nicht mehr 5 mm). */
+@page { size: A4; margin: 15mm 0; }
+@page :first { margin-top: 9.8mm; } /* Kopf: Oberkante 9,8 mm unter dem Seitenrand */
+
+html, body { background: #fff; }
+body {
+  margin: 0; width: 175mm; padding: 0 15mm 0 20mm; position: relative;
+  font-family: var(--schrift); font-size: 11pt; line-height: 1.15; color: var(--text);
+}
+/* Bildschirmansicht: Blatt auf grauem Grund */
+@media screen {
+  html { background: #e5e5e5; }
+  body { margin: 10mm auto; padding: 9.8mm 15mm 15mm 20mm; background: #fff;
+         box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+}
+
+/* 4.1 Kopf: weiße Felder vor einem durchgehenden grauen Balken (wie Vorlage_Allgemein.docx:
+   Form 210 mm × 6,6 mm, hinter dem Text, vertikal mittig zum Kopf) */
+.kopf {
+  display: grid; grid-template-columns: 20mm 120mm 1fr;
+  position: relative; z-index: 1; margin-bottom: 0;
+}
+.kopf > div { background: #fff; }
+.kopf::before {               /* 4.2 grauer Balken über die ganze Papierbreite */
+  content: ""; position: absolute; z-index: -1;
+  left: -20mm; width: 210mm; top: 50%; height: 6.6mm; transform: translateY(-50%);
+  background: var(--rahmen-hell);
+}
+/* Rahmen an den Zellen, damit er über dem Balken liegt */
+.kopf .kurs  { border-top: 0.5pt solid var(--rahmen-kopf); border-left: 0.5pt solid var(--rahmen-kopf); }
+.kopf .thema { border-top: 0.5pt solid var(--rahmen-kopf); }
+.kopf .datum { border-top: 0.5pt solid var(--rahmen-kopf); border-right: 0.5pt solid var(--rahmen-kopf); }
+.kopf .kurs, .kopf .datum {
+  font-family: var(--schrift-hand); font-size: 7pt; line-height: 1;
+  padding: 1mm 1.9mm 0; min-height: 4.6mm;
+}
+.kopf .thema {
+  font-size: 14pt; font-weight: bold; text-align: center; line-height: 1;
+  display: flex; align-items: center; justify-content: center; min-height: 5.6mm;
+}
+.kopf .aspekt {
+  grid-column: 1 / 4; border: 0.5pt solid var(--rahmen-kopf);
+  font-family: var(--schrift-hand); font-size: 12pt; font-weight: bold; color: var(--akzent);
+  text-align: center; padding: 2pt 0; min-height: 6.5mm; box-sizing: border-box;
+}
+/* Kennung des Blatts (QGK-UV06-AB01, docs/datenformate.md Abschnitt 5) im rechten Ende des Balkens,
+   rechtsbündig am Rand verankert: rechte Kante der Kennung bei 200 mm (10 mm vor der Papierkante, sicher im
+   bedruckbaren Bereich), sie wächst bei breiterer Schrift nach links, nie nach rechts. Der Filter setzt nach
+   jedem Bindestrich ein <wbr> (kennung_html), die Kennung bricht also nach „QGK-“ / „UV06-“ / „AB01 L“ um,
+   wenn der Platz (9 mm zwischen Kopf und 200 mm) nicht reicht. Ohne Kennung eine Zeile wie bisher („AB 01“).
+   Test: tests/kennung_rand/test_kennung_rand.py (auch mit breiterer Ersatzschrift). */
+:root { --kopf-breite: 171mm; --kennung-platz: 9mm; }   /* Kopf endet bei 191 mm, Kennung bis 200 mm */
+.kopf { width: var(--kopf-breite); }
+.kopf .abnr {
+  position: absolute; right: calc(-1 * var(--kennung-platz)); width: var(--kennung-platz);
+  top: 50%; transform: translateY(-50%);
+  display: flex; justify-content: flex-end;     /* Überlauf nach links, nicht über den Rand */
+  background: none; font-family: var(--schrift-hand); font-size: 6.5pt; line-height: 1.02;
+  color: var(--rand-text);
+}
+.kopf .abnr > span { flex: none; width: fit-content; max-width: 100%; min-width: min-content; text-align: right; }
+
+/* 4.3 Titel */
+h1.titel { font-size: 16pt; font-weight: normal; line-height: 1.5; margin: 6pt 0 0; }
+
+/* Fließtext */
+p { margin: 6pt 0 0; text-align: justify; hyphens: auto; }
+strong { font-weight: bold; }
+
+/* 4.4 Zwischenüberschrift (##), Versuchsüberschrift (###). Die Überschrift höherer Ordnung (##) ist größer als die
+   niedrigere (###): 13 pt gegenüber 11 pt (Rückmeldung der Lehrkraft 24.11.2026; vorher war ## mit 10 pt kleiner als ###). */
+h2 { font-size: 13pt; font-weight: bold; color: var(--akzent); margin: 14pt 0 0;
+     break-after: avoid; }
+h2 + p { margin-top: 0; }
+h3 { font-size: 11pt; font-weight: bold; margin: 12pt 0 0; break-after: avoid; }
+h3 + p { margin-top: 2pt; }
+/* ::: luft (oder Klasse luft am Block): mehr Abstand nach oben, um Elemente gleichmäßig auf der Seite zu verteilen
+   (Lehrkraft 26.11.); am Seitenanfang entfällt der Außenabstand von selbst */
+.luft { margin-top: 9mm !important; }
+h3.beisammen + p { break-inside: avoid; }   /* ::: {.beisammen} an der Überschrift: der erste Absatz wird nicht von ihr getrennt oder geteilt */
+
+/* 4.5 Leitfrage, 4.6 Merkkasten */
+.leitfrage, .merkkasten { border: 1pt solid var(--rahmen-hell); text-align: center;
+                          break-inside: avoid; }
+.leitfrage { background: var(--fuell-hell); padding: 8pt 1.9mm; margin: 4pt 0;
+             font-weight: bold; color: var(--akzent); }
+.leitfrage p, .merkkasten p { margin: 0; text-align: center; }
+.merkkasten { background: #fff; padding: 0 1.9mm; margin: 6pt 0 4pt; }
+.merkkasten p { margin: 6pt 0; }
+.merkkasten strong { color: var(--akzent); }
+
+/* 4.7 Material */
+.material { display: grid; grid-template-columns: 65mm 110mm; margin-top: 2pt;
+            border: 0.5pt solid var(--rahmen-tabelle); break-inside: avoid; }
+.material > div { border-left: 0.5pt solid var(--rahmen-tabelle); }
+.material > div:first-child { border-left: 0; }
+.material > div::before { display: block; font-weight: bold; text-align: center;
+  background: var(--fuell-kopf); padding: 2pt 0; border-bottom: 0.5pt solid var(--rahmen-tabelle); }
+.material .geraete::before { content: "Geräte"; }
+.material .chemikalien::before { content: "Chemikalien"; }
+.material p, .material li { font-size: 10pt; text-align: left; margin: 2pt 1.9mm; }
+.material ul { margin: 0; padding-left: 6.3mm; }
+.material li { margin-left: 0; padding-left: 0; }
+.material img { height: 6mm; vertical-align: middle; } /* GHS-Piktogramm */
+
+/* 4.8 Aufbau, 4.15 Abbildung */
+figure, p:has(> img:only-child) { text-align: center; margin: 4pt 0; break-inside: avoid; }
+figcaption { font-size: 9pt; margin: 2pt 0 4pt; }
+img { max-width: 100%; }
+
+/* Bildgitter (::: bildgitter): Abbildungen in zwei Spalten, breiter als der Satzspiegel (10 mm zum linken, 10 mm zum rechten
+   Seitenrand, 5 mm zwischen den Bildern); gedacht für PDF mit Zoom (Lehrkraft 26.11.). Am Bildschirm schmaler Fenster
+   ohne Überstand. */
+.bildgitter { display: flex; flex-wrap: wrap; gap: 5mm; margin: 4pt -5mm 4pt -10mm; align-items: flex-start; break-inside: avoid; }
+.bildgitter > p, .bildgitter > figure { margin: 0; flex: 0 0 92.5mm; }
+.bildgitter img { width: 100% !important; height: auto; }
+@media screen and (max-width: 215mm) {
+  .bildgitter { margin: 4pt 0; gap: 2mm; }
+  .bildgitter > p, .bildgitter > figure { flex: 0 0 calc(50% - 1mm); }
+}
+/* Eingerücktes Bildgitter (in einer Aufgabe, Lösung oder einem Kasten): kein Überstand über den Rahmen, zwei Spalten in der
+   verfügbaren Breite (Prüfung AB 20, 03.12.2026: sonst ragten die Bilder links aus dem Lösungskasten). */
+li .bildgitter, .loesung .bildgitter, .lehrkraft .bildgitter, .infokasten .bildgitter, .beispiel .bildgitter, .freiflaeche .bildgitter {
+  margin: 4pt 0; gap: 3mm;
+}
+li .bildgitter > p, li .bildgitter > figure, .loesung .bildgitter > p, .loesung .bildgitter > figure,
+.lehrkraft .bildgitter > p, .lehrkraft .bildgitter > figure, .infokasten .bildgitter > p, .infokasten .bildgitter > figure,
+.beispiel .bildgitter > p, .beispiel .bildgitter > figure, .freiflaeche .bildgitter > p, .freiflaeche .bildgitter > figure {
+  flex: 0 0 calc(50% - 1.5mm);
+}
+
+/* 4.9 Durchführung und Aufgaben: nummerierte Listen */
+/* Nummer bündig am Satzspiegel, Text hängend bei 7,5 mm; start-Attribut wird beachtet */
+ol { margin: 0; padding-left: 7.5mm; list-style: none; }
+ol > li { margin-top: 4pt; padding-left: 0; position: relative; }
+ol > li::before { content: counter(list-item) "."; position: absolute; left: -7.5mm; }
+ol[type="a"] > li::before { content: counter(list-item, lower-alpha) ")"; } /* Teilaufgaben a), b) */
+.aufgaben ol > li { break-inside: avoid; }
+/* ::: {.aufgaben .teilbar}: lange Aufgaben mit Material und mehreren Teilaufgaben (je mit Schreibfeld) dürfen über
+   eine Seite laufen; zusammen bleiben nur die Teilaufgabe a), b) … und ihr Karofeld (Übungsblätter, Lehrkraft 30.11.) */
+.aufgaben.teilbar > ol > li { break-inside: auto; }
+.aufgaben.teilbar > ol > li > ol[type="a"], .aufgaben.teilbar > ol > li > p:first-child { break-after: avoid; }
+ol > li > p:first-child { margin-top: 0; }
+li p { text-align: left; }
+
+/* 4.10 Hinweis */
+.hinweis p { font-style: italic; color: var(--blau); text-align: left; }
+
+/* 4.11 Entsorgung */
+.entsorgung { border: 1pt solid var(--rahmen-hell); background: var(--fuell-kopf);
+              padding: 3pt 1.9mm; margin: 6pt 0 2pt; font-size: 9pt; break-inside: avoid; }
+.entsorgung p { margin: 0; text-align: left; padding-left: 8mm; position: relative; }
+.entsorgung p::before { content: ""; position: absolute; left: 0; top: -0.5mm;
+  width: 5.5mm; height: 5.5mm; background: url("icons/entsorgung.png") center / contain no-repeat; }
+.behaelter { color: var(--blau); }
+
+/* 4.12 Tabellen (Beobachtung, Material im Text) */
+table { width: 100%; border-collapse: collapse; margin: 2pt 0 4pt; font-size: 10pt;
+        break-inside: avoid; }
+th, td { border: 0.5pt solid var(--rahmen-tabelle); padding: 3pt 1.9mm; text-align: left;
+         vertical-align: top; height: 6mm; }
+th { background: var(--fuell-kopf); font-weight: bold; }
+
+/* Test: Kopfzeile Name | Gruppe | Punkte | Note (Filter: ::: testkopf), Punkte je Aufgabe */
+.testkopf table { margin: 6pt 0 0; font-size: 11pt; }
+.testkopf td { height: 8mm; vertical-align: middle; font-weight: bold; }
+.punkte { white-space: nowrap; font-weight: bold; color: var(--akzent); }
+
+/* 4.13 Aufgaben */
+.aufgabenkopf { font-weight: bold; font-style: italic; color: var(--akzent);
+                margin-top: 12pt; text-align: left; break-after: avoid; }
+
+/* 4.14 Karoraster: echtes 5-mm-Raster als Vektorgrafik (SVG vom Filter erzeugt) */
+.karo { width: fit-content; max-width: 175mm; margin: 4pt 0; break-inside: avoid; line-height: 0; }
+.karo svg { display: block; }
+ol .karo { margin-left: -7.5mm; }
+/* Tabellen und Abbildungen in einer Aufgabe: volle Satzspiegelbreite wie im docx */
+ol table, ol figure { margin-left: -7.5mm; width: 175mm; }
+figcaption strong { font-weight: bold; } /* 4.15: „Abbildung n:“ fett (Filter) */
+
+/* Übungsblatt: Wortspeicher, Info-/Versuchskasten, QR-Code neben Text, Checkliste */
+.wortspeicher, .infokasten { border: 1pt solid var(--rahmen-hell); background: var(--fuell-kopf);
+  padding: 3pt 1.9mm; margin: 6pt 0 4pt; break-inside: avoid; }
+.wortspeicher p, .infokasten p { margin: 2pt 0; text-align: left; }
+/* Individuelle Übung als eigenes Blatt (filter/arbeitsblatt.lua): Kasten wie der Infokasten, mit Kopfzeile; auf dem Hauptblatt
+   der Verweis aufs Ü-Blatt, auf dem Ü-Blatt der Bezug zum Hauptblatt („freiwillig“) */
+.uebungskasten { border: 1pt solid var(--rahmen-hell); background: var(--fuell-kopf); padding: 3pt 1.9mm;
+                 margin: 8pt 0 4pt; break-inside: avoid; }
+.uebungskasten p { margin: 2pt 0; text-align: left; }
+.uebungkopf { font-weight: bold; color: var(--akzent); }
+.uebungkopf p { margin: 0 0 2pt; }
+.quellenangabe { font-size: 8pt; color: var(--rand-text); }
+/* Klausur aus dem Aufgabenpool (tools/klausur_bauen.py): Material M1, M2 … nicht über Seiten trennen */
+.klausurmaterial { break-inside: avoid; }
+/* Aufbau „auftraege_zuerst“ (Bauplan `aufbau`): Teilaufgaben nicht teilen; Material M1 … unter „Material“ als h4 */
+.arbeitsauftraege ol > li { break-inside: avoid; }
+.klausurmaterial h4 { font-size: 11pt; font-weight: bold; color: var(--akzent); margin: 10pt 0 0; break-after: avoid; }
+.klausurmaterial h4 + p { margin-top: 2pt; }
+.klausurmaterial.teilbar { break-inside: auto; }
+.klausurmaterial.teilbar h4 + p, .klausurmaterial.teilbar ol { break-inside: avoid; }
+.klausurmaterial.teilbar p:has(+ ol) { break-after: avoid; }
+/* Langer Erwartungshorizont (ganze Klausuraufgabe): darf über Seiten laufen, Zeilen und Lösungsbilder bleiben ganz */
+.erwartungshorizont.loesung { break-inside: auto; }
+.erwartungshorizont table { break-inside: auto; }
+.erwartungshorizont tr { break-inside: avoid; }
+.qr { display: grid; grid-template-columns: 1fr 30mm; column-gap: 4mm; align-items: center;
+      margin: 6pt 0 4pt; break-inside: avoid; }
+.qr > * { grid-column: 1; }
+.qr > figure, .qr > p:has(> img:only-child) { grid-column: 2; grid-row: 1 / span 9; margin: 0; }
+.qr p { text-align: left; margin: 2pt 0; }
+.qr a { font-size: 8pt; word-break: break-all; color: var(--blau); }
+ol .qr { margin-left: -7.5mm; }
+/* QR-Code mit Schreibfläche in einer Aufgabe (Karo links neben dem QR-Code): bündig mit dem Aufgabentext */
+ol .qr:has(.karo) { margin-left: 0; }
+ul.task-list { list-style: none; padding-left: 7.5mm; margin: 4pt 0 0; }
+ul.task-list > li { margin-top: 4pt; position: relative; }
+ul.task-list input[type="checkbox"] { position: absolute; left: -7.5mm; top: 0.2mm;
+  margin: 0; width: 3.5mm; height: 3.5mm; }
+
+/* Zwischenüberschrift mit {.neueseite}: beginnt eine neue Seite (z. B. Kompetenzcheck) */
+h2.neueseite, h3.neueseite, div.neueseite { break-before: page; }
+/* Kompetenzcheck (::: kompetenzcheck): Checkliste mit Verweisen auf Aufgaben, Text bleibt im Druck */
+.kompetenzcheck { margin: 8pt 0 4pt; break-inside: avoid; }
+.kompetenzcheckkopf { font-weight: bold; color: var(--akzent); margin-top: 0; break-after: avoid; }
+.kompetenzcheckkopf p { margin: 0 0 2pt; text-align: left; }
+.kompetenzcheck > p { margin: 2pt 0; text-align: left; font-size: 10pt; }
+/* Selbsteinschätzung mit Ampel (::: {.kompetenzcheck ampel="sicher, unsicher, noch nicht"}):
+   Tabelle Text | Kästchen je Stufe; Kopf der Stufen grün, gelb, rot getönt */
+.kompetenzcheck table td { vertical-align: middle; padding-top: 1.5pt; padding-bottom: 1.5pt; }
+.kompetenzcheck table th:nth-child(2) { background: #E2F0D9; }
+.kompetenzcheck table th:nth-child(3) { background: #FFF2CC; }
+.kompetenzcheck table th:nth-child(4) { background: #FBE5D6; }
+.ampelbox { display: inline-block; width: 4mm; height: 4mm; border: 0.75pt solid #404040; vertical-align: middle; }
+
+/* Lösungsfassung */
+.loesung { border: 0.5pt solid var(--rahmen-hell); padding: 2pt 1.9mm; margin: 4pt 0;
+           font-size: 10pt; color: var(--blau); break-inside: avoid; }
+.loesung p { margin: 2pt 0; text-align: left; }
+ol .loesung { margin-left: -7.5mm; }
+ol .loesung table, ol .loesung figure { margin-left: 0; width: 100%; }  /* Erwartungshorizont in einer Aufgabe */
+.erwartungshorizont td:last-child, .erwartungshorizont th:last-child { text-align: right; }
+span.loesung { border: 0; padding: 0; margin: 0; font-size: inherit; }
+
+/* Formeln (MathML) in Textgröße */
+/* Nur math selbst auf 1em; Hoch-/Tiefgestelltes verkleinert Chromium selbst (math-depth). */
+math { font-size: 1em; }
+math, math * { font-family: var(--schrift); }
+/* Variablen in Arial kursiv statt mathematischer Sonderzeichen (fehlen in Arial) */
+/* Chromium lässt nach jeder Tief- oder Hochstellung 0,2 em Leerraum („Space after script“), weil Arial keine MATH-Tabelle hat:
+   H₃ O⁺ statt H₃O⁺ (Rückmeldung der Lehrkraft 25.11.2026). Das folgende Element rückt um genau diesen Betrag heran; steht die
+   Tief- oder Hochstellung am Ende der Formel, schließt der Text dahinter wie bei <sub> und <sup> an. */
+math msub + :not(mo), math msup + :not(mo), math msubsup + :not(mo) { margin-left: -0.2em; }   /* Operatoren (+, →) behalten ihren Abstand */
+math:has(> semantics > mrow > :is(msub, msup, msubsup):last-child), math:has(> semantics > :is(msub, msup, msubsup):first-child),
+math:has(> mrow > :is(msub, msup, msubsup):last-child), math:has(> :is(msub, msup, msubsup):last-child) { margin-right: -0.2em; }
+math mi { text-transform: none; font-style: italic; }
+math mi[mathvariant="normal"] { font-style: normal; }
+
+/* ---------------------------------------------------------------- Erarbeitung
+   (docs/formatspezifikation.md, Kapitel „Erarbeitung“; Filter: freiflaeche, luecke, beispiel,
+   gemeinsam, lehrkraft) */
+
+/* Freifläche: wird gemeinsam an der Tafel gefüllt; Rahmen gestrichelt, kein Karoraster.
+   Schülerfassung: feste Höhe (style vom Filter), Lösungsfassung: so hoch wie der Inhalt. */
+.abbildung-folgt { border: 1pt dashed var(--rahmen-tabelle); margin: 6pt 0 4pt; box-sizing: border-box;
+                   break-inside: avoid; display: flex; align-items: center; justify-content: center; }
+.abbildung-folgt p { margin: 0; font-size: 9pt; font-style: italic; color: var(--rand-text); text-align: center; }
+.abbildung-beschreibung { display: none; }
+.freiflaeche { border: 1pt dashed var(--rahmen-tabelle); margin: 6pt 0 4pt; box-sizing: border-box;
+               break-inside: avoid; }
+.freiflaechekopf { background: var(--fuell-kopf); border-bottom: 0.5pt dashed var(--rahmen-tabelle);
+                   padding: 2pt 1.9mm; font-size: 10pt; font-weight: bold; color: var(--akzent); }
+.freiflaechekopf p { margin: 0; text-align: left; }
+.freiflaechehinweis p { margin: 2pt 1.9mm 0; font-size: 8.5pt; font-style: italic;
+                        color: var(--rand-text); text-align: left; }
+.freiflaecheinhalt { padding: 2pt 1.9mm 4pt; color: var(--blau); font-size: 10pt; }
+.freiflaecheinhalt p { text-align: left; }
+/* Farbige Hervorhebung zweier Beispiele nebeneinander (z. B. zwei Säuren): [Text]{.farbe-a} grün, [Text]{.farbe-b} orange.
+   In der Freifläche der Lösung steht sonst alles blau; beide Farben sind davon unterscheidbar und auch im Graudruck lesbar. */
+.farbe-a { color: #2E7D32; font-weight: bold; }
+.farbe-b { color: #B34700; font-weight: bold; }
+.freiflaecheinhalt figure, .freiflaecheinhalt p:has(> img:only-child) { margin: 4pt 0; }
+/* Einleitende Zeile direkt vor einer Tabelle bzw. ein Lückentext vor seinem Wortspeicher bleibt mit ihr zusammen */
+p:has(+ table), p:has(+ .karo), .lueckentext:has(+ .wortspeicher) { break-after: avoid; }
+/* Einleitender Absatz bleibt bei seinem Bild (Abbildung, Bildgitter, Wirkungsdiagramm) */
+p:not(.bildgitter > p):has(+ p > img:only-child), p:has(+ figure) { break-after: avoid; }
+
+/* Gerüst (Schülerfassung): Rahmen und Überschriften der Teilbilder zum gemeinsamen Zeichnen */
+.freiflaechegeruest { padding: 2pt 1.9mm 4pt; }
+.freiflaechegeruest p { margin: 2pt 0; text-align: center; }
+.freiflaechegeruest figure, .freiflaechegeruest p:has(> img:only-child) { margin: 4pt 0; text-align: center; }
+ol .freiflaeche { margin-left: -7.5mm; }
+
+/* Lückentext: Schreiblinie (Schülerfassung), unterstrichenes Wort (Lösungsfassung) */
+span.luecke { display: inline-block; border-bottom: 0.75pt solid var(--text); height: 1.1em;
+              vertical-align: -0.25em; margin: 0 0.1em; }
+span.luecke.geloest { display: inline; border: 0; height: auto; margin: 0; color: var(--blau);
+                      vertical-align: baseline; }
+span.luecke.geloest u { text-decoration-thickness: 0.75pt; text-underline-offset: 2pt; }
+/* Lückentext (::: lueckentext um die Absätze): mehr Zeilenabstand zum Schreiben */
+.lueckentext p { line-height: 1.9; text-align: left; }
+.lueckentext p { break-inside: avoid; }   /* ein Lückensatz wird nicht über zwei Seiten geteilt */
+
+/* Beispiel: vollständig vorgerechnet; dunkelblaue Kopfleiste, Schritte mit Marke links */
+.beispiel { border: 1pt solid var(--akzent); margin: 8pt 0 6pt; break-inside: avoid; }
+.beispielkopf { background: var(--akzent); color: #fff; font-weight: bold; padding: 2pt 1.9mm; }
+.beispielkopf p { margin: 0; text-align: left; }
+.beispiel > *:not(.beispielkopf) { margin-left: 1.9mm; margin-right: 1.9mm; }
+.beispiel > *:last-child { margin-bottom: 4pt; }
+.beispiel p { text-align: left; }
+.beispiel .schritt { border-left: 2.5pt solid var(--akzent); padding-left: 2.5mm; margin-top: 5pt; }
+.beispiel .schritt > p { margin-top: 0; }
+.beispiel .schritt > p > strong:first-child { color: var(--akzent); }
+ol .beispiel { margin-left: -7.5mm; }
+
+/* Wissenssicherung: Kasten wie das Beispiel, aber gedecktes Violett (Rahmen, Kopfleiste) auf blass
+   violettem Grund; Schrift der Merksätze wie im Merkkasten (zentriert, Hervorhebung dunkelblau) */
+.wissenssicherung { --violett: #6F5F8F; border: 1pt solid var(--violett); background: #F4F1F9;
+                    margin: 8pt 0 6pt; break-inside: avoid; text-align: center; }
+.wissenssicherungkopf { background: var(--violett); color: #fff; font-weight: bold; padding: 2pt 1.9mm;
+                        text-align: left; }
+.wissenssicherungkopf p { margin: 0; text-align: left; }
+.wissenssicherung > *:not(.wissenssicherungkopf) { margin-left: 1.9mm; margin-right: 1.9mm; }
+.wissenssicherung p { margin: 6pt 0; text-align: center; }
+.wissenssicherung strong { color: var(--akzent); }
+.wissenssicherung > *:last-child { margin-bottom: 6pt; }
+ol .wissenssicherung { margin-left: -7.5mm; }
+
+/* Gemeinsam bearbeitete Aufgaben: Nummern G1, G2 … */
+.gemeinsam > ol > li::before { content: "G" counter(list-item) "."; font-weight: bold;
+                               color: var(--akzent); left: -7.5mm; }
+.gemeinsam > ol > li { break-inside: avoid; }
+
+/* Auftrag an die Lehrkraft (nur Lösungsfassung): gelblich, deutlich anders als Lösung und Merkkasten */
+.lehrkraft { border: 1pt solid #C9A227; border-left: 4pt solid #C9A227; background: #FFF8E5;
+             padding: 0 1.9mm 3pt; margin: 6pt 0 4pt; font-size: 9.5pt; break-inside: avoid; }
+.lehrkraftkopf { font-weight: bold; color: #7A5C00; margin: 0 -1.9mm 2pt; padding: 2pt 1.9mm;
+                 border-bottom: 0.5pt solid #C9A227; }
+.lehrkraftkopf p { margin: 0; text-align: left; }
+.lehrkraft p { margin: 3pt 0 0; text-align: left; }
+.lehrkraft ol { padding-left: 6mm; }
+.lehrkraft ol > li::before { left: -6mm; }
+.lehrkraft ol > li { margin-top: 2pt; }
+.lehrkraft ul { margin: 2pt 0 0; padding-left: 5mm; }
+ol .lehrkraft { margin-left: -7.5mm; }
+/* Medien-Todo (::: medien-todo, nur Fassung Lehrkraft): wie der Lehrkraft-Kasten, gestrichelt (noch offen) */
+.lehrkraft.medien-todo { border-style: dashed; border-left-style: solid; }
+.lehrkraft.medien-todo a { word-break: break-all; }
+
+/* Tipp auf dem Kopf (::: tipp, Individuelle Übung): Text um 180° gedreht, damit er nicht sofort gelesen
+   wird; mittleres Grau, im Druck noch gut lesbar. Kompakter Block im Textfluss; die Drehung ändert die
+   Größe des Blocks nicht. */
+.tipp { margin: 4pt 0 0; font-size: 9.5pt; color: #6B6B6B; break-inside: avoid; }
+.tipptext { transform: rotate(180deg); font-style: italic; hyphens: manual; }
+.tipptext p { margin: 0; text-align: left; }
+
+/* ::: schreibtabelle um eine Tabelle zum Ausfüllen: hohe Zeilen zum Schreiben (Lehrkraft 10.12.2026: Schreibraum auf dem Blatt
+   statt „Tabelle ins Heft übertragen“). Text oben in der Zelle. */
+.schreibtabelle td { height: 17mm; vertical-align: top; }

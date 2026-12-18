@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block titel %}Kompaktwoche{% endblock %}
+{% block inhalt %}
+<h1>Kompaktwoche: Unterricht mit dem Kernlehrplan abgleichen</h1>
+<p class="einleitung">Du lädst dein Unterrichtsskript hoch (Tafelbilder, Arbeitsblätter, Versuche).
+AIS.chat – das KI-Angebot des Landes NRW für Lehrkräfte – gleicht es mit den
+Kompetenzerwartungen ab: <span class="tag ok">sicher abgedeckt</span>
+<span class="tag frage">wahrscheinlich abgedeckt</span> (mit Rückfrage) oder
+<span class="tag luecke">nicht abgedeckt</span> (mit Angebot für kompaktes Material).</p>
+<p class="klein">So geht es: Diese Seite baut fertige Texte („Pakete“). Du kopierst ein Paket nach
+AIS.chat und die Antwort zurück hierher. Die Seite selbst schickt nichts ins Internet; deine Dateien
+bleiben in deinem Browser. Lass die Seite offen, bis du fertig bist.</p>
+<p class="hinweis kw-datenschutz"><strong>Wichtig:</strong> Keine personenbezogenen Daten von
+Schülerinnen und Schülern hochladen oder in AIS.chat einfügen (keine Namen, Noten, Fotos von Personen).</p>
+
+<ol class="kw-schritte">
+  <li class="kw-schritt karte" id="kw-schritt-1">
+    <h2>Schritt 1: Stufe und Material wählen</h2>
+    <form id="kw-form" class="kw-eingabe">
+      <label>Stufe
+        <select name="stufe" id="kw-stufe">
+          {% for st in stufen %}<option value="{{ st.id }}">{{ st.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Unterrichtsvorhaben (optional)
+        <select name="uv" id="kw-uv"><option value="">alle Kompetenzerwartungen der Stufe</option>
+          {% for st in stufen %}{% for uv in st.uvs if uv.pfad %}
+          <option value="{{ uv.nr }}" data-stufe="{{ st.id }}">UV {{ uv.nr }}: {{ uv.titel }}</option>
+          {% endfor %}{% endfor %}
+        </select>
+      </label>
+      <label>Dateien (Text, Markdown, Word, PDF)
+        <input type="file" id="kw-dateien" name="dateien" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.docx,.md,.txt">
+      </label>
+    </form>
+    <p class="klein">Tipp: Ein einzelnes UV gibt kürzere Antworten als „alle Kompetenzerwartungen“.
+    Bilder (Tafelfotos) kann diese Seite nicht lesen: hänge sie in AIS.chat direkt an.</p>
+  </li>
+
+  <li class="kw-schritt karte" id="kw-schritt-2">
+    <h2>Schritt 2: Analysepaket kopieren und in AIS.chat senden</h2>
+    <button type="button" class="knopf" id="kw-paket">Analysepaket kopieren</button>
+    <p class="kw-meldung" aria-live="polite"></p>
+    <ol class="klein kw-anleitung">
+      <li>AIS.chat öffnen und einen neuen Chat beginnen.</li>
+      <li>Paket einfügen (Strg+V), Tafelfotos anhängen, senden.</li>
+      <li>Warten, bis die Antwort fertig ist. Dann die <em>ganze</em> Antwort kopieren
+        (Kopier-Symbol unter der Antwort).</li>
+    </ol>
+    <details class="kw-paket-box"><summary>Paket anzeigen (falls Kopieren nicht klappt)</summary>
+      <label class="unsichtbar" for="kw-paket-text">Analysepaket</label>
+      <textarea id="kw-paket-text" rows="6" readonly></textarea></details>
+  </li>
+
+  <li class="kw-schritt karte" id="kw-schritt-3">
+    <h2>Schritt 3: Antwort aus AIS.chat einfügen</h2>
+    <label class="unsichtbar" for="kw-antwort">Antwort aus AIS.chat</label>
+    <textarea id="kw-antwort" rows="5" placeholder="Hier die ganze Antwort aus AIS.chat einfügen (Strg+V)."></textarea>
+    <button type="button" class="knopf" id="kw-auswerten">Antwort auswerten</button>
+    <p class="kw-meldung" aria-live="polite"></p>
+  </li>
+</ol>
+
+<section id="kw-ergebnis" hidden>
+  <h2>Ergebnis</h2>
+  <p id="kw-zusammenfassung"></p>
+  <h3 class="ok-text">Sicher abgedeckt</h3><ul id="kw-sicher"></ul>
+
+  <ol class="kw-schritte" start="4">
+    <li class="kw-schritt karte" id="kw-schritt-4">
+      <h2>Schritt 4: Rückfragen beantworten und Paket für Neubewertung kopieren</h2>
+      <p class="klein kw-leer" hidden>Keine Rückfragen – weiter mit Schritt 6.</p>
+      <div class="kw-voll">
+        <h3 class="frage-text">Wahrscheinlich abgedeckt</h3>
+        <ul id="kw-wahrscheinlich"></ul>
+        <button type="button" class="knopf" id="kw-neu-paket">Paket für Neubewertung kopieren</button>
+        <p class="kw-meldung" aria-live="polite"></p>
+        <p class="klein kw-anleitung">Im <em>selben</em> AIS.chat-Chat wie die erste Analyse einfügen und senden.</p>
+        <details class="kw-paket-box"><summary>Paket anzeigen</summary>
+          <label class="unsichtbar" for="kw-neu-paket-text">Paket für Neubewertung</label>
+          <textarea id="kw-neu-paket-text" rows="6" readonly></textarea></details>
+      </div>
+    </li>
+    <li class="kw-schritt karte" id="kw-schritt-5">
+      <h2>Schritt 5: Neubewertung einfügen</h2>
+      <p class="klein kw-leer" hidden>Entfällt (keine Rückfragen).</p>
+      <div class="kw-voll">
+        <label class="unsichtbar" for="kw-neu-antwort">Antwort aus AIS.chat (Neubewertung)</label>
+        <textarea id="kw-neu-antwort" rows="4" placeholder="Hier die Antwort auf die Neubewertung einfügen."></textarea>
+        <button type="button" class="knopf" id="kw-neu-auswerten">Neubewertung auswerten</button>
+        <p class="kw-meldung" aria-live="polite"></p>
+      </div>
+    </li>
+    <li class="kw-schritt karte" id="kw-schritt-6">
+      <h2>Schritt 6: Auftrag für Kompaktmaterial kopieren</h2>
+      <p class="klein kw-leer" hidden>Alles abgedeckt – kein Kompaktmaterial nötig.</p>
+      <div class="kw-voll">
+        <h3 class="luecke-text">Nicht abgedeckt</h3>
+        <p class="klein">Wähle, wofür AIS.chat kompaktes Material entwerfen soll.</p>
+        <ul id="kw-nicht"></ul>
+        <button type="button" class="knopf" id="kw-material-paket">Auftrag für Kompaktmaterial kopieren</button>
+        <p class="kw-meldung" aria-live="polite"></p>
+        <p class="klein kw-anleitung">In AIS.chat einfügen und senden (gern im selben Chat).</p>
+        <details class="kw-paket-box"><summary>Auftrag anzeigen</summary>
+          <label class="unsichtbar" for="kw-material-paket-text">Auftrag für Kompaktmaterial</label>
+          <textarea id="kw-material-paket-text" rows="6" readonly></textarea></details>
+      </div>
+    </li>
+    <li class="kw-schritt karte" id="kw-schritt-7">
+      <h2>Schritt 7: Kompaktmaterial einfügen und speichern</h2>
+      <p class="klein kw-leer" hidden>Entfällt.</p>
+      <div class="kw-voll">
+        <label class="unsichtbar" for="kw-material-antwort">Antwort aus AIS.chat (Kompaktmaterial)</label>
+        <textarea id="kw-material-antwort" rows="4" placeholder="Hier die Antwort mit dem Material einfügen."></textarea>
+        <button type="button" class="knopf" id="kw-material-uebernehmen">Material übernehmen</button>
+        <p class="kw-meldung" aria-live="polite"></p>
+        <div id="kw-material-ergebnis"></div>
+      </div>
+    </li>
+  </ol>
+</section>
+{% endblock %}

@@ -1,0 +1,3 @@
+# Fach-Repo: Kern als Paket mit fester Version (Commit). Für die Entwicklung am Kern stattdessen:
+#   pip install -e ../unterrichtsassistent-core
+unterrichtsassistent @ git+https://github.com/sborowy/unterrichtsassistent-core@main

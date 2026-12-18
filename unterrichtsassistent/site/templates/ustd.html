@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_status.html" import symbol, regler, eule %}
+{% block titel %}Std. {{ std.stunden }} {{ std.titel }}{% endblock %}
+{% block inhalt %}
+<p class="pfad"><a href="{{ stufe.seite }}">{{ stufe.name }}</a> › <a href="{{ uv.seite }}">UV {{ uv.nr }}: {{ uv.titel }}</a></p>
+<div class="titelzeile"><h1>Std. {{ std.stunden }}: {{ std.titel }} {{ symbol(std) }}</h1><div class="titelaktionen">{{ eule(std) }}<button type="button" class="knopf zweit drucken" data-drucken title="Diese Seite drucken (A4)">Drucken</button></div></div>
+{% if std.meta.leitfrage %}<p class="leitfrage gross">{{ std.meta.leitfrage|liste }}</p>{% endif %}
+
+<section class="ziele">
+  <h2>Am Ende der Stunde können die Schülerinnen und Schüler …</h2>
+  <ul>{% for z in std.meta.lernziele or [] %}<li>{{ z|mdi|safe }}</li>{% endfor %}</ul>
+  <p class="klein"><strong>Kompetenzerwartungen (KLP):</strong></p>
+  <ul class="klein">{% for k in std.meta.kompetenzerwartungen or [] %}<li>{{ k }}</li>{% endfor %}</ul>
+</section>
+
+{{ regler(std) }}
+<h2>Material</h2>
+<ul>
+  {% for b in std.blaetter %}{% set m = material_links(b) %}
+  <li><a href="{{ m.dok }}" target="_blank" rel="noopener"{% if m.ab and m.ab != m.kennung %} title="{{ m.ab }} – {{ m.titel }}"{% endif %}>{% if m.kennung %}{{ m.kennung }} · {% endif %}{{ m.titel }}</a>{% if m.status_kurz %} <span class="status status-{{ m.status }}" title="{{ m.status_titel }}">{{ m.status_kurz }}</span>{% endif %}{% if m.uebung %} <span class="ue-link">· <a href="{{ m.uebung.dok }}" target="_blank" rel="noopener" title="{{ m.uebung.kennung }}: Aufgaben der individuellen Übung auf einem eigenen Blatt">{{ m.uebung.titel }}</a></span>{% endif %}</li>
+  {% endfor %}
+  {% for f in std.fehlend %}<li class="leer">{{ f }}</li>{% endfor %}
+</ul>
+{% if std.meta.versuche %}<p><strong>Versuche:</strong></p><ul>{% for v in std.meta.versuche %}<li>{{ v|mdi|safe }}</li>{% endfor %}</ul>{% endif %}
+{% if std.meta.hausaufgabe %}<p><strong>Hausaufgabe:</strong> {{ std.meta.hausaufgabe|mdi|safe }}</p>{% endif %}
+
+<h2>Verlaufsplan</h2>
+{% set v = std.verlauf %}
+{% if v.bloecke %}
+<p class="klein">Intendierter Verlauf mit den Arbeitsblättern ({{ v.soll }} min{% if v.vollstaendig %}, davon {{ v.minuten }} min verplant und {{ v.selbststaendig }} min selbstständige Arbeit der Lernenden{% endif %}). Didaktische Hinweise stehen in der Fassung „Für Lehrkräfte“ des jeweiligen Blatts.</p>
+<table class="vplan">
+  <thead><tr><th>Phase</th><th>Zeit</th><th>Schritt</th></tr></thead>
+  <tbody>
+  {% for blk in v.bloecke %}{% set m = material_links(blk.blatt) %}
+  <tr class="vplan-blatt"><th colspan="3"><a href="{{ m.dok }}" target="_blank" rel="noopener">{% if m.kennung %}{{ m.kennung }} · {% endif %}{{ m.titel }}</a> <span class="klein">({{ blk.minuten }} min)</span></th></tr>
+  {% for p in blk.phasen %}{% for r in p.schritte %}<tr class="vplan-{{ p.name }}{% if r.abschnitt %} vplan-abschnitt{% endif %}{% if r.eingerueckt %} vplan-unter{% endif %}">{% if loop.first %}<td class="phase" rowspan="{{ p.schritte|length }}">{{ p.titel }}<br><span class="selbst">{{ p.zeit }} min{% if p.selbststaendig %}, davon {{ p.selbststaendig }} selbst.{% endif %}</span></td>{% endif %}{% if r.abschnitt %}<td class="zeit"></td><td class="schritt">{{ r.inhalt|mdi|safe }}</td>{% else %}<td class="zeit">{{ r.zeit }} min{% if r.selbststaendig and r.selbststaendig < r.zeit %}<br><span class="selbst" title="davon selbstständige Arbeit der Lernenden (allein, zu zweit oder in Gruppen)">davon {{ r.selbststaendig }} selbst.</span>{% elif r.selbststaendig %}<br><span class="selbst" title="selbstständige Arbeit der Lernenden (allein, zu zweit oder in Gruppen)">selbst.</span>{% endif %}</td><td class="schritt">{{ r.inhalt|mdi|safe }}</td>{% endif %}</tr>
+  {% endfor %}{% endfor %}{% endfor %}
+  {% set puf = [v.puffer, 5 * v.stunden]|min %}
+  {% if v.vollstaendig and v.puffer > puf %}<tr class="vplan-offen"><td class="phase">Noch ohne Plan</td><td class="zeit">{{ v.puffer - puf }} min</td><td>Teil der Stunde ohne Arbeitsblatt im Repo</td></tr>{% endif %}
+  {% if v.vollstaendig and puf > 0 %}<tr class="vplan-puffer"><td class="phase">Puffer</td><td class="zeit">{{ puf }} min</td><td>Rückfragen, Verzögerungen, Organisatorisches</td></tr>{% endif %}
+  </tbody>
+</table>
+{% for b in v.ohne_plan %}{% set m = material_links(b) %}<p class="leer">Für {% if m.kennung %}{{ m.kennung }} · {% endif %}{{ m.titel }} liegt noch kein Verlaufsplan vor.</p>{% endfor %}
+{% else %}
+<p class="leer">Für diese Stunde liegt noch kein Verlaufsplan aus den Arbeitsblättern vor.</p>
+{% endif %}
+
+
+{% endblock %}

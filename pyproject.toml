@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "unterrichtsassistent"
+version = "0.2.0"
+description = "Fachneutraler Kern des Unterrichtsassistenten: Werkzeuge, Pandoc-Filter, Website, Vorlagen"
+readme = "README.md"
+license = "EUPL-1.2"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+# Feste Versionen, damit der Bau in jedem Fach-Repo reproduzierbar ist (wie bisher requirements.txt)
+dependencies = [
+  "Jinja2==3.1.6",
+  "PyYAML==6.0.3",
+  "python-docx==1.2.0",
+  "python-pptx==1.0.2",
+  "pillow==12.3.0",
+  "segno==1.6.6",
+]
+
+[project.urls]
+Quelle = "https://github.com/sborowy/unterrichtsassistent-core"
+
+[project.scripts]
+unterrichtsassistent = "unterrichtsassistent.__main__:main"
+
+[tool.setuptools]
+packages = ["unterrichtsassistent"]
+include-package-data = false
+
+[tool.setuptools.package-data]
+unterrichtsassistent = [
+  "werkzeuge/*", "werkzeuge/diagramme/*",
+  "filter/*",
+  "site/**/*",
+  "styles/**/*",
+  "deploy/**/*", "deploy/**/.htaccess",
+  "docs/*",
+]

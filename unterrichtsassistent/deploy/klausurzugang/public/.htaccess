@@ -1,0 +1,7 @@
+# Klausurzugang: nur index.html, katalog.json und die drei Skripte; kein Verzeichnislisting.
+Options -Indexes
+<IfModule mod_headers.c>
+  Header always set X-Robots-Tag "noindex"
+  Header always set Referrer-Policy "no-referrer"
+  Header always set X-Content-Type-Options "nosniff"
+</IfModule>

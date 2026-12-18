@@ -1,0 +1,11 @@
+# Beispielfach des Kerns (Tests und Vorlage für ein neues Fach; docs/neues-fach.md). Felder: docs/datenformate.md, Abschnitt 14.
+id: beispiel
+name: Beispielfach
+titel: Unterrichtsassistent Beispielfach
+domain: beispiel.example.org
+repo: sborowy/unterrichtsassistent-core
+vm_pfad: beispiel-unterrichtsmaterial
+operatoren: operatoren/beispiel.yaml
+fachfilter: []
+fachberatung: Fachberatung Beispielfach für Gymnasien in Nordrhein-Westfalen
+beispielblatt: blaetter/ef/uv01/AB01_Beispiel.md

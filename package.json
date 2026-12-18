@@ -1,0 +1,8 @@
+{
+  "name": "unterrichtsassistent-build",
+  "private": true,
+  "description": "Node-Abhaengigkeit fuer Bau und Tests (tools/html2pdf.cjs, tests/site/e2e.cjs): Chromium ueber Playwright",
+  "dependencies": {
+    "playwright": "1.63.0"
+  }
+}

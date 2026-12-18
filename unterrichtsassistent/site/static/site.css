@@ -1,0 +1,356 @@
+/* Website des Unterrichtsassistenten (Beta).
+   Gestaltung (Wunsch der Lehrkraft 08.12.2026): sachlich-modern statt Amtsoptik; Systemschrift (keine fremden Server),
+   helle Flächen, ein Akzentblau, runde Ecken, dezente Linien. Die Arbeitsblätter behalten ihre Farben aus
+   docs/formatspezifikation.md; die Website hat ein eigenes, ruhigeres Erscheinungsbild.
+   Drei Fassungen über Medienabfragen (gleiche Seiten, gleiche Adressen):
+     Handy (iPhone)  bis 699 px:   Navigation als Schublade (Menüknopf), Stundentabellen als Karten, große Tippflächen
+     Tablet (iPad)   700–1023 px:  Navigation als Schublade, Inhalt in voller Breite
+                     ab 1024 px mit Touch (iPad quer): feste Navigation wie am Desktop, Tippflächen ≥ 44 px
+     Desktop         ab 1024 px:   feste Navigation links, Inhalt bis 1080 px breit */
+:root {
+  --ink: #111827; --ink-2: #374151; --grau-text: #5b6472;
+  --linie: #e3e6eb; --linie-stark: #cdd2da; --flaeche: #f6f7f9; --flaeche-2: #eceff3;
+  --akzent: #2251cc; --akzent-dunkel: #183c9e; --akzent-hell: #edf2fd; --akzent-rand: #cdd9f7;
+  --blau: var(--akzent); --grau: var(--linie); --grau-hell: var(--flaeche);
+  --ok: #1f7a3a; --ok-bg: #e9f6ed; --frage: #9a5b00; --frage-bg: #fff5e3; --luecke: #b3261e; --luecke-bg: #fdeceb;
+  --schrift: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Liberation Sans", Arial, sans-serif;
+  --radius: 10px; --radius-klein: 6px;
+  --schatten: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .07);
+  --schatten-gross: 0 12px 32px rgba(16, 24, 40, .18), 0 2px 6px rgba(16, 24, 40, .08);
+  --kopf-h: 56px; --nav-b: 300px;
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #fff; color: var(--ink); }
+body { font-family: var(--schrift); font-size: 15.5px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+a { color: var(--akzent); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: .15em; }
+.md a, .hinweis a, .einleitung a { text-decoration: underline; text-decoration-color: var(--akzent-rand); text-underline-offset: .15em; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--akzent) 55%, transparent); outline-offset: 2px; border-radius: 4px; }
+
+/* ---- Kopfleiste */
+.kopfleiste { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: .75rem;
+  height: var(--kopf-h); padding: 0 1.25rem; padding-left: max(1.25rem, env(safe-area-inset-left));
+  padding-right: max(1.25rem, env(safe-area-inset-right));
+  background: rgba(255, 255, 255, .88); -webkit-backdrop-filter: saturate(180%) blur(12px); backdrop-filter: saturate(180%) blur(12px);
+  border-bottom: 1px solid var(--linie); color: var(--ink); }
+.kopfleiste a.marke { display: inline-flex; align-items: center; gap: .6rem; color: var(--ink); text-decoration: none;
+  font-weight: 650; font-size: 1.02rem; letter-spacing: -.01em; white-space: nowrap; min-width: 0; }
+.marke-zeichen { flex: none; display: block; width: 30px; height: 30px; }
+.marke-text { overflow: hidden; text-overflow: ellipsis; }
+.kopfleiste .schule { margin-left: auto; font-size: .85rem; color: var(--grau-text); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.beta { flex: none; font-size: .68rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase;
+  background: var(--akzent-hell); color: var(--akzent); border: 1px solid var(--akzent-rand); border-radius: 999px; padding: .05rem .45rem; }
+.menue-knopf { display: none; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px;
+  margin-left: -.5rem; border: 0; border-radius: 8px; background: transparent; color: var(--ink); cursor: pointer; }
+.menue-knopf:hover { background: var(--flaeche-2); }
+.schleier { position: fixed; inset: var(--kopf-h) 0 0 0; z-index: 45; background: rgba(17, 24, 39, .38); opacity: 0; visibility: hidden;
+  pointer-events: none; transition: opacity .2s, visibility 0s linear .2s; }
+body.nav-offen .schleier { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .2s; }
+
+/* ---- Rahmen: Navigation links, Inhalt rechts */
+.rahmen { display: grid; grid-template-columns: var(--nav-b) minmax(0, 1fr); min-height: calc(100vh - var(--kopf-h)); }
+nav.links { background: var(--flaeche); border-right: 1px solid var(--linie); padding: .75rem .75rem 2rem; font-size: .92rem;
+  position: sticky; top: var(--kopf-h); height: calc(100vh - var(--kopf-h)); height: calc(100dvh - var(--kopf-h));
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+nav.links h2 { font-size: .7rem; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--grau-text);
+  margin: 1.1rem .5rem .35rem; padding: 0; border: 0; }
+nav.links h2:first-child { margin-top: .4rem; }
+.baum, .baum ul { list-style: none; margin: 0; padding-left: .9rem; }
+.baum { padding-left: 0; }
+.baum summary { cursor: pointer; list-style: none; display: block; position: relative; --sp: .28rem; padding: var(--sp) .5rem var(--sp) 1.35rem;
+  border-radius: var(--radius-klein); color: var(--ink-2); }
+.baum summary::-webkit-details-marker { display: none; }
+.baum summary::before { content: ""; position: absolute; left: .45rem; top: calc(var(--sp) + .5em); width: .38rem; height: .38rem;
+  border-right: 1.6px solid var(--grau-text); border-bottom: 1.6px solid var(--grau-text); transform: rotate(-45deg);
+  transition: transform .15s; }
+.baum details[open] > summary::before { transform: rotate(45deg); top: calc(var(--sp) + .4em); }
+.baum summary:hover { background: var(--flaeche-2); }
+.baum a { color: var(--ink-2); text-decoration: none; }
+.baum a:hover { color: var(--akzent); text-decoration: none; }
+.baum a[aria-current] { color: var(--akzent); font-weight: 600; }
+/* Einträge ohne Unterpunkte (Allgemeine Hinweise, Stunden): eigene Zeile, bündig mit dem Text der Zusammenfassungen */
+.baum a.eintrag { display: block; --sp: .28rem; padding: var(--sp) .5rem var(--sp) 1.35rem; border-radius: var(--radius-klein); }
+.baum a.eintrag:hover { background: var(--flaeche-2); }
+.baum a.eintrag[aria-current] { background: var(--akzent-hell); }
+.baum li.hinweise > a.eintrag:not(.leer) { color: var(--grau-text); }
+.baum li.hinweise > a.eintrag[aria-current] { color: var(--akzent); }
+.baum > li > details > ul > li > details > summary, .baum > li > details > ul > li > details a.eintrag { font-size: .9rem; }
+.zahl { font-size: .68rem; font-weight: 600; color: var(--grau-text); background: #fff; border: 1px solid var(--linie);
+  border-radius: 999px; padding: 0 .4rem; margin-left: .3rem; vertical-align: 1px; }
+.leer, a.leer { color: var(--grau-text); font-style: italic; }
+.baum .kw-eintrag { margin-top: .2rem; padding: .3rem .5rem .3rem 1.35rem; border-top: 1px dashed var(--linie-stark); }
+
+/* ---- Inhalt */
+main { padding: 1.75rem 2.5rem 4rem; max-width: 1080px; min-width: 0; }
+.titelzeile { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.titelzeile h1 { flex: 1 1 20rem; }
+.knopf.drucken { font-size: .85rem; padding: .35rem .8rem; }
+.zip-link { margin: .3rem 0 .8rem; }
+.knopf { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; background: var(--akzent); color: #fff;
+  border: 1px solid var(--akzent); border-radius: 8px; padding: .5rem .95rem; text-decoration: none; font: inherit;
+  font-weight: 600; cursor: pointer; box-shadow: var(--schatten); transition: background .15s, border-color .15s; }
+.knopf:hover { background: var(--akzent-dunkel); border-color: var(--akzent-dunkel); text-decoration: none; }
+.knopf:disabled { opacity: .5; cursor: wait; }
+h1 { font-size: 1.85rem; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; color: var(--ink); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.22rem; line-height: 1.3; font-weight: 650; letter-spacing: -.01em; color: var(--ink); margin: 2.4rem 0 .7rem; }
+h3 { font-size: 1.02rem; font-weight: 650; color: var(--ink); }
+.pfad { font-size: .85rem; color: var(--grau-text); margin: 0 0 .2rem; }
+.pfad a { color: var(--grau-text); }
+.pfad a:hover { color: var(--akzent); }
+.einleitung { font-size: 1.08rem; color: var(--ink-2); max-width: 62ch; }
+.leitfrage { color: var(--ink-2); font-style: italic; }
+.leitfrage.gross { font-size: 1.06rem; font-weight: 600; font-style: normal; color: var(--ink); line-height: 1.5;
+  background: var(--akzent-hell); border: 1px solid var(--akzent-rand); border-radius: var(--radius); padding: .85rem 1.1rem; }
+.hinweis { background: var(--flaeche); border: 1px solid var(--linie); border-left: 4px solid var(--akzent);
+  border-radius: var(--radius-klein); padding: .65rem .95rem; }
+.klein { font-size: .86rem; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; margin: .6rem 0 1.2rem;
+  border: 1px solid var(--linie); border-radius: var(--radius); background: #fff; }
+th, td { border: 0; border-bottom: 1px solid var(--linie); padding: .6rem .75rem; text-align: left; vertical-align: top; }
+th + th, td + td { border-left: 1px solid var(--linie); }
+tbody tr:last-child td { border-bottom: 0; }
+th { background: var(--flaeche); font-size: .84rem; font-weight: 600; color: var(--ink-2); }
+thead tr:first-child th:first-child { border-top-left-radius: calc(var(--radius) - 1px); }
+thead tr:first-child th:last-child { border-top-right-radius: calc(var(--radius) - 1px); }
+td.nr { white-space: nowrap; text-align: center; font-variant-numeric: tabular-nums; }
+td.nr a { display: inline-block; min-width: 2.6rem; padding: .1rem .4rem; border-radius: 999px; background: var(--akzent-hell);
+  font-weight: 600; font-size: .88rem; }
+tr.leer td { color: var(--grau-text); }
+ul.knapp { margin: .1rem 0; padding-left: 1.1rem; }
+ul.knapp li + li { margin-top: .2rem; }
+.deckung tr.ok td:first-child { border-left: 4px solid var(--ok); }
+.deckung tr.luecke td:first-child { border-left: 4px solid var(--luecke); }
+.deckung tr.aehnlich td:first-child { border-left: 4px solid var(--frage); }
+.luecke-text { color: var(--luecke); }
+.ok-text { color: var(--ok); }
+.frage-text { color: var(--frage); }
+.karte { border: 1px solid var(--linie); border-radius: var(--radius); padding: .8rem 1.2rem; margin: .8rem 0;
+  background: #fff; box-shadow: var(--schatten); }
+.karte h3 { margin-top: .2rem; }
+dl.eckdaten { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1.25rem; margin: 1rem 0;
+  padding: .8rem 1.1rem; border: 1px solid var(--linie); border-radius: var(--radius); background: var(--flaeche); }
+dl.eckdaten dt { font-weight: 600; color: var(--grau-text); font-size: .9rem; }
+dl.eckdaten dd { margin: 0; }
+.ziele { border: 1px solid var(--linie); border-left: 4px solid var(--akzent); border-radius: var(--radius-klein);
+  padding: .5rem 1.2rem; background: var(--flaeche); }
+.ziele h2 { border: 0; margin-top: .5rem; font-size: 1.05rem; }
+.md table { font-size: .93rem; }
+.tag { border-radius: 999px; padding: .05rem .5rem; font-size: .82rem; font-weight: 500; }
+.tag.ok { background: var(--ok-bg); color: var(--ok); }
+.tag.frage { background: var(--frage-bg); color: var(--frage); }
+.tag.luecke { background: var(--luecke-bg); color: var(--luecke); }
+#kw-form label { display: block; margin: .7rem 0; }
+#kw-form select, #kw-form input[type=file] { display: block; margin-top: .25rem; max-width: 100%; }
+select, input[type=text], input[type=date], input[type=number], input[type=search] { font: inherit; padding: .4rem .55rem;
+  border: 1px solid var(--linie-stark); border-radius: var(--radius-klein); background: #fff; color: var(--ink); }
+.kw-schritte { list-style: none; padding: 0; margin: .8rem 0; }
+.kw-schritt h2 { margin-top: .2rem; border: 0; font-size: 1.05rem; }
+.kw-schritt textarea { display: block; margin: .3rem 0 .5rem; }
+.kw-meldung:empty { display: none; }
+.kw-meldung { margin: .4rem 0; padding: .4rem .7rem; border-left: 4px solid var(--ok); background: var(--ok-bg); border-radius: var(--radius-klein); }
+.kw-meldung[data-art=fehler] { border-left-color: var(--luecke); background: var(--luecke-bg); color: var(--luecke); }
+.kw-anleitung { margin: .4rem 0; }
+#kw-ergebnis li { margin: .5rem 0; }
+#kw-ergebnis .beleg { font-size: .85rem; color: var(--grau-text); }
+#kw-ergebnis textarea { width: 100%; min-height: 3rem; font: inherit; }
+math { font-size: 1em; }
+
+/* Pandoc setzt feste Spaltenbreiten (colgroup); Inhalt soll die Breite bestimmen */
+.md col { width: auto !important; }
+.md table { table-layout: auto; }
+.md td:nth-child(2) { white-space: nowrap; }
+
+/* ---- Tablet und Handy (bis 1023 px): Navigation als Schublade über dem Inhalt */
+@media (max-width: 1023px) {
+  .menue-knopf { display: inline-flex; }
+  .rahmen { grid-template-columns: minmax(0, 1fr); }
+  /* Schublade unter der Kopfleiste: der Menüknopf bleibt sichtbar und schließt sie wieder */
+  nav.links { position: fixed; z-index: 50; top: var(--kopf-h); left: 0; bottom: 0; height: auto; width: min(88vw, 340px);
+    padding-left: max(.75rem, env(safe-area-inset-left));
+    padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+    background: var(--flaeche); border-right: 1px solid var(--linie); box-shadow: var(--schatten-gross);
+    transform: translateX(-105%); visibility: hidden; transition: transform .25s ease, visibility 0s linear .25s; }
+  body.nav-offen nav.links { transform: none; visibility: visible; transition: transform .25s ease; }
+  body.nav-offen { overflow: hidden; }
+  main { padding: 1.5rem 2rem 4rem; max-width: none; }
+  main table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .md p { overflow-x: auto; overflow-y: hidden; padding: .1rem 0; }  /* lange Formeln */
+  /* Verlaufstabellen (Stufe, UV) als Karten: eine Karte je Zeile, Spaltenname über dem Inhalt;
+     Tablet: Titelzeile über die ganze Breite, darunter zwei Spalten; Handy: alles untereinander */
+  main table.verlauf { display: block; border: 0; background: none; overflow: visible; }
+  table.verlauf thead { display: none; }
+  table.verlauf tbody, table.verlauf td { display: block; }
+  table.verlauf tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.5rem;
+    border: 1px solid var(--linie); border-radius: var(--radius); background: #fff; box-shadow: var(--schatten);
+    padding: .8rem 1rem; margin: 0 0 .8rem; }
+  table.verlauf td { border: 0 !important; padding: .15rem 0; }
+  table.verlauf td:nth-child(-n+2) { grid-column: 1 / -1; }
+  table.verlauf td.nr { text-align: left; padding-bottom: .3rem; }
+  table.verlauf td[data-titel]::before { content: attr(data-titel); display: block; margin: .6rem 0 .2rem; font-size: .72rem;
+    font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--grau-text); }
+  table.verlauf ul.knapp { padding-left: 1.1rem; }
+}
+
+/* ---- Handy (bis 699 px) */
+@media (max-width: 699px) {
+  :root { --kopf-h: 52px; }
+  body { font-size: 16px; }
+  .kopfleiste { gap: .5rem; padding-left: max(.9rem, env(safe-area-inset-left)); padding-right: max(.9rem, env(safe-area-inset-right)); }
+  .kopfleiste .schule { display: none; }
+  .kopfleiste a.marke { font-size: .98rem; }
+  main { padding: 1.1rem max(1rem, env(safe-area-inset-left)) calc(3rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-right)); }
+  h1 { font-size: 1.45rem; }
+  h2 { font-size: 1.12rem; margin-top: 2rem; }
+  .titelzeile { align-items: flex-start; }
+  .titelzeile h1 { flex-basis: 100%; }
+  .leitfrage.gross { font-size: 1rem; padding: .75rem .9rem; }
+  dl.eckdaten { grid-template-columns: 1fr; gap: 0; }
+  dl.eckdaten dd + dt { margin-top: .5rem; }
+  .titelzeile .drucken { display: none; }   /* Drucken am Handy kaum gebraucht; Strg+P bleibt */
+  table.verlauf tr { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- Touch (iPhone, iPad): Tippflächen mindestens 44 px hoch */
+@media (pointer: coarse) {
+  .baum summary { --sp: .5rem; }
+  .baum a.eintrag { --sp: .5rem; }
+  .baum .kw-eintrag, .baum li > a { display: block; }
+  .knopf { min-height: 44px; }
+  .menue-knopf { width: 44px; height: 44px; }
+  td.nr a { padding: .3rem .5rem; }
+}
+@media (prefers-reduced-motion: reduce) { nav.links, .schleier, .baum summary::before { transition: none !important; } }
+
+/* ---- Formulare und Knöpfe (Kompaktwoche) ---- */
+.unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.knopf.zweit, .knopf.sekundaer { background: #fff; color: var(--ink); border: 1px solid var(--linie-stark); }
+.knopf.zweit:hover, .knopf.sekundaer:hover { background: var(--flaeche); border-color: var(--linie-stark); }
+.karte textarea, #kw-ergebnis textarea { width: 100%; font: inherit; padding: .4rem; border: 1px solid var(--grau); border-radius: 4px; }
+.knopfreihe { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .4rem; }
+.md-quelle { white-space: pre-wrap; background: var(--grau-hell); padding: .6rem; max-height: 50vh; overflow: auto; font-size: .85rem; }
+
+/* ---- Drucken (Strg+P oder Knopf „Drucken“): nur der Inhalt, A4 ---- */
+@page { size: A4; margin: 15mm 15mm 15mm 18mm; }
+@media print {
+  .kopfleiste, nav.links, .schleier, .menue-knopf, .drucken, .zip-link, #kw-form, .kw-schritt button, .kw-anleitung, .kw-paket-box, .kw-meldung, .kw-schritt textarea, #kw-material-ergebnis .knopfreihe { display: none !important; }
+  html, body { background: #fff; }
+  body { font-size: 10pt; line-height: 1.35; }
+  .rahmen { display: block; min-height: 0; }
+  main { padding: 0; max-width: none; }
+  a { color: #000; text-decoration: none; }
+  a[href]::after { content: none !important; }          /* keine Link-Adressen im Druck */
+  .titelzeile { display: block; }
+  h1 { font-size: 16pt; margin-top: 0; }
+  h2 { font-size: 12.5pt; break-after: avoid; }
+  h3 { break-after: avoid; }
+  .pfad { color: #000; }
+  /* Tabellen dürfen über Seiten laufen, Zeilen nicht; Kopfzeile wiederholt sich */
+  main table { display: table; overflow: visible; }
+  thead { display: table-header-group; }
+  tr, .karte, .ziele, .leitfrage.gross { break-inside: avoid; }
+  th { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .deckung tr td:first-child { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* Status eines Blatts (Front-Matter status:, Spec docs/datenformate.md): dezentes Kennzeichen „RC“ bzw.
+   „geprüft“ im Viewer und in den Materiallisten; „entwurf“ (Standard) zeigt nichts. */
+.status { display: inline-block; font-size: .65rem; font-weight: bold; letter-spacing: .04em; line-height: 1.4;
+  padding: 0 .35rem; border-radius: 3px; vertical-align: middle; cursor: help; border: 1px solid; }
+.status-release-candidate { color: #7a4f00; background: var(--frage-bg); border-color: #e0b660; }
+.status-geprueft { color: var(--ok); background: var(--ok-bg); border-color: #8fc593; }
+/* Ü-Blatt der individuellen Übung (eigener Link neben dem Arbeitsblatt; tools/website.py, material_links) */
+.ue-link { font-size: .85em; white-space: nowrap; }
+.status-klp { color: #5a3a7a; background: #f1eaf7; border-color: #b9a3cf; margin-left: .25rem; white-space: nowrap; }
+
+/* ---- Status der Stunde (tools/stundenstatus.py): Symbol, Regler, Eule ---- */
+:root {
+  --st-ungeplant: #a8605f; --st-planung: #d9962a; --st-geplant: var(--blau); --st-geprueft: var(--ok);
+}
+.stufe { font-style: normal; font-size: .85em; cursor: help; white-space: nowrap;
+  font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", var(--schrift); }
+.baum .stufe { font-size: .8em; }
+.titelaktionen { display: flex; align-items: center; gap: .6rem; }
+.eule { display: inline-flex; cursor: help; line-height: 0; }
+.eule img { display: block; width: 40px; height: 40px; }
+
+.regler { --farbe: var(--st-ungeplant); position: relative; max-width: 30rem;
+  margin: 1.4rem 0 .3rem; padding: .35rem 3.2rem 1.9rem; cursor: help; }
+.regler-planung { --farbe: var(--st-planung); }
+.regler-geplant { --farbe: var(--st-geplant); }
+.regler-geprueft { --farbe: var(--st-geprueft); }
+.regler-balken { position: relative; height: 22px; }
+.regler-spur { position: absolute; left: 0; right: 0; top: 7px; height: 8px; display: flex; gap: 3px; }
+.regler-seg { flex: 1; background: var(--grau); }
+.regler-seg:first-child { border-radius: 4px 0 0 4px; }
+.regler-seg:last-child { border-radius: 0 4px 4px 0; }
+.regler-seg.voll { background: var(--farbe); }
+.regler-rast { position: absolute; top: 5px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%;
+  background: var(--grau); border: 2px solid #fff; box-sizing: border-box; }
+.regler-rast.erreicht { background: var(--farbe); }
+.regler-punkt { position: absolute; top: 0; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%;
+  background: var(--farbe); border: 3px solid #fff; box-shadow: 0 0 0 1px var(--farbe), 0 1px 3px rgba(0,0,0,.35);
+  box-sizing: border-box; }
+.regler-marken { position: absolute; left: 3.2rem; right: 3.2rem; top: 2rem; height: 1.4rem; }
+.regler-marke { position: absolute; top: 0; transform: translateX(-50%); font-size: .78rem; color: var(--grau-text);
+  white-space: nowrap; padding: .15rem .3rem; }
+.regler-marke:hover { text-decoration: underline dotted; }
+.regler-marke.aktuell { font-weight: bold; color: var(--farbe); }
+.regler-text { margin: 0 0 .6rem; color: var(--grau-text); }
+.regler-text + h2 { margin-top: 1.2rem; }   /* Abschnitt Material direkt unter dem Regler */
+@media print {
+  .regler { max-width: none; }
+  .regler-seg, .regler-rast, .regler-punkt { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* Überschriften-Links in der Seitenleiste, Warnhinweis */
+nav.links h2 a { color: inherit; text-decoration: none; }
+nav.links h2 a:hover { text-decoration: underline; }
+.hinweis.warnung { border-left-color: var(--luecke); background: var(--luecke-bg); }
+.hinweis.warnung p { margin: .2rem 0; }
+
+/* Öffentliche Website: Fußleiste mit Impressum und Datenschutz, Seiten mit Pflichtangaben */
+.fussleiste { padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--linie); font-size: .88rem; text-align: center; color: var(--grau-text); }
+.fussleiste a { color: var(--grau-text); }
+.rechtliches-seite { max-width: 48rem; margin: 1.5rem auto; padding: 0 1rem; }
+.rechtliches h1 { margin-top: 0; }
+
+/* ---- Verlaufsplan aus den Arbeitsblättern (Stundenseite, tools/verlaufsplan.py) */
+table.vplan { width: 100%; }
+table.vplan td.phase { font-weight: 600; white-space: nowrap; width: 7.5rem; }
+table.vplan td.zeit { white-space: nowrap; width: 5.5rem; text-align: right; }
+table.vplan td.zeit .selbst { font-size: .78rem; color: var(--grau-text); }
+table.vplan tr.vplan-blatt th { text-align: left; background: var(--flaeche, #f4f6f8); }
+table.vplan tr.vplan-puffer td { color: var(--grau-text); font-style: italic; }
+table.vplan td.phase { vertical-align: top; }
+table.vplan td.phase .selbst { font-weight: 400; font-size: .78rem; color: var(--grau-text); }
+table.vplan tr.vplan-abschnitt td.schritt { font-weight: 600; }
+table.vplan tr.vplan-unter td.schritt { padding-left: 1.4rem; }
+@media (max-width: 699px) {
+  main table.vplan { display: table; overflow: visible; }
+  table.vplan td.phase { width: auto; white-space: normal; }
+}
+
+/* Seite „Medien freigeben“ (seiten/medien.html, medien.js) */
+.medien-todo-eintrag { border: 1px dashed #C9A227; border-left: 4px solid #C9A227; background: #FFFDF5; border-radius: 6px;
+                       padding: .6rem .9rem; margin: .8rem 0; }
+.medien-todo-eintrag h3 { margin: 0 0 .3rem; font-size: 1.02rem; }
+.medien-vorschlaege { margin: .4rem 0; padding-left: 1.4rem; }
+.medien-vorschlaege li { margin: .45rem 0; }
+.medien-titel { font-weight: 600; }
+.medien-angaben, .medien-kennung, .medien-hinweis { color: var(--ink-2); font-size: .9rem; }
+.medien-knoepfe { display: inline-flex; gap: .6rem; align-items: center; margin-left: .5rem; flex-wrap: wrap; }
+.medien-knoepfe .knopf, .medien-zeile .knopf { font-size: .85rem; padding: .25rem .7rem; }
+.knopf.knopf-leise { background: #fff; color: var(--akzent); }
+.medien-zeile { display: flex; gap: .8rem; flex-wrap: wrap; align-items: center; font-size: .9rem; }
+.medien-zeile input[type=text] { max-width: 100%; }
+.medien-auswahl { position: sticky; bottom: 0; background: #fff; padding: .6rem 0; border-top: 1px solid var(--akzent-rand);
+                  display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.medien-vorschau pre { white-space: pre-wrap; font-size: .85rem; }
+
+/* Lernszenario für eine KI-Lernumgebung (UV-Seite, tools/lernszenario.py) */
+.lernszenario-knoepfe { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.lernszenario-text { width: 100%; font: .85rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
+.lernszenario details { margin: .4rem 0; }
+@media print { .lernszenario { display: none; } #lernszenario { display: none; } }
