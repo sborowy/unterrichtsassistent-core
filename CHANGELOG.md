@@ -1,5 +1,13 @@
 # Änderungen am Kern
 
+## 0.3.0 (18.12.2026)
+- `fach.yaml`: optionales Feld `fachstil` (Stylesheets des Fachs, nach `styles/arbeitsblatt.css`); `tools/fach.py --stil`,
+  `tools/export.sh` bindet sie ein, der Stempel der Website zählt sie (und die Fachfilter) mit. Erster Nutzer: Informatik.
+- Operatorenliste auch im Format `listen: [{…, operatoren: […]}]` (eine Liste je offiziellem Dokument, Informatik):
+  `fach.operatoren()`, genutzt von `pruefe_ustd.py`, `aufgabenpool.py` und `website.py`.
+- `tools/export.sh`: `MAX_SEITEN=n` meldet Fassungen mit mehr Seiten (Exit 1), wie im Informatik-Repo bisher.
+- `neues-fach.md`: Hinweise für ein Fach-Repo, das schon Inhalte hat.
+
 ## 0.2.0 (18.12.2026)
 - Kern ist jetzt ein installierbares Python-Paket `unterrichtsassistent` (`pyproject.toml`), statt als Kopie unter denselben Pfaden
   im Fach-Repo zu liegen. Werkzeuge unter `unterrichtsassistent/werkzeuge/`, dazu `filter/`, `site/`, `styles/`, `deploy/`, `docs/`.

@@ -72,7 +72,7 @@ def stundenordner(uv_pfad):
 
 
 def verben_laden(root):
-    ops = yaml.safe_load((root / fach.operatoren_rel()).read_text(encoding="utf-8"))["operatoren"]
+    ops = fach.operatoren(root / fach.operatoren_rel())
     verben = set()
     for o in ops:
         for v in o["name"].split(","):

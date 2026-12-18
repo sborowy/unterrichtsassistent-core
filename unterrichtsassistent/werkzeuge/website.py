@@ -338,6 +338,7 @@ def baue_material(blaetter: list[Blatt], ziel: Path, oeffentlich: bool = False) 
         rel = b.pfad.relative_to(ROOT).as_posix()
         stempel = ziel / f"{b.export}.quelle"
         quelle = ab_nummern.quelltext(b.pfad).encode() + (KERN / "styles" / "arbeitsblatt.css").read_bytes() \
+            + fach.stil_bytes() + fach.filter_bytes() \
             + (KERN / "filter" / "arbeitsblatt.lua").read_bytes() \
             + (KERN / "styles" / "arbeitsblatt.html").read_bytes() + (KERN / "werkzeuge" / "export.sh").read_bytes() \
             + (KERN / "werkzeuge" / "html2pdf.cjs").read_bytes() + (KERN / "werkzeuge" / "individuelle_uebung.py").read_bytes() \
@@ -686,7 +687,7 @@ def prompts() -> dict:
     ersetzt ({…} in \\ce{…} bleibt unberührt); {niveau} und {nr} setzt der Browser ein. Fach und Rolle ({fach},
     {fachberatung}) und das Beispielblatt kommen aus fach.yaml."""
     p = yaml.safe_load((KERN / "site" / "prompts" / "ki.yaml").read_text(encoding="utf-8"))
-    ops = yaml.safe_load(_datei(fach.operatoren_rel()))["operatoren"]
+    ops = fach.operatoren()
     werte = {"sprachregeln": _datei("docs/sprachregeln.md"),
              "operatoren": ", ".join(o["name"] for o in ops),
              "bausteine": (KERN / "docs" / "formatspezifikation.md").read_text(encoding="utf-8").split("---")[0],

@@ -11,11 +11,14 @@ git clone https://github.com/sborowy/unterrichtsassistent-core
 cp -r unterrichtsassistent-core/beispiel/. informatik-unterrichtsassistent/
 cd informatik-unterrichtsassistent
 ```
+Hat das Fach-Repo schon Inhalte (z. B. Kopien aus dem Chemie-Repo), nicht blind kopieren: nur die fehlenden Dateien übernehmen und
+Kopien von Kerndateien löschen (`tools/`, `filter/arbeitsblatt.lua`, `styles/arbeitsblatt.*`, Kerndoku unter `docs/`). Hat das Fach
+eigene Werkzeuge unter `tools/`, `tools/` aus `.gitignore` nehmen und die Weiterleitungen mit committen.
 Danach im neuen Repo:
 
 | Datei | Was eintragen |
 |---|---|
-| `fach.yaml` | `id` (z. B. `informatik`), `name`, `titel`, `domain` (z. B. `informatik.lehrkraft.nrw`), `repo`, `vm_pfad` (z. B. `informatik-unterrichtsmaterial`), `operatoren`, `fachfilter` (leer oder eigene Filter), `fachberatung` (Rolle der KI in den Prompts), `beispielblatt`. Felder: `datenformate.md`, Abschnitt 14; `python3 tools/fach.py --pruefe`. |
+| `fach.yaml` | `id` (z. B. `informatik`), `name`, `titel`, `domain` (z. B. `informatik.lehrkraft.nrw`), `repo`, `vm_pfad` (z. B. `informatik-unterrichtsmaterial`), `operatoren`, `fachfilter` (leer oder eigene Filter), optional `fachstil` (eigene Stylesheets, nach dem Kern-Stylesheet), `fachberatung` (Rolle der KI in den Prompts), `beispielblatt`. Felder: `datenformate.md`, Abschnitt 14; `python3 tools/fach.py --pruefe`. |
 | `operatoren/<id>.yaml` | Operatorenliste des Fachs, **nur aus dem offiziellen PDF** (QUA-LiS/Standardsicherung NRW) übernehmen, nie aus dem Gedächtnis. Sek I und Sek II getrennt prüfen; neue Lehrpläne (z. B. Informatik Oberstufe ab 1.8.2027) haben eigene Listen. |
 | `lehrplan/stufen.yaml` | Stufen und Unterrichtsvorhaben (UV) aus dem Kernlehrplan bzw. schulinternen Lehrplan (`datenformate.md`, Abschnitt „Lehrplan“). |
 | `lehrplan/kennung.yaml` | Schema der Blattkennung (`muster:`), meist unverändert. |
