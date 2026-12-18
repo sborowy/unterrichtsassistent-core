@@ -8,6 +8,7 @@ Aufruf (Repo-Wurzel):
   python3 tools/fach.py --pruefe        fach.yaml prüfen (Pflichtfelder, Dateien vorhanden)
   python3 tools/fach.py WERT            einen Wert ausgeben, z. B. domain (für Shell-Skripte)
   python3 tools/fach.py --filter        Fachfilter, je Zeile ein Pfad (tools/export.sh)
+  python3 tools/fach.py --stil          Fach-Stylesheets, je Zeile ein Pfad (tools/export.sh)
 Deterministisch, ohne KI.
 """
 from __future__ import annotations
@@ -34,6 +35,7 @@ def lade(datei: Path = DATEI) -> dict:
     if fehlt:
         sys.exit(f"FEHLER {datei.name}: es fehlt {', '.join(fehlt)}")
     d["fachfilter"] = [str(f) for f in d.get("fachfilter") or []]
+    d["fachstil"] = [str(f) for f in d.get("fachstil") or []]
     return d
 
 
@@ -78,6 +80,33 @@ def filter_argumente(relativ: bool = False) -> list[str]:
     return erg
 
 
+def operatoren(datei: Path | None = None) -> list[dict]:
+    """Operatoren der Operatorenliste des Fachs (je Eintrag name, definition, anforderungsbereich). Zwei Formate
+    (docs/datenformate.md, Abschnitt 14): `operatoren: [...]` oder `listen: [{id, quelle, gueltig_ab, …, operatoren: [...]}]`
+    (eine Liste je offiziellem Dokument, z. B. Informatik); dann alle Listen in ihrer Reihenfolge, ein Name nur einmal
+    (der erste gilt)."""
+    daten = yaml.safe_load((datei or operatoren_pfad()).read_text(encoding="utf-8")) or {}
+    if "operatoren" in daten:
+        return list(daten["operatoren"] or [])
+    erg, gesehen = [], set()
+    for liste in daten.get("listen") or []:
+        for o in liste.get("operatoren") or []:
+            if o["name"] not in gesehen:
+                gesehen.add(o["name"])
+                erg.append(o)
+    return erg
+
+
+def fachstil() -> list[Path]:
+    """Stylesheets des Fachs (absolute Pfade), in der Reihenfolge aus fach.yaml; nach styles/arbeitsblatt.css eingebunden."""
+    return [ROOT / f for f in lade()["fachstil"]]
+
+
+def stil_bytes() -> bytes:
+    """Inhalt aller Fach-Stylesheets hintereinander (für Zwischenspeicher-Schlüssel)."""
+    return b"".join(p.read_bytes() for p in fachstil())
+
+
 def filter_bytes() -> bytes:
     """Inhalt aller Fachfilter hintereinander (für Zwischenspeicher-Schlüssel)."""
     return b"".join(p.read_bytes() for p in fachfilter())
@@ -94,7 +123,8 @@ def pruefe(d: dict | None = None) -> list[str]:
         fehler.append("repo: <besitzer>/<name>")
     if not re.fullmatch(r"[a-z0-9-]+", str(d["vm_pfad"])):
         fehler.append("vm_pfad: Kleinbuchstaben, Ziffern, Bindestrich")
-    for feld, pfad in [("operatoren", d["operatoren"]), ("beispielblatt", d["beispielblatt"]), *[("fachfilter", f) for f in d["fachfilter"]]]:
+    for feld, pfad in [("operatoren", d["operatoren"]), ("beispielblatt", d["beispielblatt"]), *[("fachfilter", f) for f in d["fachfilter"]],
+                       *[("fachstil", f) for f in d["fachstil"]]]:
         if not (ROOT / pfad).is_file():
             fehler.append(f"{feld}: Datei {pfad} fehlt")
     return fehler
@@ -113,6 +143,9 @@ def main(argv: list[str]) -> int:
         return 1 if fehler else 0
     if argv[0] == "--filter":
         print("\n".join(lade()["fachfilter"]))
+        return 0
+    if argv[0] == "--stil":
+        print("\n".join(lade()["fachstil"]))
         return 0
     if argv[0] not in lade():
         sys.exit(f"FEHLER: fach.yaml kennt „{argv[0]}“ nicht")

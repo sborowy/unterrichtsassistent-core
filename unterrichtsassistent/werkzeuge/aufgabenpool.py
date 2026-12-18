@@ -361,9 +361,8 @@ def klp_texte(klp_pfad: str) -> dict[str, str]:
 def operatoren_liste() -> list[str]:
     """Einzelne Operatoren aus der Operatorenliste des Fachs (fach.yaml, z. B. operatoren/chemie.yaml;
     „angeben, nennen“ -> angeben, nennen)."""
-    daten = yaml.safe_load(fach.operatoren_pfad().read_text(encoding="utf-8"))
     erg = []
-    for o in daten.get("operatoren", []):
+    for o in fach.operatoren():
         name = str(o["name"])
         erg.append(name)
         erg += [t.strip() for t in name.split(",") if t.strip() != name]

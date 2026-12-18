@@ -18,6 +18,7 @@
 # Layout: Trägt der YAML-Kopf `layout: <name>` (z. B. klausur_oberstufe aus tools/klausur_bauen.py), gelten die Vorlage
 # styles/<name>.html und zusätzlich styles/<name>.css; Word bekommt ein Referenzdokument aus tools/layout.py
 # (docs/datenformate.md, Abschnitt 9). Ohne layout bleibt alles wie bisher.
+# MAX_SEITEN=n: Exit 1 (nach allen Fassungen), wenn eine Fassung mehr als n Seiten hat.
 # Deterministisch, ohne KI. Benötigt: pandoc, node + playwright (Chromium), für --png pdftoppm, für --docx mit SVG-Abbildungen
 # rsvg-convert (PNG-Ersatzbild neben dem SVG; ohne rsvg-convert nur das SVG, mit Warnung von Pandoc).
 set -euo pipefail
@@ -50,6 +51,8 @@ ff=()
 while IFS= read -r f; do [ -n "$f" ] && ff+=(--lua-filter "$f"); done < <(python3 "$w/fach.py" --filter)
 vorlage="$kern/styles/arbeitsblatt.html"
 css=(--css "$kern/styles/arbeitsblatt.css")
+# Fach-Stylesheets aus fach.yaml (tools/fach.py, z. B. styles/arbeitsblatt-informatik.css), nach dem Kern-Stylesheet
+while IFS= read -r f; do [ -n "$f" ] && css+=(--css "$UA_FACH/$f"); done < <(python3 "$w/fach.py" --stil)
 referenz=()
 if [ -n "$layout" ]; then
   if [[ ! "$layout" =~ ^[a-z0-9_]+$ ]] || [ ! -f "$kern/styles/$layout.html" ] || [ ! -f "$kern/styles/$layout.css" ]; then
@@ -65,6 +68,7 @@ if [ -n "$layout" ]; then
 fi
 # Teile (Hauptblatt, Ü-Blatt der individuellen Übung) mit Exportname, Metadaten für den Filter und Fassungen
 # (tools/individuelle_uebung.py --plan; Lehrkraft nur mit ::: lehrkraft bzw. dem ToDo, gleiche Regel wie tools/dokumente.py)
+zu_lang=0
 mapfile -t teile < <(python3 "$w/individuelle_uebung.py" --plan "$src")
 [ "${#teile[@]}" -eq 2 ] || { echo "individuelle_uebung.py --plan: unerwartete Ausgabe" >&2; exit 1; }
 for zeile in "${teile[@]}"; do
@@ -99,6 +103,11 @@ for zeile in "${teile[@]}"; do
         --resource-path "$dir:$kern/styles:." -o "$out.docx"
       echo "OK $out.docx"
     fi
-    echo "OK $out.html, $out.pdf ($(pdfinfo "$out.pdf" | awk '/Pages/{print $2}') S.)"
+    seiten=$(pdfinfo "$out.pdf" | awk '/Pages/{print $2}')
+    echo "OK $out.html, $out.pdf ($seiten S.)"
+    if [ -n "${MAX_SEITEN:-}" ] && [ "$seiten" -gt "$MAX_SEITEN" ]; then
+      echo "WARNUNG: $out.pdf hat $seiten Seiten, erlaubt sind $MAX_SEITEN." >&2; zu_lang=1
+    fi
   done
 done
+exit $zu_lang

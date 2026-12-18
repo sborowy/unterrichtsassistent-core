@@ -1177,10 +1177,11 @@ Lua: `filter/arbeitsblatt.lua` liest `fachfilter`; Shell: `python3 tools/fach.py
 | `domain` | ja | öffentliche Adresse ohne `https://` (Kurzpfade, Klausurseiten, Klausurzugang; `{domain}` in `individuelle_uebung.link_muster`) |
 | `repo` | ja | `<besitzer>/<name>` des Repos (Prompt der Seite „Medien freigeben“) |
 | `vm_pfad` | ja | Ordner auf dem VM-Webserver (`deploy/webserver-einrichten.sh`, Standard für `PFAD`) |
-| `operatoren` | ja | Operatorenliste (`operatoren/<fach>.yaml`, nur aus den offiziellen PDFs) |
+| `operatoren` | ja | Operatorenliste (`operatoren/<fach>.yaml`, nur aus den offiziellen PDFs): `operatoren: [{name, definition, anforderungsbereich}]` oder je offiziellem Dokument `listen: [{id, quelle, gueltig_ab, gueltig_bis, …, operatoren: […]}]` (Werkzeuge nehmen alle Listen, ein Name gilt einmal; `tools/fach.py`, `operatoren()`) |
 | `fachberatung` | ja | Rolle im KI-Prompt der Kompaktwoche (`{fachberatung}` in `site/prompts/ki.yaml`) |
 | `beispielblatt` | ja | Beispielblatt im Material-Prompt der Kompaktwoche (`{beispiel}`) |
 | `fachfilter` | nein | Liste der Pandoc-Filter des Fachs (Pfade ab Repo-Wurzel), laufen vor `filter/arbeitsblatt.lua` (Chemie: `filter/mhchem.lua`) |
+| `fachstil` | nein | Liste der Stylesheets des Fachs (Pfade ab Repo-Wurzel), nach `styles/arbeitsblatt.css` eingebunden (`tools/export.sh`; Informatik: `styles/arbeitsblatt-informatik.css` für Code-Blöcke) |
 
 Prüfung: `python3 tools/fach.py --pruefe` (Pflichtfelder, Formate, Dateien vorhanden). Noch fachspezifisch im Code (bewusst, weil rein
 fachlich): `tools/gbu.py` (Gefährdungsbeurteilungen), `tools/docx2md.py` (Formeln nach mhchem), `tools/pruefe_klp.py` (Quellen der
@@ -1195,7 +1196,7 @@ Werkzeuge, flach, importieren sich mit ihrem Namen), `filter/`, `site/`, `styles
 - **Pfade** (`werkzeuge/pfade.py`): `KERN` = Paketordner, `ROOT` = Fach-Repo (Umgebungsvariable `UA_FACH`, sonst der erste Ordner ab
   dem Arbeitsverzeichnis aufwärts mit `fach.yaml`). Fachdaten liest ein Werkzeug immer unter `ROOT`, Filter, Vorlagen und Website unter
   `KERN`. Fachliche Werkzeuge des Fach-Repos (`tools/*.py`, z. B. `gbu.py`) können Kernwerkzeuge importieren (`import fach`).
-- **Fach-eigene Ergänzungen:** Fachfilter (`fachfilter:` in `fach.yaml`, Pfade im Fach-Repo), `site/static/` im Fach-Repo (kopiert
+- **Fach-eigene Ergänzungen:** Fachfilter (`fachfilter:` in `fach.yaml`, Pfade im Fach-Repo), Fach-Stylesheets (`fachstil:`), `site/static/` im Fach-Repo (kopiert
   `tools/website.py` über die statischen Dateien des Kerns), Zeichenskripte unter `tools/diagramme/` (nutzen `zeichnen.py` des Kerns).
 - **Weiterleitungen:** `python3 -m unterrichtsassistent einrichten` schreibt im Fach-Repo je Kernwerkzeug eine kleine Datei
   `tools/<name>.py` (bzw. `tools/export.sh`, `tools/html2pdf.cjs`, `tools/diagramme/zeichnen.py` …), damit die gewohnten Aufrufe bleiben;
