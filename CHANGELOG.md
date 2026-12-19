@@ -1,5 +1,12 @@
 # Änderungen am Kern
 
+## 0.6.0 (19.12.2026)
+- Modul Lernlandkarten (`tools/lernlandkarte.py`, `datenformate.md` Abschnitt 16): Die Seite für Lernende entsteht je UV aus der
+  UV-Datei (`lernlandkarte.seite`), nicht mehr als Eintrag in `klausurseiten.yaml`; alle Stationen sind klickbar, nichts wird
+  verdeckt (die Seite bildet keinen Kursstand ab). Neben dem Titel „Druckversion“ und „Link teilen“, auf der UV-Seite der Website
+  „Druckversion“ und „Link zum Teilen kopieren“. `verweise:` für Stationen ohne Blatt, Übersicht und `--pruefe`, Lernlandkarten
+  auf der Startseite der Domain.
+
 ## 0.5.0 (19.12.2026)
 - Lernlandkarte je UV (`tools/lernlandkarte.py`, `datenformate.md` Abschnitt 16): Feld `lernlandkarte:` der UV-Datei zeigt das Plakat
   oben auf der UV-Seite, mit Druckseite (A3 hochkant je Blatt); `tools/lernlandkarte_pdf.cjs` schreibt Druckvorlage und Vorschau.

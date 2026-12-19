@@ -53,6 +53,11 @@ footer a{color:inherit}
 .karte .station{cursor:pointer}
 .karte .station:hover>rect:first-child,.karte .station:focus-visible>rect:first-child{stroke-width:2.6}
 .karte .station:focus{outline:none}
+.titel{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.titel-knoepfe{display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.btn2{font:600 14px system-ui,sans-serif;padding:8px 12px;min-height:40px;border-radius:6px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.btn2:hover,.btn2:focus-visible{outline:3px solid var(--akzent);outline-offset:2px}
+#teilen-status{font-size:14px;color:var(--mut)}
 .karte-hinweis{font-size:14px;color:var(--mut);margin:8px 0 0}
 .pv{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column}
 .pv[hidden]{display:none}
@@ -72,11 +77,12 @@ footer a{color:inherit}
 <a href="pdf/{{ b.datei }}.pdf" data-titel="{{ b.titel }} – Aufgaben">Aufgaben</a><a class="l" href="pdf/{{ b.datei }}_Loesung.pdf" data-titel="{{ b.titel }} – Lösung">Lösung</a><a class="dl" href="pdf/{{ b.datei }}.pdf" download title="Aufgaben und Lösung als PDF herunterladen" data-zweite="pdf/{{ b.datei }}_Loesung.pdf" aria-label="{{ b.titel }}: PDFs herunterladen">⬇</a></div>
 {%- endmacro %}
 <section class="band"><div class="wrap">
-  <p class="zurueck"><a href="../index.html">Alle Klausurseiten</a></p>
-  <h1>{{ s.titel }}</h1>
+  <p class="zurueck"><a href="../index.html">{% if karte %}Alle Lernlandkarten und Klausurseiten{% else %}Alle Klausurseiten{% endif %}</a>{% if s.untertitel %} · {{ s.untertitel }}{% endif %}</p>
+  {% if karte %}<div class="titel"><h1>{{ s.titel }}</h1><span class="titel-knoepfe"><a class="btn2" href="druck.html" target="_blank" rel="noopener">Druckversion</a><button type="button" class="btn2" id="teilen" data-url="{{ s.teilen }}" data-titel="{{ s.titel }}">Link teilen</button><span id="teilen-status" aria-live="polite"></span></span></div>
+  {% else %}<h1>{{ s.titel }}</h1>{% endif %}
   <p class="lead">{{ s.einleitung|fett }}</p>
   {% if karte %}<div class="karte" id="karte"><div class="karte-bild">{{ karte }}</div></div>
-  <p class="karte-hinweis">Tippe auf eine Station: Das Arbeitsblatt öffnet sich, oben wechselst du zur Lösung. Gelbe Zettel: kommt noch.</p>
+  <p class="karte-hinweis">Tippe auf eine Station: Das Arbeitsblatt öffnet sich, oben wechselst du zur Lösung.</p>
   {% else %}<div class="fig" id="netz" aria-label="Linienplan der Klausurthemen"></div>{% endif %}
 </div></section>
 
@@ -182,8 +188,17 @@ document.addEventListener('click', e => {
   zeigePdf(a.getAttribute('href'), a.dataset.titel);
 });
 // Lernlandkarte: Station öffnet das Arbeitsblatt, in der Vorschau geht es weiter zur Lösung
-const oeffneStation = g => zeigePdf(g.dataset.pdf, g.dataset.titel + ' – Aufgaben',
+const oeffneStation = g => g.dataset.url ? window.open(g.dataset.url, '_blank', 'noopener') : zeigePdf(g.dataset.pdf, g.dataset.titel + ' – Aufgaben',
   {url: g.dataset.loesung, titel: g.dataset.titel + ' – Lösung', text: 'Lösung', zurueck: 'Aufgaben'});
+// Link zum Teilen: Teilen-Dialog des Geräts, sonst in die Zwischenablage
+const teilen = document.getElementById('teilen');
+if (teilen) teilen.addEventListener('click', async () => {
+  const url = teilen.dataset.url || location.href.split('#')[0], status = document.getElementById('teilen-status');
+  try {
+    if (navigator.share) { await navigator.share({title: teilen.dataset.titel, url}); return; }
+    await navigator.clipboard.writeText(url); status.textContent = 'Link kopiert: ' + url;
+  } catch (e) { if (e.name !== 'AbortError') status.textContent = url; }
+});
 document.querySelectorAll('.karte .station').forEach(g => {
   g.addEventListener('click', () => oeffneStation(g));
   g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); oeffneStation(g); } });

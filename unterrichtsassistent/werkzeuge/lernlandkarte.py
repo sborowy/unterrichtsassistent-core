@@ -1,34 +1,43 @@
 #!/usr/bin/env python3
-"""Lernlandkarte eines Unterrichtsvorhabens auf der Website (Wunsch der Lehrkraft 17.12.2026).
+"""Modul Lernlandkarten: je UV ein Plakat mit dem roten Faden, für Lernende (Lehrkraft 17. und 19.12.2026).
 
-Eine Lernlandkarte ist ein Plakat (SVG), das den roten Faden eines UV zeigt. Sie steht in der UV-Datei:
+Eine Lernlandkarte ist ein Bild (SVG), das ein Skript des Fach-Repos unter tools/diagramme/ zeichnet. Sie steht in der UV-Datei:
 
     lernlandkarte:
-      bild: blaetter/q2/gk_uv06/img/lernlandkarte/q2_uv06_lernlandkarte.svg
+      bild: blaetter/<stufe>/<uv>/img/lernlandkarte/<name>.svg
       blaetter: 2            # Druck: so viele Blätter A3 hochkant nebeneinander (Standard 1)
+      seite: <ordner>        # Seite für Lernende auf dem Webserver: https://<domain>/<ordner>/ (Wörter aus a-z, 0-9 mit -)
+      verweise:              # optional: Stationen ohne Arbeitsblatt, die auf eine Adresse zeigen (z. B. freigegebenes Video)
+        Video: https://…
 
-Die Website (tools/website.py) kopiert das Bild nach lernlandkarte/, schreibt daneben eine Druckseite (eine Seite A3
-hochkant je Blatt, ohne Rand, zum Nebeneinanderhängen) und zeigt die Karte oben auf der Seite „Allgemeine Hinweise“
-des UV. Fachneutral: Das Bild selbst zeichnet ein Skript des Fach-Repos unter tools/diagramme/. Deterministisch, ohne KI.
+Daraus entstehen, deterministisch und ohne KI:
+- die Seite für Lernende (`seiten()`, gebaut und hochgeladen mit den Klausurseiten, tools/klausurseiten.py): Karte mit klickbaren
+  Stationen (Arbeitsblatt in der Vorschau, Knopf zur Lösung), darunter alle Blätter des UV nach Stunden; neben dem Titel die
+  Druckversion und der Link zum Teilen. Die Seite ist statisch: Sie zeigt immer alle Stationen, nicht den Stand eines Kurses;
+- die Karte oben auf der Seite „Allgemeine Hinweise“ des UV (`baue()`, tools/website.py), ebenfalls mit Druckversion und Link;
+- die Druckversion (`druckseite()`): eine Seite A3 hochkant je Blatt, ohne Rand, in Originalgröße.
 
-Klickbare Fassung für Lernende (tools/klausurseiten.py, Feld `lernlandkarte:` einer Seite): `klickbar()` macht aus den Stationen
-der Karte Verweise auf die Blätter der Seite. Vereinbarung für das Bild: Jede Station ist eine Gruppe `<g data-station="AB 06">`,
-deren erstes `<rect>` die Kachel ist. Stationen ohne Blatt auf der Seite (noch nicht im Unterricht behandelt) werden im Bild
-durch eine Haftnotiz ersetzt; ihr Inhalt steht dann nicht im HTML.
+Vereinbarung für das Bild: Maße in Millimetern (viewBox), Stationen höchstens 6 cm × 6 cm (mit Haftnotizen abdeckbar), keine
+Stundenangaben; jede Station ist eine Gruppe `<g data-station="AB 06">`, deren erstes `<rect>` die Kachel ist. Die Kennung ist
+die Blattnummer eines Blatts des UV oder ein Schlüssel unter `verweise:`.
+
+Aufruf:  python3 tools/lernlandkarte.py            Liste aller UVs: mit Karte (Seite, Stationen) und ohne Karte
+         python3 tools/lernlandkarte.py --pruefe   Fehler in den Angaben (Exit 1): Bild fehlt, Station ohne Blatt, Ordner doppelt
 """
 from __future__ import annotations
 
 import html
 import re
 import shutil
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from pfade import KERN, ROOT  # noqa: E402,F401  KERN = Paket, ROOT = Fach-Repo
 
 SVG_NS = "http://www.w3.org/2000/svg"
-HAFTNOTIZ = "#FFE66B"
-HAFTNOTIZ_TEXT = "kommt noch"
+ORDNER_RE = r"[a-z0-9]+(-[a-z0-9]+)+"
+FARBEN = (("#2F6FB5", "#6FA5E0"), ("#D97A00", "#F0A040"), ("#3D8B4F", "#6CC080"), ("#B23A1F", "#E8735A"), ("#6B4FA3", "#A78BDA"))
 A3 = (297, 420)        # mm, hochkant
 
 
@@ -86,7 +95,7 @@ def baue(stufen, out: Path) -> int:
             druck = quelle.stem + "_druck.html"
             (ziel / druck).write_text(druckseite(quelle.name, uv.titel, breite, hoehe, blaetter), encoding="utf-8")
             uv.lernlandkarte = {"bild": f"lernlandkarte/{quelle.name}", "druck": f"lernlandkarte/{druck}", "blaetter": blaetter,
-                                "breite": breite, "hoehe": hoehe}
+                                "breite": breite, "hoehe": hoehe, "teilen": adresse(angabe.get("seite"))}
             n += 1
     return n
 
@@ -96,45 +105,137 @@ def stationen(svg: str) -> list[str]:
     return re.findall(r'<g[^>]*\bdata-station="([^"]+)"', svg)
 
 
-def klickbar(svg: str, frei: dict[str, dict]) -> str:
-    """Karte zum Einbetten in eine Seite: Stationen aus `frei` ({Kennung: {titel, pdf, loesung}}) werden anklickbar
-    (`class="station"`, `data-pdf`, `data-loesung`, `data-titel`, mit Tastatur erreichbar); alle anderen Stationen werden
-    durch eine Haftnotiz ersetzt. Breite und Höhe entfallen (die Seite skaliert über die viewBox)."""
+def adresse(ordner) -> str:
+    """Öffentliche Adresse der Seite für Lernende (leer ohne `seite:`)."""
+    import fach
+    return f"https://{fach.domain()}/{ordner}/" if ordner else ""
+
+
+def klickbar(svg: str, ziele: dict[str, dict]) -> str:
+    """Karte zum Einbetten in eine Seite: Stationen aus `ziele` werden anklickbar und mit der Tastatur erreichbar.
+    {Kennung: {titel, pdf, loesung}} öffnet das Blatt in der Vorschau (`class="station"`), {Kennung: {titel, url}} eine
+    Adresse (`class="station extern"`). Alle anderen Stationen bleiben unverändert. Breite und Höhe entfallen."""
     ET.register_namespace("", SVG_NS)
     wurzel = ET.fromstring(svg)
     for attr in ("width", "height"):
         wurzel.attrib.pop(attr, None)
     wurzel.set("role", "img")
     for g in wurzel.iter(f"{{{SVG_NS}}}g"):
-        kennung = g.get("data-station")
-        if not kennung:
+        e = ziele.get(g.get("data-station") or "")
+        if not e:
             continue
-        kachel = g.find(f"{{{SVG_NS}}}rect")
-        if kachel is None:
-            raise ValueError(f"Lernlandkarte: Station {kennung} ohne Kachel (<rect>)")
-        x, y, b, h = (float(kachel.get(k)) for k in ("x", "y", "width", "height"))
-        if kennung in frei:
-            e = frei[kennung]
+        g.set("tabindex", "0")
+        g.set("role", "link")
+        g.set("aria-label", f"{g.get('data-station')}: {e['titel']} öffnen")
+        g.set("data-titel", e["titel"])
+        if e.get("url"):
+            g.set("class", "station extern")
+            g.set("data-url", e["url"])
+        else:
             g.set("class", "station")
-            g.set("tabindex", "0")
-            g.set("role", "link")
-            g.set("aria-label", f"{kennung}: {e['titel']} öffnen")
             g.set("data-pdf", e["pdf"])
             g.set("data-loesung", e["loesung"])
-            g.set("data-titel", e["titel"])
-            continue
-        for kind in list(g):
-            g.remove(kind)
-        g.attrib.pop("data-art", None)
-        g.set("class", "verdeckt")
-        g.set("aria-label", f"{kennung}: {HAFTNOTIZ_TEXT}")
-        rand = 0.06 * b
-        dreh = f"rotate({-2 if sum(map(ord, kennung)) % 2 else 2} {x + b / 2:.1f} {y + h / 2:.1f})"
-        ET.SubElement(g, f"{{{SVG_NS}}}rect", {"x": f"{x - rand + 0.8:.1f}", "y": f"{y - rand + 1.2:.1f}", "width": f"{b + 2 * rand:.1f}",
-                                               "height": f"{h + 2 * rand:.1f}", "fill": "#000000", "opacity": "0.14", "transform": dreh})
-        ET.SubElement(g, f"{{{SVG_NS}}}rect", {"x": f"{x - rand:.1f}", "y": f"{y - rand:.1f}", "width": f"{b + 2 * rand:.1f}",
-                                               "height": f"{h + 2 * rand:.1f}", "fill": HAFTNOTIZ, "transform": dreh})
-        t = ET.SubElement(g, f"{{{SVG_NS}}}text", {"x": f"{x + b / 2:.1f}", "y": f"{y + h / 2 + 0.03 * b:.1f}", "font-size": f"{0.085 * b:.1f}",
-                                                   "text-anchor": "middle", "fill": "#6B5B00", "font-style": "italic", "transform": dreh})
-        t.text = HAFTNOTIZ_TEXT
     return ET.tostring(wurzel, encoding="unicode")
+
+
+def _ab(ab) -> str:
+    ab = str(ab).strip()
+    return ab if ab.upper().startswith("AB") else f"AB {ab}"
+
+
+def karten(stufen) -> list[dict]:
+    """Alle UVs mit Datei: {stufe, uv, angabe (Feld lernlandkarte oder None)}."""
+    return [{"stufe": st, "uv": uv, "angabe": (uv.meta or {}).get("lernlandkarte")} for st in stufen for uv in st.uvs if uv.pfad]
+
+
+def pruefe(stufen) -> list[str]:
+    fehler, ordner = [], {}
+    for k in karten(stufen):
+        uv, a = k["uv"], k["angabe"]
+        if not a:
+            continue
+        name = uv.pfad.name
+        bild = ROOT / str(a.get("bild", ""))
+        if not a.get("bild") or not bild.is_file():
+            fehler.append(f"{name}: Lernlandkarte {a.get('bild')} fehlt")
+            continue
+        svg = bild.read_text(encoding="utf-8")
+        try:
+            masse(svg)
+        except ValueError as e:
+            fehler.append(f"{name}: {e}")
+        im_bild = stationen(svg)
+        if not im_bild:
+            fehler.append(f"{name}: Lernlandkarte ohne Stationen (data-station)")
+        bekannt = {_ab(b.ab) for b in uv.blaetter if b.ab} | set((a.get("verweise") or {}))
+        for kennung in im_bild:
+            if kennung.upper().startswith("AB") and kennung not in bekannt:
+                fehler.append(f"{name}: Station {kennung} ohne Blatt im UV")
+        for kennung in (a.get("verweise") or {}):
+            if kennung not in im_bild:
+                fehler.append(f"{name}: verweise „{kennung}“ ist keine Station der Karte")
+        seite = a.get("seite")
+        if seite:
+            if not re.fullmatch(ORDNER_RE, str(seite)) or len(str(seite)) < 5:
+                fehler.append(f"{name}: seite „{seite}“: Wörter aus a-z, 0-9 mit - (z. B. q2-vom-erdoel-zur-plastiktuete)")
+            if seite in ordner:
+                fehler.append(f"{name}: seite „{seite}“ doppelt (auch {ordner[seite]})")
+            ordner[seite] = name
+    return fehler
+
+
+def seiten(stufen) -> list[dict]:
+    """Seiten für Lernende im Format der Klausurseiten (tools/klausurseiten.py): je UV mit `lernlandkarte.seite` eine Seite mit
+    der Karte, den Blättern des UV nach Stunden (ohne Stundenangabe) und den Verweisen."""
+    aus = []
+    for k in karten(stufen):
+        st, uv, a = k["stufe"], k["uv"], k["angabe"]
+        if not a or not a.get("seite"):
+            continue
+        gruppen, gesehen = [], set()
+        for std in uv.stunden:
+            neu = [b for b in std.blaetter if id(b) not in gesehen]
+            gesehen.update(id(b) for b in neu)
+            if neu:
+                gruppen.append((std.titel, str(std.meta.get("leitfrage") or ""), neu))
+        rest = [b for b in uv.blaetter if id(b) not in gesehen]
+        if rest:
+            gruppen.append(("Weitere Blätter", "", rest))
+        leit = uv.meta.get("leitfrage")
+        leit = " ".join(map(str, leit)) if isinstance(leit, (list, tuple)) else str(leit or "")
+        aus.append({
+            "ordner": str(a["seite"]), "art": "lernlandkarte", "titel": f"Lernlandkarte: {uv.titel}",
+            "untertitel": f"{st.name} · UV {uv.nr}",
+            "einleitung": (leit + " " if leit else "") + "Die Karte zeigt den roten Faden: Jede Station ist ein Arbeitsblatt.",
+            "lernlandkarte": str(a["bild"]), "druckblaetter": int(a.get("blaetter", 1)), "teilen": adresse(a["seite"]),
+            "verweise": {str(n): str(u) for n, u in (a.get("verweise") or {}).items()},
+            "stationen": [{"kurz": t[:24], "titel": t, "text": text, "farbe": list(FARBEN[i % len(FARBEN)]),
+                           "blaetter": [{"blatt": b.pfad.relative_to(ROOT).as_posix()} for b in bl]}
+                          for i, (t, text, bl) in enumerate(gruppen)],
+        })
+    return aus
+
+
+def main(argv: list[str]) -> int:
+    import website
+    stufen, _ = website.lade_daten()
+    fehler = pruefe(stufen)
+    if "--pruefe" in argv:
+        for x in fehler:
+            print("FEHLER " + x)
+        n = sum(1 for k in karten(stufen) if k["angabe"])
+        print(f"{'FEHLER' if fehler else 'OK'}: {n} Lernlandkarten, {len(fehler)} Befund(e)")
+        return 1 if fehler else 0
+    for k in karten(stufen):
+        uv, a = k["uv"], k["angabe"]
+        kopf = f"{k['stufe'].name}, UV {uv.nr}: {uv.titel}"
+        if a:
+            n = len(stationen((ROOT / str(a['bild'])).read_text(encoding='utf-8'))) if (ROOT / str(a.get('bild', ''))).is_file() else 0
+            print(f"mit Karte   {kopf} – {n} Stationen, {adresse(a.get('seite')) or 'ohne Seite für Lernende'}")
+        else:
+            print(f"ohne Karte  {kopf}" + ("" if uv.blaetter else " (noch ohne Material)"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

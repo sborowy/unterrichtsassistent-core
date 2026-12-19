@@ -357,5 +357,5 @@ table.vplan tr.vplan-unter td.schritt { padding-left: 1.4rem; }
 
 /* Lernlandkarte des UV (UV-Seite, tools/lernlandkarte.py) */
 .lernlandkarte img { display: block; width: 100%; height: auto; border: 1px solid var(--linie, #d5dae2); border-radius: 8px; }
-.lernlandkarte-knoepfe { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .6rem; }
+.lernlandkarte-knoepfe { display: inline-flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 @media print { .lernlandkarte-knoepfe { display: none; } }

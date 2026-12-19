@@ -1219,22 +1219,27 @@ Werkzeuge, flach, importieren sich mit ihrem Namen), `filter/`, `site/`, `styles
 - **Kerndatei finden:** `python3 -m unterrichtsassistent pfad <name>` (z. B. `export.sh`, `deploy/klausurzugang/probe.php`, `docs`).
 - **Neues Fach:** `docs/neues-fach.md`. Kern-Test mit dem Beispielfach: `python3 tests/test_beispiel.py` im Core-Repo.
 
-## 16. Lernlandkarte je UV: Feld `lernlandkarte:` der UV-Datei und der Klausurseite
+## 16. Lernlandkarte je UV: Feld `lernlandkarte:` der UV-Datei (Modul `tools/lernlandkarte.py`)
 
-Ein Plakat (SVG) mit dem roten Faden eines UV, gezeichnet per Skript des Fach-Repos unter `tools/diagramme/` (Maße in Millimetern über
-die viewBox; Stationen höchstens 6 cm × 6 cm, damit die Lehrkraft sie mit Haftnotizen abdecken kann; keine Stundenangaben im Bild).
-Werkzeug: `tools/lernlandkarte.py`.
+Je UV ein Plakat (SVG) mit dem roten Faden, für Lernende. Das Bild zeichnet ein Skript des Fach-Repos unter `tools/diagramme/`
+(Maße in Millimetern über die viewBox; Stationen höchstens 6 cm × 6 cm, damit die Lehrkraft sie mit Haftnotizen abdecken kann;
+keine Stundenangaben im Bild). Jede Station ist eine Gruppe `<g data-station="AB 06">`, deren erstes `<rect>` die Kachel ist;
+die Kennung ist die Blattnummer eines Blatts des UV oder ein Schlüssel unter `verweise:`.
 
 ```yaml
-# UV-Datei: Karte oben auf der Seite „Allgemeine Hinweise“ des UV, mit Druckseite (eine Seite A3 hochkant je Blatt, Originalgröße)
 lernlandkarte:
   bild: blaetter/<stufe>/<uv>/img/lernlandkarte/<name>.svg
   blaetter: 2          # Druck: so viele Blätter A3 hochkant nebeneinander (Standard 1)
+  seite: <ordner>      # Seite für Lernende: https://<domain>/<ordner>/ (Wörter aus a-z, 0-9 mit -, mindestens 5 Zeichen)
+  verweise:            # optional: Station ohne Arbeitsblatt → Adresse (z. B. ein freigegebenes Video)
+    Video: https://…
 ```
 
-**Klickbare Fassung für Lernende** (`veroeffentlichung/klausurseiten.yaml`, `tools/klausurseiten.py`): Eine Seite mit
-`lernlandkarte: <Pfad zum SVG>` zeigt die Karte statt des Linienplans. Vereinbarung für das Bild: Jede Station ist eine Gruppe
-`<g data-station="AB 06">`, deren erstes `<rect>` die Kachel ist; die Kennung ist die Blattnummer (`AB nn`) eines Blatts der Seite.
-Ein Klick auf die Station öffnet das Arbeitsblatt in der Vorschau, dort wechselt ein Knopf zur Lösung. Stationen, deren Blatt nicht
-unter `stationen:` der Seite steht (noch nicht behandelt), werden durch eine Haftnotiz „kommt noch“ ersetzt; ihr Inhalt steht dann
-nicht im HTML. Der Ordner einer solchen Seite braucht kein Klausurdatum (`[a-z0-9]+(-[a-z0-9]+)+`).
+- **Seite für Lernende** (mit `seite:`): `tools/klausurseiten.py` baut sie mit den Klausurseiten und lädt sie mit hoch. Sie zeigt
+  die Karte mit klickbaren Stationen (Arbeitsblatt in der Vorschau, Knopf zur Lösung), darunter alle Blätter des UV nach Stunden
+  (ohne Stundenangabe), neben dem Titel „Druckversion“ (`druck.html`) und „Link teilen“. Die Seite ist **statisch**: Sie zeigt alle
+  Stationen und bildet nicht den Stand eines Kurses ab (Kursplanung bleibt außerhalb). Die Startseite listet die Lernlandkarten.
+- **Website der Lehrkraft:** Karte oben auf der Seite „Allgemeine Hinweise“ des UV, neben der Überschrift „Druckversion“ und
+  „Link zum Teilen kopieren“.
+- **Übersicht und Prüfung:** `python3 tools/lernlandkarte.py` listet alle UVs mit und ohne Karte; `--pruefe` meldet fehlende Bilder,
+  Stationen ohne Blatt und doppelte Ordner (läuft auch beim Bau der Klausurseiten).
