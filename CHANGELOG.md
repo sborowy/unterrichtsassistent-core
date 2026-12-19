@@ -1,5 +1,11 @@
 # Änderungen am Kern
 
+## 0.5.0 (19.12.2026)
+- Lernlandkarte je UV (`tools/lernlandkarte.py`, `datenformate.md` Abschnitt 16): Feld `lernlandkarte:` der UV-Datei zeigt das Plakat
+  oben auf der UV-Seite, mit Druckseite (A3 hochkant je Blatt); `tools/lernlandkarte_pdf.cjs` schreibt Druckvorlage und Vorschau.
+- Klausurseiten: Seite mit `lernlandkarte:` zeigt die Karte klickbar statt des Linienplans (Station öffnet das Arbeitsblatt,
+  Knopf „Lösung“ in der Vorschau); Stationen ohne Blatt auf der Seite sind mit einer Haftnotiz verdeckt. Ordner ohne Klausurdatum erlaubt.
+
 ## 0.4.0 (19.12.2026)
 - `tools/klausur_bauen.py`: Rückgabefassung des Erwartungshorizonts `<name>_Rueckgabe.md` (nur mit `layout`; Bauplan
   `rueckgabe: false` schaltet ab): erwartete Leistungen je Teilaufgabe ohne Korrekturhinweise (`*Hinweis:*` u. ä.) und ohne AFB,

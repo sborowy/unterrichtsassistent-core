@@ -25,6 +25,7 @@ import yaml
 from markupsafe import Markup
 
 import dokumente
+import lernlandkarte
 import oeffentlich as oeff
 import website
 
@@ -58,7 +59,8 @@ def blatt_eintrag(e: dict, blaetter: dict) -> dict:
     m = re.search(r"uv0*(\d+)", str(b.meta.get("uv", "")))
     kenn = " · ".join(x for x in ((f"UV {m.group(1)}" if m else ""), (_ab(b.ab) if b.ab else ""),
                                   str(e.get("zusatz") or "")) if x)
-    return {"datei": dokumente.exportname(b), "titel": str(e.get("titel") or b.titel), "kenn": kenn, "blatt": b}
+    return {"datei": dokumente.exportname(b), "titel": str(e.get("titel") or b.titel), "kenn": kenn, "blatt": b,
+            "ab": _ab(b.ab) if b.ab else ""}
 
 
 def pruefe_daten(d: dict, blaetter: dict) -> list[str]:
@@ -67,7 +69,21 @@ def pruefe_daten(d: dict, blaetter: dict) -> list[str]:
     if len(ordner) != len(set(ordner)):
         fehler.append("doppelter Ordner")
     for s in d.get("seiten") or []:
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}-[a-z0-9-]+", str(s.get("ordner", ""))):
+        karte = s.get("lernlandkarte")
+        if karte:      # Seite mit Lernlandkarte: kein Klausurdatum im Ordner, mindestens fünf Zeichen (Kurzpfade haben vier)
+            if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)+", str(s.get("ordner", ""))):
+                fehler.append(f"{s.get('ordner')}: Ordnername einer Seite mit Lernlandkarte: Wörter aus a-z, 0-9 mit -")
+            if not (ROOT / str(karte)).is_file():
+                fehler.append(f"{s.get('ordner')}: Lernlandkarte {karte} fehlt")
+            else:
+                im_bild = set(lernlandkarte.stationen((ROOT / str(karte)).read_text(encoding="utf-8")))
+                abs_seite = {_ab(blaetter[str(e["blatt"])].ab) for st in s.get("stationen") or [] for e in st.get("blaetter") or []
+                             if str(e.get("blatt")) in blaetter and blaetter[str(e["blatt"])].ab}
+                if not im_bild:
+                    fehler.append(f"{s.get('ordner')}: Lernlandkarte ohne Stationen (data-station)")
+                elif not abs_seite & im_bild:
+                    fehler.append(f"{s.get('ordner')}: kein Blatt der Seite ist eine Station der Lernlandkarte")
+        elif not re.fullmatch(r"\d{4}-\d{2}-\d{2}-[a-z0-9-]+", str(s.get("ordner", ""))):
             fehler.append(f"{s.get('ordner')}: Ordnername „JJJJ-MM-TT-name“ (Klausurdatum vorn), nur a-z, 0-9 und -")
         if not s.get("stationen"):
             fehler.append(f"{s.get('ordner')}: keine Stationen")
@@ -112,7 +128,14 @@ def bauen(daten: dict, freigabe: oeff.Freigabe, out: Path = OUT, mit_pdf: bool =
                     shutil.copyfile(quelle, ziel / "pdf" / f"{name}.pdf")
         stationen_json = json.dumps([{"kurz": st["kurz"], "titel": st["titel"]} for st in s["stationen"]],
                                     ensure_ascii=False).replace("</", "<\\/")
-        (ziel / "index.html").write_text(env.get_template("klausurseite.html").render(s=s, stationen_json=stationen_json),
+        karte = None
+        if s.get("lernlandkarte"):     # klickbare Lernlandkarte statt des Linienplans; Stationen ohne Blatt bleiben verdeckt
+            frei = {}
+            for e in eintraege:
+                if e["ab"]:
+                    frei.setdefault(e["ab"], {"titel": e["titel"], "pdf": f"pdf/{e['datei']}.pdf", "loesung": f"pdf/{e['datei']}_Loesung.pdf"})
+            karte = Markup(lernlandkarte.klickbar((ROOT / str(s["lernlandkarte"])).read_text(encoding="utf-8"), frei))
+        (ziel / "index.html").write_text(env.get_template("klausurseite.html").render(s=s, stationen_json=stationen_json, karte=karte),
                                          encoding="utf-8")
         seiten.append(s)
     # Startseite, Pflichtseiten, pdf.js

@@ -14,6 +14,15 @@
   {% if uv.meta.kurs %}<dt>Kurs</dt><dd>{{ uv.meta.kurs }}</dd>{% endif %}
 </dl>
 
+{% if uv.lernlandkarte %}{% set lk = uv.lernlandkarte %}
+<h2 id="lernlandkarte">Lernlandkarte</h2>
+<div class="lernlandkarte">
+<p class="klein">Der rote Faden des Unterrichtsvorhabens als Plakat: Der Faden läuft in der Reihenfolge des Unterrichts durch alle Arbeitsblätter. Stationen, die noch nicht dran waren, lassen sich mit Haftnotizen abdecken (jede Station ist höchstens 6 cm × 6 cm groß).</p>
+<a href="{{ lk.bild }}" target="_blank" rel="noopener" title="Lernlandkarte groß öffnen"><img src="{{ lk.bild }}" alt="Lernlandkarte: {{ uv.titel }}" width="{{ lk.breite|int }}" height="{{ lk.hoehe|int }}" loading="lazy"></a>
+<p class="lernlandkarte-knoepfe"><a class="knopf" href="{{ lk.druck }}" target="_blank" rel="noopener">Plakat drucken ({% if lk.blaetter > 1 %}{{ lk.blaetter }} × A3 hochkant, nebeneinander{% else %}A3{% endif %})</a> <a class="knopf zweit" href="{{ lk.bild }}" target="_blank" rel="noopener">Groß öffnen</a></p>
+</div>
+{% endif %}
+
 <h2>Unterrichtsstunden</h2>
 {% if uv.stunden %}
 <table class="verlauf">
