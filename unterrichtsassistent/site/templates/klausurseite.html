@@ -21,7 +21,7 @@ h1{font-weight:800;font-size:clamp(30px,5vw,46px);line-height:1.08;letter-spacin
 .lead b{color:var(--ink)}
 .fig{position:relative;height:230px;margin-top:22px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
-svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;font:600 14px system-ui,sans-serif;fill:var(--ink)}
+.fig svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;font:600 14px system-ui,sans-serif;fill:var(--ink)}
 .over{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:8px}
 h2{font-size:24px;line-height:1.15;margin:0 0 6px;letter-spacing:-.01em}
 .st{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px}
@@ -47,6 +47,13 @@ h2{font-size:24px;line-height:1.15;margin:0 0 6px;letter-spacing:-.01em}
 footer{color:var(--mut);font-size:14px}
 footer p{margin:0 0 6px;max-width:80ch}
 footer a{color:inherit}
+.karte{margin-top:22px;overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--edge);border-radius:10px;background:#F6F3EC}
+.karte-bild{min-width:860px}
+.karte svg{display:block;width:100%;height:auto}
+.karte .station{cursor:pointer}
+.karte .station:hover>rect:first-child,.karte .station:focus-visible>rect:first-child{stroke-width:2.6}
+.karte .station:focus{outline:none}
+.karte-hinweis{font-size:14px;color:var(--mut);margin:8px 0 0}
 .pv{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column}
 .pv[hidden]{display:none}
 .pv-kopf{display:flex;gap:8px;align-items:center;padding:10px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--edge);background:var(--card)}
@@ -68,7 +75,9 @@ footer a{color:inherit}
   <p class="zurueck"><a href="../index.html">Alle Klausurseiten</a></p>
   <h1>{{ s.titel }}</h1>
   <p class="lead">{{ s.einleitung|fett }}</p>
-  <div class="fig" id="netz" aria-label="Linienplan der Klausurthemen"></div>
+  {% if karte %}<div class="karte" id="karte"><div class="karte-bild">{{ karte }}</div></div>
+  <p class="karte-hinweis">Tippe auf eine Station: Das Arbeitsblatt öffnet sich, oben wechselst du zur Lösung. Gelbe Zettel: kommt noch.</p>
+  {% else %}<div class="fig" id="netz" aria-label="Linienplan der Klausurthemen"></div>{% endif %}
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
@@ -97,7 +106,7 @@ footer a{color:inherit}
 </div></footer>
 
 <div class="pv" id="pv" hidden role="dialog" aria-modal="true" aria-labelledby="pv-titel">
-  <div class="pv-kopf"><b id="pv-titel"></b><a id="pv-speichern" href="#" download>⬇ PDF herunterladen</a><button type="button" class="zu" id="pv-zu">Schließen</button></div>
+  <div class="pv-kopf"><b id="pv-titel"></b><button type="button" id="pv-wechsel" hidden></button><a id="pv-speichern" href="#" download>⬇ PDF herunterladen</a><button type="button" class="zu" id="pv-zu">Schließen</button></div>
   <div class="pv-seiten" id="pv-seiten"></div>
 </div>
 <script id="stationen" type="application/json">{{ stationen_json|safe }}</script>
@@ -121,8 +130,15 @@ const info = text => { const p = document.createElement('p'); p.className = 'pv-
 const schliessen = () => { pv.hidden = true; lauf++; pvSeiten.textContent = ''; document.body.style.overflow = ''; };
 document.getElementById('pv-zu').addEventListener('click', schliessen);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pv.hidden) schliessen(); });
-const zeigePdf = async (url, titel) => {
+const pvWechsel = document.getElementById('pv-wechsel');
+let wechsel = null;
+pvWechsel.addEventListener('click', () => { if (wechsel) zeigePdf(wechsel.url, wechsel.titel, {url: wechsel.von, titel: wechsel.vonTitel, text: wechsel.vonText, zurueck: wechsel.text}); });
+// andere = {url, titel, text, zurueck}: Knopf im Kopf der Vorschau, der zum anderen PDF wechselt (Aufgaben ↔ Lösung)
+const zeigePdf = async (url, titel, andere) => {
   const meinLauf = ++lauf;
+  wechsel = andere ? {url: andere.url, titel: andere.titel, text: andere.text, von: url, vonTitel: titel, vonText: andere.zurueck} : null;
+  pvWechsel.hidden = !wechsel;
+  if (wechsel) pvWechsel.textContent = wechsel.text;
   pvTitel.textContent = titel;
   pvSpeichern.href = url;
   pvSpeichern.setAttribute('download', url.split('/').pop());
@@ -165,8 +181,16 @@ document.addEventListener('click', e => {
   e.preventDefault();
   zeigePdf(a.getAttribute('href'), a.dataset.titel);
 });
+// Lernlandkarte: Station öffnet das Arbeitsblatt, in der Vorschau geht es weiter zur Lösung
+const oeffneStation = g => zeigePdf(g.dataset.pdf, g.dataset.titel + ' – Aufgaben',
+  {url: g.dataset.loesung, titel: g.dataset.titel + ' – Lösung', text: 'Lösung', zurueck: 'Aufgaben'});
+document.querySelectorAll('.karte .station').forEach(g => {
+  g.addEventListener('click', () => oeffneStation(g));
+  g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); oeffneStation(g); } });
+});
 const box = document.getElementById('netz');
 const draw = () => {
+  if (!box) return;
   const W = box.clientWidth, H = box.clientHeight, schmal = W < 600;
   const n = stationen.length, oben = Math.ceil(n / 2);
   let pts;
@@ -195,7 +219,7 @@ const draw = () => {
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img"><defs><linearGradient id="linie" gradientUnits="userSpaceOnUse" ${g}>${stops}</linearGradient></defs>` +
     `<path d="${d}" fill="none" stroke="url(#linie)" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>${marken}</svg>`;
 };
-new ResizeObserver(draw).observe(box);
+if (box) new ResizeObserver(draw).observe(box);
 }
 </script>
 </body>

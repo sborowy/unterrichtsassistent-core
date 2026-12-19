@@ -1218,3 +1218,23 @@ Werkzeuge, flach, importieren sich mit ihrem Namen), `filter/`, `site/`, `styles
   (Commit, weil Tags aus Cloud-Sitzungen nicht gepusht werden können). Zum Entwickeln am Kern: `pip install -e ../unterrichtsassistent-core`.
 - **Kerndatei finden:** `python3 -m unterrichtsassistent pfad <name>` (z. B. `export.sh`, `deploy/klausurzugang/probe.php`, `docs`).
 - **Neues Fach:** `docs/neues-fach.md`. Kern-Test mit dem Beispielfach: `python3 tests/test_beispiel.py` im Core-Repo.
+
+## 16. Lernlandkarte je UV: Feld `lernlandkarte:` der UV-Datei und der Klausurseite
+
+Ein Plakat (SVG) mit dem roten Faden eines UV, gezeichnet per Skript des Fach-Repos unter `tools/diagramme/` (Maße in Millimetern über
+die viewBox; Stationen höchstens 6 cm × 6 cm, damit die Lehrkraft sie mit Haftnotizen abdecken kann; keine Stundenangaben im Bild).
+Werkzeug: `tools/lernlandkarte.py`.
+
+```yaml
+# UV-Datei: Karte oben auf der Seite „Allgemeine Hinweise“ des UV, mit Druckseite (eine Seite A3 hochkant je Blatt, Originalgröße)
+lernlandkarte:
+  bild: blaetter/<stufe>/<uv>/img/lernlandkarte/<name>.svg
+  blaetter: 2          # Druck: so viele Blätter A3 hochkant nebeneinander (Standard 1)
+```
+
+**Klickbare Fassung für Lernende** (`veroeffentlichung/klausurseiten.yaml`, `tools/klausurseiten.py`): Eine Seite mit
+`lernlandkarte: <Pfad zum SVG>` zeigt die Karte statt des Linienplans. Vereinbarung für das Bild: Jede Station ist eine Gruppe
+`<g data-station="AB 06">`, deren erstes `<rect>` die Kachel ist; die Kennung ist die Blattnummer (`AB nn`) eines Blatts der Seite.
+Ein Klick auf die Station öffnet das Arbeitsblatt in der Vorschau, dort wechselt ein Knopf zur Lösung. Stationen, deren Blatt nicht
+unter `stationen:` der Seite steht (noch nicht behandelt), werden durch eine Haftnotiz „kommt noch“ ersetzt; ihr Inhalt steht dann
+nicht im HTML. Der Ordner einer solchen Seite braucht kein Klausurdatum (`[a-z0-9]+(-[a-z0-9]+)+`).

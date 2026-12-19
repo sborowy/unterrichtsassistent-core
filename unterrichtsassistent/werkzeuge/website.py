@@ -51,6 +51,7 @@ import dokumente
 import fach
 import individuelle_uebung
 import klausur_viewer
+import lernlandkarte
 import lernszenario
 import material_index
 import medien_todos
@@ -156,6 +157,7 @@ class UV:
     blaetter: list = field(default_factory=list)
     ke_anderswo: dict = field(default_factory=dict)   # KE ohne eigene Stunde -> [(UV, Stunde)] anderer UV derselben Stufe
     lernszenario: dict | None = None                    # Lernszenario der UV-Seite (baue_lernszenarien)
+    lernlandkarte: dict | None = None                   # Lernlandkarte der UV-Seite (tools/lernlandkarte.py)
 
 
 @dataclass
@@ -807,6 +809,7 @@ def main() -> int:
           f"{st_dok['bytes'] / 1e6:.1f} MB)")
     zips = zip_listen(stufen, out)
     print(f"OK: {baue_lernszenarien(stufen, out, oeffentlich=bool(freigabe))} Lernszenarien (Wissensdatei und Instruktionen) in lernszenario/")
+    print(f"OK: {lernlandkarte.baue(stufen, out)} Lernlandkarten in lernlandkarte/")
     n = baue_seiten(env, stufen, out, zips, freigabe, blaetter)
     if freigabe:
         baue_rechtsseiten(env, freigabe, out)
