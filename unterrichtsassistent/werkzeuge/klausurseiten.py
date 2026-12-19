@@ -69,20 +69,8 @@ def pruefe_daten(d: dict, blaetter: dict) -> list[str]:
     if len(ordner) != len(set(ordner)):
         fehler.append("doppelter Ordner")
     for s in d.get("seiten") or []:
-        karte = s.get("lernlandkarte")
-        if karte:      # Seite mit Lernlandkarte: kein Klausurdatum im Ordner, mindestens fünf Zeichen (Kurzpfade haben vier)
-            if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)+", str(s.get("ordner", ""))):
-                fehler.append(f"{s.get('ordner')}: Ordnername einer Seite mit Lernlandkarte: Wörter aus a-z, 0-9 mit -")
-            if not (ROOT / str(karte)).is_file():
-                fehler.append(f"{s.get('ordner')}: Lernlandkarte {karte} fehlt")
-            else:
-                im_bild = set(lernlandkarte.stationen((ROOT / str(karte)).read_text(encoding="utf-8")))
-                abs_seite = {_ab(blaetter[str(e["blatt"])].ab) for st in s.get("stationen") or [] for e in st.get("blaetter") or []
-                             if str(e.get("blatt")) in blaetter and blaetter[str(e["blatt"])].ab}
-                if not im_bild:
-                    fehler.append(f"{s.get('ordner')}: Lernlandkarte ohne Stationen (data-station)")
-                elif not abs_seite & im_bild:
-                    fehler.append(f"{s.get('ordner')}: kein Blatt der Seite ist eine Station der Lernlandkarte")
+        if s.get("art") == "lernlandkarte":      # Seite aus tools/lernlandkarte.py (geprüft dort), Ordner ohne Klausurdatum
+            pass
         elif not re.fullmatch(r"\d{4}-\d{2}-\d{2}-[a-z0-9-]+", str(s.get("ordner", ""))):
             fehler.append(f"{s.get('ordner')}: Ordnername „JJJJ-MM-TT-name“ (Klausurdatum vorn), nur a-z, 0-9 und -")
         if not s.get("stationen"):
@@ -98,8 +86,10 @@ def pruefe_daten(d: dict, blaetter: dict) -> list[str]:
 
 def bauen(daten: dict, freigabe: oeff.Freigabe, out: Path = OUT, mit_pdf: bool = True) -> list[str]:
     """Baut alle Seiten nach out; liefert die Befunde der Schlussprüfung (leer = in Ordnung)."""
-    alle = {b.pfad.relative_to(ROOT).as_posix(): b for b in website.lade_blaetter()}
-    fehler = pruefe_daten(daten, alle)
+    stufen, blaetter = website.lade_daten()
+    alle = {b.pfad.relative_to(ROOT).as_posix(): b for b in blaetter}
+    daten = dict(daten, seiten=list(daten.get("seiten") or []) + lernlandkarte.seiten(stufen))   # je UV mit Lernlandkarte eine Seite
+    fehler = lernlandkarte.pruefe(stufen) + pruefe_daten(daten, alle)
     if fehler:
         return fehler
     if out.exists():
@@ -129,17 +119,24 @@ def bauen(daten: dict, freigabe: oeff.Freigabe, out: Path = OUT, mit_pdf: bool =
         stationen_json = json.dumps([{"kurz": st["kurz"], "titel": st["titel"]} for st in s["stationen"]],
                                     ensure_ascii=False).replace("</", "<\\/")
         karte = None
-        if s.get("lernlandkarte"):     # klickbare Lernlandkarte statt des Linienplans; Stationen ohne Blatt bleiben verdeckt
-            frei = {}
+        if s.get("lernlandkarte"):     # klickbare Lernlandkarte statt des Linienplans, dazu Bild und Druckversion im Ordner
+            ziele = {n: {"titel": n, "url": u} for n, u in (s.get("verweise") or {}).items()}
             for e in eintraege:
                 if e["ab"]:
-                    frei.setdefault(e["ab"], {"titel": e["titel"], "pdf": f"pdf/{e['datei']}.pdf", "loesung": f"pdf/{e['datei']}_Loesung.pdf"})
-            karte = Markup(lernlandkarte.klickbar((ROOT / str(s["lernlandkarte"])).read_text(encoding="utf-8"), frei))
+                    ziele.setdefault(e["ab"], {"titel": e["titel"], "pdf": f"pdf/{e['datei']}.pdf", "loesung": f"pdf/{e['datei']}_Loesung.pdf"})
+            quelle = ROOT / str(s["lernlandkarte"])
+            svg = quelle.read_text(encoding="utf-8")
+            karte = Markup(lernlandkarte.klickbar(svg, ziele))
+            shutil.copyfile(quelle, ziel / quelle.name)
+            (ziel / "druck.html").write_text(lernlandkarte.druckseite(quelle.name, s["titel"], *lernlandkarte.masse(svg),
+                                                                      int(s.get("druckblaetter", 1))), encoding="utf-8")
         (ziel / "index.html").write_text(env.get_template("klausurseite.html").render(s=s, stationen_json=stationen_json, karte=karte),
                                          encoding="utf-8")
         seiten.append(s)
     # Startseite, Pflichtseiten, pdf.js
-    (out / "index.html").write_text(env.get_template("klausurseiten_index.html").render(d=daten, start=daten.get("startseite") or {}, seiten=seiten),
+    (out / "index.html").write_text(env.get_template("klausurseiten_index.html").render(
+        d=daten, start=daten.get("startseite") or {}, seiten=[x for x in seiten if x.get("art") != "lernlandkarte"],
+        karten=[x for x in seiten if x.get("art") == "lernlandkarte"]),
                                     encoding="utf-8")
     for name, titel in (("impressum", "Impressum"), ("datenschutz", "Datenschutzerklärung")):
         _, body = website.lies_markdown(ROOT / getattr(freigabe, name))

@@ -34,6 +34,9 @@ footer{margin-top:32px;font-size:14px;color:var(--mut)}footer a{color:inherit}
 {% endif %}
 <p>{{ d.einleitung }}</p>
 <ul>{% for s in seiten %}<li><a href="{{ s.ordner }}/index.html"><b>{{ s.titel }}</b></a></li>{% endfor %}</ul>
+{% if karten %}<h2>Lernlandkarten</h2>
+<p>Der rote Faden eines Unterrichtsvorhabens auf einer Karte: Jede Station führt zum Arbeitsblatt mit Lösung.</p>
+<ul>{% for s in karten %}<li><a href="{{ s.ordner }}/index.html"><b>{{ s.titel }}</b><small>{{ s.untertitel }}</small></a></li>{% endfor %}</ul>{% endif %}
 <footer><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></footer>
 </main>
 </body>
