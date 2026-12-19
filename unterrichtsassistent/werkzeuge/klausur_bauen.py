@@ -4,21 +4,22 @@
 Aufruf (Repo-Wurzel):
   python3 tools/klausur_bauen.py --plan pool/bauplaene/<name>.yaml [--pool pool] [--aus export/klausuren]
                                  [--export]
-         python3 tools/klausur_bauen.py --verbuchen <name>.verwendet.yaml --label "<Jahr/Kurs/Klausur>" [--pool pool]
+                                 [--datum JJJJ-MM-TT] [--kurs "<Kurs>"]
 Ausgabe:  <aus>/<name>.md               Arbeitsblatt im Repo-Format (Schülerfassung; Erwartungshorizont,
                                         Übersicht, Notenschlüssel nur in der Lösungsfassung)
           <aus>/<name>_Rueckgabe.md     nur mit `layout`: Erwartungshorizont für die Lernenden zur Rückgabe mit der
                                         korrigierten Klausur (ohne Korrekturhinweise, mit Notentabelle: Wortnote,
                                         Notenpunkte, BE; Bauplan `rueckgabe: false` schaltet ab), Export nur Schülerfassung
-          <aus>/<name>.verwendet.yaml   verwendete Aufgaben-IDs für die Rotation (`verwendet:`)
+          <aus>/<name>.verwendet.yaml   verwendete Aufgaben-IDs (Übersicht; der Abgleich liest die Baupläne)
           <aus>/img/                    Abbildungen der Materialien
           mit --export zusätzlich über tools/export.sh --docx: <name>.html/.pdf/.docx und
           <name>_Loesung.html/.pdf/.docx, dazu <name>_Rueckgabe.html/.pdf/.docx
 
 Auswahl: je Abschnitt (UV, Punkte) eine Menge von Aufgaben, deren BE das Ziel genau treffen.
 Feste Aufgaben (`aufgaben:`) zählen zuerst; Aufgaben mit `setzt_voraus` bringen ihre Voraussetzungen
-mit (stehen davor); je `familie` höchstens ein Mitglied; `ohne` schließt IDs und Kennungen aus
-`verwendet` aus. Unter allen passenden Mengen gewinnt die mit den meisten neuen
+mit (stehen davor); je `familie` höchstens ein Mitglied; `ohne` schließt Aufgaben-IDs und die Aufgaben
+anderer Klausuren aus (Name eines Bauplans in pool/bauplaene/ oder pool/bauplaene/frueher/, ohne .yaml, oder
+seine `kennung`; aus Altbeständen auch Kennungen in `verwendet:` der Aufgaben). Unter allen passenden Mengen gewinnt die mit den meisten neuen
 Kompetenzerwartungen, dann die mit der kleinsten Abweichung von `afb_anteile`; bei Gleichstand
 entscheidet die mit `seed` gemischte Reihenfolge. Gleicher Bauplan + gleicher seed ⇒ byteweise
 gleiche Ausgabe. Deterministisch, ohne KI.
@@ -30,8 +31,14 @@ Hinweisliste (Konsole und Lösungsteil, nie im Schülertext) und in der Übersic
 Ein Abschnitt kann mit `kontext: <schlagwort>` auf Aufgaben mit diesem `kontext:` im Kopf einschränken
 (zwei getrennte Kontexte = zwei Abschnitte).
 
-Das Bauen ändert nie Dateien im Pool. Die Rotation wird ausdrücklich verbucht: `--verbuchen` trägt die
-Kennung (`--label`) in `verwendet:` jeder Aufgabe aus `<name>.verwendet.yaml` ein (idempotent).
+Abgleich vor dem Bau: Der Bauplan wird mit allen anderen Klausuren verglichen (Baupläne in pool/bauplaene/ und
+kurze Einträge früherer Klausuren in pool/bauplaene/frueher/: titel, kennung, stufe, typ, aufgaben). Gleiche Auswahl
+oder mehr als die Hälfte der Aufgaben gemeinsam mit einer anderen Klausur ist ein Fehler (Ausnahme je Klausur:
+`ueberlappung_erlaubt: [<name>]`). So stehen keine Kurs- oder Termindaten im Pool; Kurs und Datum für den Druck
+kommen auf Wunsch beim Bauen dazu (`--kurs`, `--datum`), ohne im Bauplan zu stehen.
+
+Das Bauen ändert nie Dateien im Pool. `--verbuchen` (Kennung in `verwendet:` der Aufgaben eintragen) ist veraltet:
+der Abgleich über die Baupläne ersetzt es.
 """
 from __future__ import annotations
 
@@ -69,7 +76,11 @@ PLAN_SCHLUESSEL = {"titel", "kurs", "datum", "zeit_min", "punkte_gesamt", "absch
                    "ohne", "seed", "aufgaben", "kennung", "hinweise", "nur_geprueft", "typ",
                    "notenschluessel", "gruppe", "stufe", "halbe_punkte", "absenkung_hinweis", "aufbau",
                    "neue_seite_je_aufgabe", "neue_seite_vor_material", "layout", "schule", "fach", "bewertungsbogen", "fusszeile", "ausserhalb_klp",
-                   "kompetenzcheck", "transfer_geprueft", "rueckgabe"}
+                   "kompetenzcheck", "transfer_geprueft", "rueckgabe", "ueberlappung_erlaubt"}
+# Kurze Einträge früherer Klausuren (pool/bauplaene/frueher/<name>.yaml), nur für `ohne` und den Abgleich
+FRUEHER_SCHLUESSEL = {"titel", "kennung", "stufe", "typ", "kurs", "aufgaben", "geschaetzt", "hinweis"}
+FRUEHER_ORDNER = "frueher"
+MAX_UEBERLAPPUNG = Fraction(1, 2)   # mehr als die Hälfte der Aufgaben gemeinsam: Fehler
 # Aufbau der Klausur: `material_zuerst` (bisher: Material vor der ersten Aufgabe, die es nutzt, Aufgaben als Liste)
 # oder `auftraege_zuerst` (wie Klausuren und Abitur: je Aufgabe Überschrift, Arbeitsaufträge, dann das Material,
 # im Lösungsteil danach der Erwartungshorizont)
@@ -164,9 +175,107 @@ def huelle(pool: ap.Pool, aid: str) -> list[str]:
     return sorted(erg)
 
 
-def ausgeschlossen(pool: ap.Pool, ohne: list[str]) -> set[str]:
+def lies_frueher(pfad: Path) -> dict:
+    """Kurzer Eintrag einer früheren Klausur: titel, kennung, aufgaben (Pflicht), dazu stufe, typ, kurs, geschaetzt."""
+    try:
+        d = yaml.safe_load(pfad.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError) as e:
+        raise BauFehler(f"{pfad} nicht lesbar: {e}") from None
+    if not isinstance(d, dict):
+        raise BauFehler(f"{pfad.name}: Zuordnung erwartet")
+    unbekannt = sorted(set(d) - FRUEHER_SCHLUESSEL)
+    if unbekannt:
+        raise BauFehler(f"{pfad.name}: unbekannte Angaben: {', '.join(unbekannt)} (erlaubt: {', '.join(sorted(FRUEHER_SCHLUESSEL))})")
+    fehlt = [k for k in ("titel", "kennung", "aufgaben") if d.get(k) in (None, "", [])]
+    if fehlt:
+        raise BauFehler(f"{pfad.name}: Pflichtangaben fehlen: {', '.join(fehlt)}")
+    if not isinstance(d["aufgaben"], list):
+        raise BauFehler(f"{pfad.name}: aufgaben: Liste von Aufgaben-IDs")
+    return d
+
+
+class Klausuren:
+    """Alle Klausuren eines Pools (Baupläne und frühere Klausuren) mit ihren Aufgaben, für `ohne` und den Abgleich."""
+
+    def __init__(self, pool: ap.Pool, ordner: Path | None = None):
+        self.pool = pool
+        self.ordner = ordner if ordner is not None else pool.wurzel / "bauplaene"
+        self.dateien: dict[str, tuple[Path, bool]] = {}      # Name -> (Pfad, früher?)
+        if self.ordner.is_dir():
+            for f in sorted((self.ordner / FRUEHER_ORDNER).glob("*.yaml")):
+                self.dateien[f.stem] = (f, True)
+            for f in sorted(self.ordner.glob("*.yaml")):
+                if f.stem in self.dateien:
+                    raise BauFehler(f"Klausurname {f.stem} doppelt (pool/bauplaene/ und {FRUEHER_ORDNER}/)")
+                self.dateien[f.stem] = (f, False)
+        self._daten: dict[str, dict] = {}
+        self._ids: dict[str, set[str]] = {}
+        self._in_arbeit: set[str] = set()
+
+    def daten(self, name: str) -> dict:
+        if name not in self._daten:
+            pfad, frueher = self.dateien[name]
+            self._daten[name] = lies_frueher(pfad) if frueher else lies_plan(pfad)
+        return self._daten[name]
+
+    def name_von(self, eintrag: str) -> str | None:
+        """Name zu einem `ohne`-Eintrag (Dateiname ohne .yaml oder kennung), sonst None."""
+        if eintrag in self.dateien:
+            return eintrag
+        for n in self.dateien:
+            if str(self.daten(n).get("kennung") or "") == eintrag:
+                return n
+        return None
+
+    def ids(self, name: str) -> set[str]:
+        """Aufgaben einer Klausur: frühere Klausur wie eingetragen, Bauplan wie ausgewählt (mit Voraussetzungen)."""
+        if name not in self._ids:
+            if name in self._in_arbeit:
+                # Parallelfassungen nennen sich gegenseitig in `ohne`: im Kreis zählen nur die festen Aufgaben
+                return {x for f in ap.als_liste(self.daten(name).get("aufgaben")) if str(f) in self.pool.aufgaben
+                        for x in huelle(self.pool, str(f))}
+            self._in_arbeit.add(name)
+            d = self.daten(name)
+            if self.dateien[name][1]:
+                self._ids[name] = {str(x) for x in d["aufgaben"]}
+            else:
+                self._ids[name] = {x for _, xs in waehle(self.pool, d, self) for x in xs}
+            self._in_arbeit.discard(name)
+        return self._ids[name]
+
+
+def ausgeschlossen(pool: ap.Pool, ohne: list[str], klausuren: "Klausuren | None" = None) -> set[str]:
     ohne = {str(o) for o in ohne}
-    return {aid for aid, a in pool.aufgaben.items() if aid in ohne or ohne & set(a.verwendet)}
+    raus = {aid for aid, a in pool.aufgaben.items() if aid in ohne or ohne & set(a.verwendet)}
+    if klausuren is not None:
+        for o in sorted(ohne):
+            n = klausuren.name_von(o)
+            if n is not None:
+                raus |= klausuren.ids(n)
+    return raus
+
+
+def abgleich(name: str | None, ids: list[str], plan: dict, klausuren: Klausuren) -> list[str]:
+    """Fehler, wenn eine andere Klausur dieselben oder mehr als die Hälfte der Aufgaben hat."""
+    eigen, erlaubt = set(ids), {str(x) for x in ap.als_liste(plan.get("ueberlappung_erlaubt"))}
+    fehler = []
+    for n in sorted(klausuren.dateien):
+        if n == name or n in erlaubt or not eigen:
+            continue
+        try:
+            andere = klausuren.ids(n)
+        except BauFehler as e:
+            fehler.append(f"Abgleich mit {n} nicht möglich: {e}")
+            continue
+        gemeinsam = eigen & andere
+        kennung = str(klausuren.daten(n).get("kennung") or n)
+        if eigen == andere:
+            fehler.append(f"gleiche Aufgaben wie „{kennung}“ ({n})")
+        elif Fraction(len(gemeinsam), len(eigen)) > MAX_UEBERLAPPUNG:
+            fehler.append(f"{len(gemeinsam)} von {len(eigen)} Aufgaben gemeinsam mit „{kennung}“ ({n}): "
+                          f"{', '.join(sorted(gemeinsam))} (andere Aufgaben wählen, `ohne: [{n}]` "
+                          f"oder `ueberlappung_erlaubt: [{n}]`)")
+    return fehler
 
 
 def _abweichung(afb: dict[str, Fraction], ziel: dict | None) -> Fraction:
@@ -176,10 +285,12 @@ def _abweichung(afb: dict[str, Fraction], ziel: dict | None) -> Fraction:
     return sum(abs(afb.get(k, Fraction(0)) / summe * 100 - Fraction(str(ziel.get(k, 0)))) for k in AFB_RANG)
 
 
-def waehle(pool: ap.Pool, plan: dict) -> list[tuple[dict, list[str]]]:
-    """Liefert je Abschnitt (abschnitt, [Aufgaben-IDs in Reihenfolge])."""
+def waehle(pool: ap.Pool, plan: dict, klausuren: "Klausuren | None" = None) -> list[tuple[dict, list[str]]]:
+    """Liefert je Abschnitt (abschnitt, [Aufgaben-IDs in Reihenfolge]). `ohne` darf andere Klausuren nennen."""
     rng = random.Random(str(plan.get("seed", 0)))
-    raus = ausgeschlossen(pool, plan.get("ohne") or [])
+    if klausuren is None:
+        klausuren = Klausuren(pool)
+    raus = ausgeschlossen(pool, plan.get("ohne") or [], klausuren)
     fest = [str(x) for x in plan.get("aufgaben") or []]
     for f in fest:
         if f not in pool.aufgaben:
@@ -479,7 +590,12 @@ def baue(plan: dict, pool: ap.Pool, plan_pfad: Path, aus: Path, name: str) -> tu
     if schema is None:
         hinweise.append("WARNUNG: Kein Notenschlüssel gewählt; die Klausur druckt keine Notentabelle "
                         "(Bauplan: notenschluessel: <name>, Dateien in pool/notenschluessel/).")
-    auswahl = waehle(pool, plan)
+    klausuren = Klausuren(pool)
+    auswahl = waehle(pool, plan, klausuren)
+    selbst = plan_pfad.stem   # Name der Klausur = Dateiname des Bauplans (eine Kopie gleichen Namens ist dieselbe Klausur)
+    doppelt = abgleich(selbst, [x for _, xs in auswahl for x in xs], plan, klausuren)
+    if doppelt:
+        raise BauFehler("Abgleich mit den anderen Klausuren:\n  " + "\n  ".join(doppelt))
     alle = [x for _, ids in auswahl for x in ids]
     gesamt = ap.zahl(plan["punkte_gesamt"])
     zeit_summe = sum(int(pool.aufgaben[x].meta.get("zeit_min") or 0) for x in alle)
@@ -664,9 +780,9 @@ def baue(plan: dict, pool: ap.Pool, plan_pfad: Path, aus: Path, name: str) -> tu
     ue += [":::", "", "::: loesung", notenschluessel(gesamt, plan, bereich, schema), ":::", ""]
     kennung = str(plan.get("kennung") or plan["titel"])
     verwendet = {"kennung": kennung, "bauplan": plan_rel, "seed": plan.get("seed", 0), "aufgaben": alle}
-    vy = ("# Rotation: python3 tools/klausur_bauen.py --verbuchen <diese Datei> --label \"<Jahr/Kurs/Klausur>\"\n"
+    vy = ("# Verwendete Aufgaben; den Abgleich mit anderen Klausuren macht der Klausurbau über die Baupläne\n"
           + yaml.safe_dump(verwendet, allow_unicode=True, sort_keys=False))
-    ue += ["::: loesung", "## Verwendete Aufgaben (Rotation)", "", "```yaml", vy.strip(), "```", ":::", ""]
+    ue += ["::: loesung", "## Verwendete Aufgaben", "", "```yaml", vy.strip(), "```", ":::", ""]
     md += ue
 
     aus.mkdir(parents=True, exist_ok=True)
@@ -981,8 +1097,10 @@ def main(argv=None) -> int:
     pa.add_argument("--pool", default=str(ap.ROOT / "pool"), help="Pool-Ordner (Standard: pool/)")
     pa.add_argument("--aus", default=str(ap.ROOT / "export" / "klausuren"), help="Ausgabeordner")
     pa.add_argument("--name", help="Dateiname ohne Endung (Standard: Name des Bauplans)")
+    pa.add_argument("--datum", help="Datum für Kopf und Titelblatt (JJJJ-MM-TT), steht nicht im Bauplan")
+    pa.add_argument("--kurs", help="Kurs für Kopf und Titelblatt (z. B. \"Q1 GK1\"), überschreibt `kurs:` des Bauplans")
     pa.add_argument("--verbuchen", metavar="<name>.verwendet.yaml",
-                    help="Rotation verbuchen: --label in `verwendet:` aller Aufgaben der Datei eintragen")
+                    help="veraltet: --label in `verwendet:` aller Aufgaben der Datei eintragen (Abgleich über die Baupläne ersetzt das)")
     pa.add_argument("--label", help="Kennung für --verbuchen, z. B. \"2026-27 Q2 GK Klausur 2\"")
     pa.add_argument("--export", action="store_true", help="danach tools/export.sh --docx aufrufen")
     args = pa.parse_args(argv)
@@ -1002,6 +1120,13 @@ def main(argv=None) -> int:
     plan_pfad = Path(plan_arg)
     try:
         plan = lies_plan(plan_pfad)
+        if args.datum:
+            try:
+                plan["datum"] = dt.date.fromisoformat(args.datum)
+            except ValueError:
+                raise BauFehler(f"--datum {args.datum}: JJJJ-MM-TT angeben") from None
+        if args.kurs:
+            plan["kurs"] = args.kurs
         pool_dir = Path(args.pool).resolve()
         fehler, _, pool = pruefe_pool.pruefe(pool_dir)
         if fehler:

@@ -1,5 +1,13 @@
 # Änderungen am Kern
 
+## 0.7.0 (19.12.2026)
+- Keine Kursdaten im Fach-Repo (Lehrkraft 19.12.2026): Klausuren heißen nach Stufe, Thema und Nummer (`q1-saeuren-basen-12`,
+  „Q1 Säuren und Basen 12“). `klausur_bauen.py` gleicht vor jedem Bau mit allen Klausuren ab (Baupläne in `pool/bauplaene/` und
+  kurze Einträge früherer Klausuren in `pool/bauplaene/frueher/`): gleiche Auswahl oder mehr als die Hälfte gemeinsamer Aufgaben
+  ist ein Fehler (`ueberlappung_erlaubt:` als Ausnahme). `ohne:` nennt auch Klausuren (Dateiname oder Kennung). Neu `--kurs` und
+  `--datum` für Kopf und Titelblatt, ohne dass sie im Bauplan stehen. `pruefe_pool.py` prüft `frueher/`. `verwendet:` wirkt im
+  Altbestand weiter, `--verbuchen` ist veraltet. `klausurzugang.py`: Bauplan ohne `datum` ist erlaubt (Sperrfrist = `freigabe_ab`).
+
 ## 0.6.1 (19.12.2026)
 - Klausurseiten und Lernlandkarten verweisen aufeinander, wenn sie ein Blatt gemeinsam haben („Klausur vorbereiten“ auf der Karte,
   „Der rote Faden“ auf der Klausurseite); die Startseite listet nur noch Klausurseiten ohne Lernlandkarte.

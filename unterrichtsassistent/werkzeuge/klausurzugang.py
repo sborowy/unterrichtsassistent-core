@@ -144,9 +144,7 @@ def pruefe_liste(d: dict, bauplaene: Path) -> list[str]:
         except (Fehler, kb.BauFehler) as x:
             fehler.append(f"{wo}: {x}")
             continue
-        if not termine:
-            fehler.append(f"{wo}: Bauplan ohne datum; Sperrfrist nicht prüfbar")
-        elif ab <= max(termine) and k.get("vor_termin") is not True:
+        if termine and ab <= max(termine) and k.get("vor_termin") is not True:
             fehler.append(f"{wo}: freigabe_ab {ab} muss nach dem letzten eigenen Termin {max(termine)} liegen "
                           "(oder vor_termin: true, wenn die Lehrkraft Anfragen erst nach dem Termin freigibt)")
     return fehler

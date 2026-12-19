@@ -749,7 +749,7 @@ freigabe: offen                    # optional; bei Material von Kolleg:innen; er
 status: geprüft                    # Pflicht; Entwurf | geprüft
 geprueft_von: "…"                  # Pflicht bei geprüft
 geprueft_am: 2026-11-17            # Pflicht bei geprüft
-verwendet: ["2025-26 Q2 GK Klausur 1"]   # Kennungen der Klausuren, in denen die Aufgabe vorkam
+verwendet: []                      # veraltet (Altbestand); welche Klausur eine Aufgabe nutzt, steht im Bauplan (Abgleich s. u.)
 hinweis: "…"                       # optional
 klp: ausserhalb                    # optional; nicht (mehr) Teil des KLP der Stufe (s. u.); fehlt der Schlüssel, gehört die Aufgabe zum KLP
 klp_hinweis: "Vertiefung: …"       # Pflicht bei klp: ausserhalb; Begründung in einem Satz
@@ -850,9 +850,9 @@ dieses Kontexts (siehe unten); so entstehen Klausuren aus zwei getrennten Kontex
 
 ```yaml
 titel: "Klausur Q2 GK – Fette und Kunststoffe"   # Pflicht
-kurs: "Q2 GK"
+kurs: "GK"                         # optional; Kursart (GK/LK) für Dauer und Kopf, kein Name einer Lerngruppe
 typ: Klausur                       # optional; erscheint im Kopf und filtert Aufgaben nach typ
-datum: 2026-12-03                  # optional
+datum: 2026-12-03                  # optional, im Fach-Repo besser weglassen: beim Bauen mit --datum (Kurs: --kurs)
 zeit_min: 90                       # Pflicht, außer `stufe` + `kurs` legen die Dauer fest (s. u.); Hinweis, wenn die Aufgaben mehr Zeit brauchen
 stufe: q1                          # optional: ef | q1 | q2.1 | q2.2; mit `kurs` (GK/LK im Text) die Dauer aus pool/klausurzeiten.yaml
 punkte_gesamt: 45                  # Pflicht; = Summe der Abschnitte
@@ -860,10 +860,11 @@ abschnitte:                        # Pflicht; in dieser Reihenfolge in der Klaus
   - {uv: q2-gk-08, punkte: 20}
   - {uv: q2-gk-06, punkte: 25}     # optional je Abschnitt: kontext: <schlagwort> – nur Aufgaben mit diesem `kontext:`
 afb_anteile: {I: 30, II: 50, III: 20}   # optional, Prozent; Zielwert der Auswahl
-ohne: ["2025-26 Q2 GK Klausur 1", fette-iodprobe]   # Kennungen aus verwendet und/oder IDs
+ohne: [q2-fette-2, fette-iodprobe]   # andere Klausuren (Name des Bauplans bzw. Eintrags in frueher/, oder kennung) und/oder IDs
+ueberlappung_erlaubt: [q2-fette-1] # optional; Klausuren, mit denen mehr als die Hälfte der Aufgaben gemeinsam sein darf
 aufgaben: [fette-iodprobe]         # optional; feste Aufgaben (zählen zuerst in ihrem Abschnitt)
 seed: 1                            # Zufall der Auswahl; gleicher Plan + seed = gleiche Klausur
-kennung: "2026-27 Q2 GK Klausur 2" # für verwendet (Standard: titel)
+kennung: "Q2 Fette 3"              # sprechender Name: Stufe, Thema, laufende Nummer je Thema (Standard: titel)
 nur_geprueft: false                # true: nur Aufgaben mit status geprüft
 gruppe: A                          # optional, im Klausurkopf
 hinweise: "Hilfsmittel: …"         # optional, Text unter dem Kopf
@@ -877,7 +878,7 @@ layout: klausur_oberstufe          # optional; Gestaltung wie Abiturklausuren (s
 fach: "Chemie"                     # optional; Fach in Kopf und Titel (Standard: Chemie)
 bewertungsbogen: false             # optional, nur mit layout; Standard true: Bewertungsbogen in der Lösungsfassung
 rueckgabe: false                   # optional, nur mit layout; Standard true: <name>_Rueckgabe.md (EWA für die Lernenden, s. u.)
-fusszeile: "Klausur Q2 GK"         # optional, nur mit layout; Standard: „<typ> <kurs> – <datum>“
+fusszeile: "Klausur Q2 GK"         # optional, nur mit layout; Standard: „<typ> <kurs> – <datum>“ (ohne Datum: „<typ> <kurs>“)
 schule: {name: "…", ort: "…", wappen: "schule/…png", wappen_hoehe_mm: 17}   # optional, nur mit layout;
                                    #   überschreibt schule/schule.yaml (wappen relativ zur Repo-Wurzel, "" = ohne)
 ausserhalb_klp: ausschliessen      # optional; erlaubt (Standard) | ausschliessen: Auswahl zieht keine Aufgaben mit klp: ausserhalb
@@ -885,11 +886,29 @@ kompetenzcheck: [QGK-UV08-AB11]    # optional; Blätter mit dem Kompetenzcheck z
 transfer_geprueft: {…}             # optional; je transfer:-Teilaufgabe {am, beleg}: nicht genau so schon geübt (s. o.)
 ```
 
-**Kennungen der Klausuren** (Lehrkraft 03.12.2026). `kennung` und `verwendet` nennen Klausuren als `<Schuljahr> <Kurs> Klausur <n>`
-mit dem Namen des Kurses wie in `kurse/` und der Nummer der Klausur im Schuljahr (z. B. „2026-27 Q1 GK1 Klausur 1“, „2026-27 Q2 GK
-Klausur 2“). Eine Aufgabe aus zwei Parallelklausuren trägt beide Kennungen. `ohne:` eines Bauplans nennt alle Kennungen, deren Aufgaben
-der Kurs schon gesehen hat oder die der Parallelkurs schreibt (die Kurse sprechen miteinander), z. B. für Q1 GK1 Klausur 2:
-`["2026-27 Q1 GK1 Klausur 1", "2026-27 Q1 GK2 Klausur 1", "2026-27 Q1 GK2 Klausur 2"]`.
+**Namen der Klausuren und Abgleich** (Lehrkraft 19.12.2026). Das Fach-Repo enthält keine Kursdaten (Kursverlauf, Lerngruppen,
+Termine); die führt der Kursplaner. Eine Klausur heißt nach Stufe, Thema und laufender Nummer je Thema, als Dateiname
+`<stufe>-<thema>-<n>.yaml` und als `kennung` (z. B. `q1-saeuren-basen-12` / „Q1 Säuren und Basen 12“; über mehrere UVs:
+`q2-fette-erdoel-1` / „Q2 Fette und Erdöl 1“). Frühere Klausuren ohne Bauplan stehen als kurzer Eintrag in
+`pool/bauplaene/frueher/<name>.yaml`:
+
+```yaml
+titel: Q1 Säuren und Basen 6        # Pflicht
+kennung: Q1 Säuren und Basen 6      # Pflicht, eindeutig
+stufe: q1                           # optional, wie im Bauplan
+typ: Klausur                        # optional (Klausur, Nachschreibklausur, Test …)
+kurs: GK                            # optional, Kursart
+aufgaben: [titration-ass-masse, …]  # Pflicht; IDs aus dem Pool
+geschaetzt: true                    # optional; Zuordnung aus dem Altbestand rekonstruiert
+hinweis: "…"                        # optional
+```
+
+Vor jedem Bau vergleicht `klausur_bauen.py` die Auswahl mit allen anderen Klausuren (alle Baupläne in `pool/bauplaene/`,
+dazu `frueher/`; ein Bauplan gleichen Dateinamens ist dieselbe Klausur): gleiche Aufgaben oder mehr als die Hälfte der Aufgaben
+gemeinsam ist ein Fehler, außer die andere Klausur steht in `ueberlappung_erlaubt`. `ohne:` nennt Klausuren, deren Aufgaben ganz
+wegfallen sollen (z. B. frühere Klausuren derselben Stufe und die Parallelfassung); nennen sich zwei Baupläne gegenseitig, zählen im
+Kreis nur ihre festen `aufgaben`. `pruefe_pool.py` prüft die Einträge in `frueher/` (Schlüssel, Aufgaben vorhanden, Kennung eindeutig).
+Kennungen im alten Feld `verwendet:` der Aufgaben wirken in `ohne:` weiter (Altbestand), neue werden nicht mehr eingetragen.
 
 **`ausserhalb_klp`.** Bei `ausschliessen` wählt die Auswahl nie eine Aufgabe mit `klp: ausserhalb` (auch nicht als
 Voraussetzung einer anderen); feste `aufgaben:` bleiben erlaubt, der Hinweis nennt sie dann ausdrücklich. Bei `erlaubt`
@@ -1033,18 +1052,14 @@ Ausgabe (Standard `export/klausuren/`): `<name>.md` im Repo-Format (YAML-Kopf mi
 `punkte_einheit: BE`, Klausurkopf `::: testkopf`, Material `::::: klausurmaterial` mit `## M1: …`,
 Aufgaben 1 … n mit Thema, Lösungsteil mit Übersicht der Aufgaben, Kompetenzerwartungen, AFB-Anteilen,
 Notenschlüssel aus der Schemadatei (als **Vorschlag**, solange
-`status: ungeprueft`) und `verwendet`-Eintrag), `<name>.verwendet.yaml`, `img/`.
+`status: ungeprueft`) und Liste der verwendeten Aufgaben), `<name>.verwendet.yaml`, `img/`.
 Mit `--export` über `tools/export.sh --docx`: HTML, PDF und Word, je Schüler- und Lösungsfassung.
 Warnungen (`WARNUNG:`) und Hinweise erscheinen auf der Konsole und im Lösungsteil.
 
-**Rotation wird ausdrücklich verbucht, nie beim Bauen.** Das Bauen ändert keine Pool-Dateien. Hat die
-Lehrkraft die Klausur gestellt, trägt
-`python3 tools/klausur_bauen.py --verbuchen <name>.verwendet.yaml --label "<Jahr/Kurs/Klausur>"`
-die Kennung in die Liste `verwendet:` jeder verwendeten Aufgabendatei ein. Das ist idempotent
-(dieselbe Kennung zweimal ergibt keinen doppelten Eintrag), ändert in jeder Datei nur die Zeile bzw.
-Liste `verwendet:` im YAML-Kopf (Rest byteidentisch; fehlt der Schlüssel, kommt eine Zeile ans Ende
-des Kopfes) und bricht mit einer deutschen Meldung ab, ohne etwas zu schreiben, wenn eine
-Aufgabendatei im Pool fehlt. Die Kennung steht danach für `ohne:` im nächsten Bauplan bereit.
+**Das Bauen ändert keine Pool-Dateien.** Welche Aufgaben eine Klausur hat, steht im Bauplan selbst (bzw. in `frueher/`);
+der Abgleich (s. o.) liest das bei jedem Bau. Kurs und Datum für den Druck gibt man beim Bauen mit (`--kurs "Q1 GK1"`,
+`--datum 2027-03-10`); sie stehen danach nur in der Ausgabe, nicht im Repo. `--verbuchen` (Kennung in `verwendet:` der
+Aufgaben eintragen) ist veraltet und bleibt nur für ältere Fach-Repos.
 
 Website: Gibt es Aufgaben in `pool/`, erzeugt `tools/website.py` die Seite „Aufgabenpool“
 (`#aufgabenpool`, Link auf der Startseite) mit Kopfdaten je UV (ID, Thema, Typ, BE, AFB, Operatoren,
