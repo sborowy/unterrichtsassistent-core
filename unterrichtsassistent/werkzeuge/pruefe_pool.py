@@ -424,6 +424,24 @@ def pruefe(pool_dir: Path, blaetter_wurzel: Path | None = None) -> tuple[list[st
                 F(pf, t)
             for t in w_:
                 W(pf, t)
+    # Frühere Klausuren (pool/bauplaene/frueher/): nur Kennung und Aufgaben, für `ohne` und den Abgleich beim Klausurbau
+    frueher = pool_dir / "bauplaene" / "frueher"
+    if frueher.is_dir():
+        import klausur_bauen as kb   # erst hier: klausur_bauen importiert dieses Modul
+        kennungen: dict[str, Path] = {}
+        for pf in sorted(frueher.glob("*.yaml")):
+            try:
+                d = kb.lies_frueher(pf)
+            except kb.BauFehler as e:
+                F(pf, str(e))
+                continue
+            for x in d["aufgaben"]:
+                if str(x) not in pool.aufgaben:
+                    F(pf, f"Aufgabe „{x}“ gibt es im Pool nicht")
+            k = str(d["kennung"])
+            if k in kennungen:
+                F(pf, f"kennung „{k}“ auch in {kennungen[k].name}")
+            kennungen[k] = pf
     return fehler, warn, pool
 
 
