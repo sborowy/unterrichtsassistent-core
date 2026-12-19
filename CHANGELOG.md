@@ -1,5 +1,9 @@
 # Änderungen am Kern
 
+## 0.6.1 (19.12.2026)
+- Klausurseiten und Lernlandkarten verweisen aufeinander, wenn sie ein Blatt gemeinsam haben („Klausur vorbereiten“ auf der Karte,
+  „Der rote Faden“ auf der Klausurseite); die Startseite listet nur noch Klausurseiten ohne Lernlandkarte.
+
 ## 0.6.0 (19.12.2026)
 - Modul Lernlandkarten (`tools/lernlandkarte.py`, `datenformate.md` Abschnitt 16): Die Seite für Lernende entsteht je UV aus der
   UV-Datei (`lernlandkarte.seite`), nicht mehr als Eintrag in `klausurseiten.yaml`; alle Stationen sind klickbar, nichts wird

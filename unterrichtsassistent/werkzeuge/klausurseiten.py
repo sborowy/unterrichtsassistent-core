@@ -97,9 +97,19 @@ def bauen(daten: dict, freigabe: oeff.Freigabe, out: Path = OUT, mit_pdf: bool =
     out.mkdir(parents=True)
     env = website.neue_umgebung()
     env.filters["fett"] = fett
+    # Klausurseiten hängen an der Lernlandkarte ihres UV (Lehrkraft 19.12.2026): gemeinsames Blatt → gegenseitiger Verweis;
+    # die Startseite nennt nur noch Klausurseiten ohne Karte.
+    def pfade(s):
+        return {str(e["blatt"]) for e in (s.get("ueberblick") or []) + [b for st in s["stationen"] for b in st.get("blaetter") or []]}
+
+    def ist_karte(s):
+        return s.get("art") == "lernlandkarte"
+
+    nachbarn = {s["ordner"]: [{"ordner": x["ordner"], "titel": x["titel"]} for x in daten["seiten"]
+                              if ist_karte(x) != ist_karte(s) and pfade(x) & pfade(s)] for s in daten["seiten"]}
     seiten = []
     for s in daten["seiten"]:
-        s = dict(s)
+        s = dict(s, nachbarn=nachbarn[s["ordner"]])
         s["ueberblick"] = [blatt_eintrag(e, alle) for e in s.get("ueberblick") or []]
         s["stationen"] = [dict(st, blaetter=[blatt_eintrag(e, alle) for e in st.get("blaetter") or []])
                           for st in s["stationen"]]
@@ -135,7 +145,7 @@ def bauen(daten: dict, freigabe: oeff.Freigabe, out: Path = OUT, mit_pdf: bool =
         seiten.append(s)
     # Startseite, Pflichtseiten, pdf.js
     (out / "index.html").write_text(env.get_template("klausurseiten_index.html").render(
-        d=daten, start=daten.get("startseite") or {}, seiten=[x for x in seiten if x.get("art") != "lernlandkarte"],
+        d=daten, start=daten.get("startseite") or {}, seiten=[x for x in seiten if x.get("art") != "lernlandkarte" and not x["nachbarn"]],
         karten=[x for x in seiten if x.get("art") == "lernlandkarte"]),
                                     encoding="utf-8")
     for name, titel in (("impressum", "Impressum"), ("datenschutz", "Datenschutzerklärung")):
