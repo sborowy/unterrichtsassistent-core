@@ -7,10 +7,13 @@ Aufruf (Repo-Wurzel):
          python3 tools/klausur_bauen.py --verbuchen <name>.verwendet.yaml --label "<Jahr/Kurs/Klausur>" [--pool pool]
 Ausgabe:  <aus>/<name>.md               Arbeitsblatt im Repo-Format (Schülerfassung; Erwartungshorizont,
                                         Übersicht, Notenschlüssel nur in der Lösungsfassung)
+          <aus>/<name>_Rueckgabe.md     nur mit `layout`: Erwartungshorizont für die Lernenden zur Rückgabe mit der
+                                        korrigierten Klausur (ohne Korrekturhinweise, mit Notentabelle: Wortnote,
+                                        Notenpunkte, BE; Bauplan `rueckgabe: false` schaltet ab), Export nur Schülerfassung
           <aus>/<name>.verwendet.yaml   verwendete Aufgaben-IDs für die Rotation (`verwendet:`)
           <aus>/img/                    Abbildungen der Materialien
           mit --export zusätzlich über tools/export.sh --docx: <name>.html/.pdf/.docx und
-          <name>_Loesung.html/.pdf/.docx
+          <name>_Loesung.html/.pdf/.docx, dazu <name>_Rueckgabe.html/.pdf/.docx
 
 Auswahl: je Abschnitt (UV, Punkte) eine Menge von Aufgaben, deren BE das Ziel genau treffen.
 Feste Aufgaben (`aufgaben:`) zählen zuerst; Aufgaben mit `setzt_voraus` bringen ihre Voraussetzungen
@@ -66,7 +69,7 @@ PLAN_SCHLUESSEL = {"titel", "kurs", "datum", "zeit_min", "punkte_gesamt", "absch
                    "ohne", "seed", "aufgaben", "kennung", "hinweise", "nur_geprueft", "typ",
                    "notenschluessel", "gruppe", "stufe", "halbe_punkte", "absenkung_hinweis", "aufbau",
                    "neue_seite_je_aufgabe", "neue_seite_vor_material", "layout", "schule", "fach", "bewertungsbogen", "fusszeile", "ausserhalb_klp",
-                   "kompetenzcheck", "transfer_geprueft"}
+                   "kompetenzcheck", "transfer_geprueft", "rueckgabe"}
 # Aufbau der Klausur: `material_zuerst` (bisher: Material vor der ersten Aufgabe, die es nutzt, Aufgaben als Liste)
 # oder `auftraege_zuerst` (wie Klausuren und Abitur: je Aufgabe Überschrift, Arbeitsaufträge, dann das Material,
 # im Lösungsteil danach der Erwartungshorizont)
@@ -117,6 +120,8 @@ def lies_plan(pfad: Path) -> dict:
         raise BauFehler(f"layout: {' oder '.join(lay.LAYOUTS)} (ohne layout: Arbeitsblatt-Gestaltung)")
     if "bewertungsbogen" in plan and not isinstance(plan["bewertungsbogen"], bool):
         raise BauFehler("bewertungsbogen: true oder false")
+    if "rueckgabe" in plan and not isinstance(plan["rueckgabe"], bool):
+        raise BauFehler("rueckgabe: true oder false")
     if "schule" in plan and (not isinstance(plan["schule"], dict)
                              or set(map(str, plan["schule"])) - set(lay.SCHULE_SCHLUESSEL)):
         raise BauFehler(f"schule: nur {', '.join(lay.SCHULE_SCHLUESSEL)}, z. B. schule: {{name: \"…\", wappen: \"\"}}")
@@ -364,6 +369,15 @@ def lade_notenschluessel(plan: dict, pool_wurzel: Path, bereich: str = "Sek II")
         raise BauFehler(f"Notenschlüssel {datei.name}: " + "; ".join(fehler))
     daten["datei"] = datei.name
     return daten
+
+
+def schwellen(gesamt: Fraction, bereich: str, schema: dict) -> tuple[str, list[tuple[int, Fraction, Fraction]]]:
+    """Art (`notenpunkte` oder `noten`) und je Stufe (Notenpunkte bzw. Note, Prozent, ab BE), beste Stufe zuerst.
+    Absolute Punkte immer auf ganze Punkte aufgerundet (wie die Notensoftware); die unterste Stufe (0 NP bzw. 6) fehlt."""
+    art = "notenpunkte" if (bereich == "Sek II" and schema.get("notenpunkte")) or not schema.get("noten") else "noten"
+    prozent = {int(k): Fraction(str(v)) for k, v in (schema.get(art) or {}).items()}
+    stufen = sorted(prozent.items(), reverse=(art == "notenpunkte"))
+    return art, [(k, p, Fraction(math.ceil(p * gesamt / 100))) for k, p in stufen]
 
 
 def notenschluessel(gesamt: Fraction, plan: dict, bereich: str, schema: dict | None) -> str:
@@ -658,6 +672,14 @@ def baue(plan: dict, pool: ap.Pool, plan_pfad: Path, aus: Path, name: str) -> tu
     aus.mkdir(parents=True, exist_ok=True)
     ziel_md = aus / f"{name}.md"
     ziel_md.write_text("\n".join(md), encoding="utf-8")
+    # Rückgabefassung des Erwartungshorizonts (nur mit layout; Bauplan `rueckgabe: false` schaltet sie ab)
+    ziel_rg = rueckgabe_pfad(ziel_md)
+    if layout and plan.get("rueckgabe", True):
+        rg = rueckgabe(pool, alle, plan, gesamt, bereich, schema, datum, fach, kopf,
+                       lambda a: trenne_eh(aufgabe_text(a))[1])
+        ziel_rg.write_text("\n".join(rg), encoding="utf-8")
+    elif ziel_rg.exists():
+        ziel_rg.unlink()
     ziel_v = aus / f"{name}.verwendet.yaml"
     ziel_v.write_text(vy, encoding="utf-8")
     return ziel_md, ziel_v, hinweise
@@ -755,6 +777,110 @@ def bewertungsbogen(pool: ap.Pool, alle: list[str], plan: dict, gesamt: Fraction
     return zeilen
 
 
+# ---------------------------------------------------------------- Rückgabefassung des Erwartungshorizonts
+
+# Wortnoten zu Notenpunkten (Sek II, § 16 APO-GOSt) und zu Noten (Sek I)
+WORTNOTE_NP = {15: "sehr gut plus", 14: "sehr gut", 13: "sehr gut minus", 12: "gut plus", 11: "gut", 10: "gut minus",
+               9: "befriedigend plus", 8: "befriedigend", 7: "befriedigend minus", 6: "ausreichend plus",
+               5: "ausreichend", 4: "ausreichend minus", 3: "mangelhaft plus", 2: "mangelhaft", 1: "mangelhaft minus",
+               0: "ungenügend"}
+WORTNOTE = {1: "sehr gut", 2: "gut", 3: "befriedigend", 4: "ausreichend", 5: "mangelhaft", 6: "ungenügend"}
+# Kursive Marken im Erwartungshorizont, deren Abschnitt nur für die Lehrkraft ist (Korrekturhinweise, Teilpunkte)
+INTERN_MARKE = ("hinweis", "teilpunkte", "korrektur", "bewertung")
+MARKE = re.compile(r"\*([A-ZÄÖÜ][^*|\n]{0,80}?):\*")
+
+
+def ohne_intern(text: str) -> str:
+    """Text einer EH-Zeile oder eines Absatzes ohne die Abschnitte mit interner Marke (`*Hinweis:* …` bis zur nächsten
+    Marke oder zum Ende). Andere Marken (`*Gleichwertig:*`, `*Mögliche Ergänzung:*`) bleiben."""
+    teile, pos = [], 0
+    treffer = list(MARKE.finditer(text))
+    if not treffer:
+        return text.strip()
+    teile.append(text[:treffer[0].start()])
+    for i, m in enumerate(treffer):
+        ende = treffer[i + 1].start() if i + 1 < len(treffer) else len(text)
+        if not m.group(1).strip().lower().startswith(INTERN_MARKE):
+            teile.append(text[m.start():ende])
+    return " ".join(" ".join(teile).split())
+
+
+def rueckgabe(pool: ap.Pool, alle: list[str], plan: dict, gesamt: Fraction, bereich: str, schema: dict | None,
+              datum: str, fach: str, kopf: dict, eh_text) -> list[str]:
+    """Schülerfassung des Erwartungshorizonts zur Rückgabe mit der korrigierten Klausur: je Aufgabe die erwarteten
+    Leistungen ohne Korrekturhinweise, mit höchster BE-Zahl und Spalte „erreicht“, Lösungsbilder, dann das Ergebnis
+    und die Notentabelle mit Wortnote, Notenpunkten und BE. Ohne Bauplan, Status, AFB und Hinweise für die Lehrkraft."""
+    typ, kurs = str(plan.get("typ") or "Klausur"), str(plan.get("kurs", "")).strip()
+    k = {**kopf, "ab": "Erwartungshorizont", "thema": f"Erwartungshorizont – {plan['titel']}",
+         "titel": f"Erwartungshorizont – {plan['titel']}", "fassungen": ["schueler"]}
+    if "fusszeile" in k:
+        k["fusszeile"] = " – ".join(x for x in (f"Erwartungshorizont {typ} {kurs}".strip(), datum) if x)
+    unter = ", ".join(x for x in (str(plan["titel"]), fach, kurs) if x) + (f" – {datum}" if datum else "")
+    unter += f" – Gruppe {plan['gruppe']}" if plan.get("gruppe") else ""
+    md = ["---", yaml.safe_dump(k, allow_unicode=True, sort_keys=False).strip(), "---", "",
+          ":::: klausurtitel", "::: {.titelzeile custom-style=\"Klausurtitel\"}", "Erwartungshorizont und Bewertung", ":::", "",
+          "::: {.unterzeile custom-style=\"Klausuruntertitel\"}", unter, ":::", "::::", "",
+          ":::: schueler", "::: {.namenszeile custom-style=\"Namenszeile\"}", f"Name: {NAMENSLINIE}", ":::", "::::", "",
+          "Die Tabellen nennen je Teilaufgabe die erwarteten Leistungen und die höchstens erreichbaren "
+          "Bewertungseinheiten (BE). Die Beispiele („z. B.“) sind mögliche Lösungen: Andere fachlich richtige "
+          "Lösungen werden gleichwertig bewertet.", ""]
+    summen = []
+    for i, x in enumerate(alle, 1):
+        a = pool.aufgaben[x]
+        zeilen_eh = ap.erwartungshorizont(eh_text(a))[0]
+        eh, _ = ap.eh_tabelle(zeilen_eh)
+        md += [f"## Aufgabe {i}: {a.meta.get('thema', x)} ({ap.fmt(a.be)} BE)", "",
+               "| Teil | Erwartete Leistung | max. BE | erreicht |", "|---|------------------------------|---|---|"]
+        vorher = None
+        for z in eh:
+            teil = f"{z.teil})" if z.teil and z.teil != vorher else ""
+            vorher = z.teil
+            md.append(f"| {teil} | {ohne_intern(z.text)} | {ap.fmt(z.be) if z.be is not None else z.roh_be} | |")
+        md += [f"| | **Summe Aufgabe {i}** | **{ap.fmt(a.be)}** | |", ""]
+        # Absätze und Lösungsbilder nach der Tabelle; Absätze mit interner Marke am Anfang entfallen ganz
+        rest = "\n".join(z for z in zeilen_eh if not z.strip().startswith("|"))
+        for absatz in re.split(r"\n\s*\n", rest.strip()):
+            absatz = absatz.strip()
+            if not absatz:
+                continue
+            if BILD.fullmatch(absatz):
+                md += [absatz, ""]
+                continue
+            t = ohne_intern(absatz)
+            if t:
+                md += [t, ""]
+        summen.append((i, a.be))
+    md += ["## Ergebnis {.neueseite}" if len(alle) > 1 else "## Ergebnis", "",
+           "| | max. BE | erreicht |", "|------------------------------|---|---|"]
+    md += [f"| Aufgabe {i} | {ap.fmt(b)} | |" for i, b in summen]
+    md += [f"| **Summe** | **{ap.fmt(gesamt)}** | |"]
+    if plan.get("absenkung_hinweis", True):
+        md.append("| ggf. Absenkung wegen sprachlicher Richtigkeit und äußerer Form | | |")
+    if schema is None:
+        md += ["| **Note** | | |", ""]
+        return md
+    art, stufen = schwellen(gesamt, bereich, schema)
+    md += [f"| **{'Note (Notenpunkte)' if art == 'notenpunkte' else 'Note'}** | | |", "",
+           "Datum, Unterschrift der Lehrkraft: " + NAMENSLINIE, "", "## Notentabelle", ""]
+    schritt = Fraction(1, 2) if plan.get("halbe_punkte") == "erlaubt" else Fraction(1)
+    if art == "notenpunkte":
+        md += ["| Note | Notenpunkte | BE |", "|------------------|---|------|"]
+    else:
+        md += ["| Note | BE |", "|------------------|------|"]
+    oben = gesamt
+    for stufe, _, ab in stufen:
+        spanne = f"{ap.fmt(ab)} – {ap.fmt(oben)}" if oben > ab else ap.fmt(ab)
+        if art == "notenpunkte":
+            md.append(f"| {WORTNOTE_NP.get(stufe, '')} | {stufe} | {spanne} |")
+        else:
+            md.append(f"| {WORTNOTE.get(stufe, str(stufe))} | {spanne} |")
+        oben = ab - schritt
+    letzte = "0 – " + ap.fmt(oben) if oben >= 0 else "–"
+    md.append(f"| ungenügend | 0 | {letzte} |" if art == "notenpunkte" else f"| ungenügend | {letzte} |")
+    md.append(absenkung(plan))
+    return md + [""]
+
+
 def trage_verwendet_ein(text: str, label: str) -> str:
     """Hängt `label` an die Liste `verwendet:` im YAML-Kopf an; sonst bleibt die Datei byteidentisch.
     Gibt `text` unverändert zurück, wenn das Label schon vorkommt."""
@@ -836,6 +962,11 @@ def kompetenzcheck_hinweise(plan: dict, vy: Path, pool: ap.Pool) -> list[str]:
             + [f"HINWEIS: {x}" for x in kca.vorfilter(plan, offen, pool, blaetter)])
 
 
+def rueckgabe_pfad(md: Path) -> Path:
+    """<name>_Rueckgabe.md neben der Klausur: Erwartungshorizont für die Lernenden (Export nur als Schülerfassung)."""
+    return md.with_name(f"{md.stem}_Rueckgabe.md")
+
+
 def dateiname(plan_pfad: Path) -> str:
     s = plan_pfad.stem
     for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("Ä", "Ae"), ("Ö", "Oe"), ("Ü", "Ue"), ("ß", "ss")):
@@ -885,17 +1016,20 @@ def main(argv=None) -> int:
         print(h if h.startswith("WARNUNG") else f"HINWEIS: {h}")
     for h in kompetenzcheck_hinweise(plan, vy, pool):
         print(h)
-    print(f"OK {md}\nOK {vy}")
+    rg = rueckgabe_pfad(md)
+    print(f"OK {md}\nOK {vy}" + (f"\nOK {rg}" if rg.exists() else ""))
     if args.export:
-        rel = md.resolve()
-        try:
-            rel = rel.relative_to(ap.ROOT)
-        except ValueError:
-            pass
         import os
-        r = subprocess.run(["bash", str(ap.KERN / "werkzeuge" / "export.sh"), str(rel), "--docx"], cwd=ap.ROOT,
-                           env={**os.environ, "OUT": str(Path(args.aus).resolve())})
-        return r.returncode
+        for datei in [md] + ([rg] if rg.exists() else []):
+            rel = datei.resolve()
+            try:
+                rel = rel.relative_to(ap.ROOT)
+            except ValueError:
+                pass
+            r = subprocess.run(["bash", str(ap.KERN / "werkzeuge" / "export.sh"), str(rel), "--docx"], cwd=ap.ROOT,
+                               env={**os.environ, "OUT": str(Path(args.aus).resolve())})
+            if r.returncode:
+                return r.returncode
     return 0
 
 

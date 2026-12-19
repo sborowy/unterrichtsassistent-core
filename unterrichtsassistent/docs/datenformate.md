@@ -876,6 +876,7 @@ neue_seite_vor_material: [steinreiniger-titration]   # optional; mit auftraege_z
 layout: klausur_oberstufe          # optional; Gestaltung wie Abiturklausuren (s. u.); ohne: Arbeitsblatt-Gestaltung
 fach: "Chemie"                     # optional; Fach in Kopf und Titel (Standard: Chemie)
 bewertungsbogen: false             # optional, nur mit layout; Standard true: Bewertungsbogen in der Lösungsfassung
+rueckgabe: false                   # optional, nur mit layout; Standard true: <name>_Rueckgabe.md (EWA für die Lernenden, s. u.)
 fusszeile: "Klausur Q2 GK"         # optional, nur mit layout; Standard: „<typ> <kurs> – <datum>“
 schule: {name: "…", ort: "…", wappen: "schule/…png", wappen_hoehe_mm: 17}   # optional, nur mit layout;
                                    #   überschreibt schule/schule.yaml (wappen relativ zur Repo-Wurzel, "" = ohne)
@@ -937,6 +938,16 @@ Zweitkorrektur im Bewertungsbogen; Wappen auf allen Seiten (Schüler- und Lehrkr
   neue Seite; `bewertungsbogen: false` schaltet ab): je Aufgabe eine Zeile je Zeile des Erwartungshorizonts mit
   gekürzter Anforderung („beschreibt den Zusammenhang“, Text bis „z. B.“), max. BE und Spalte „erreicht“, Summe je
   Aufgabe, danach Gesamtsumme, Note, ggf. Absenkung, Datum und Unterschrift.
+- **Rückgabefassung des Erwartungshorizonts** (`<name>_Rueckgabe.md`, `rueckgabe: false` schaltet ab): für Klausuren vor
+  dem Abitur, die die Lernenden korrigiert zurückbekommen (im Abitur bleibt der Erwartungshorizont intern). Eigenes Dokument
+  im selben Layout, Export nur als Schülerfassung (YAML-Kopf `fassungen: [schueler]`, `tools/individuelle_uebung.py --plan`).
+  Je Aufgabe die Tabelle „Teil | Erwartete Leistung | max. BE | erreicht“ aus dem Erwartungshorizont, ohne AFB und ohne
+  die Abschnitte mit interner Marke (`*Hinweis:*`, `*Hinweis zu c):*`, `*Teilpunkte …:*`, `*Korrektur…:*`, `*Bewertung…:*`
+  jeweils bis zur nächsten kursiven Marke); `*Gleichwertig:*`, `*Mögliche Ergänzung:*` u. ä. bleiben, ebenso die
+  Lösungsbilder. Danach „Ergebnis“ (BE je Aufgabe, Summe, ggf. Absenkung, Note) und die **Notentabelle** mit Wortnote,
+  Notenpunkten und BE-Spanne (Sek II: „sehr gut plus“ = 15 … „ungenügend“ = 0; Sek I: Note 1–6) aus dem gewählten
+  Notenschlüssel. Nicht enthalten: Bauplan, seed, Status, Hinweisliste, Übersicht, Kompetenzerwartungen, Rotation.
+  Korrekturhinweise, die die Lernenden nicht sehen sollen, gehören deshalb in eine `*Hinweis:*`-Marke.
 - **Lange Formeln** dürfen nach „+“ und nach dem Reaktionspfeil umbrechen (Metadatum `formel_umbruch`, Filter).
 - Keine Zeilennummern an Materialtexten (die Vorlage hat keine).
 
