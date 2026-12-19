@@ -1238,7 +1238,7 @@ lernlandkarte:
 - **Seite für Lernende** (mit `seite:`): `tools/klausurseiten.py` baut sie mit den Klausurseiten und lädt sie mit hoch. Sie zeigt
   die Karte mit klickbaren Stationen (Arbeitsblatt in der Vorschau, Knopf zur Lösung), darunter alle Blätter des UV nach Stunden
   (ohne Stundenangabe), neben dem Titel „Druckversion“ (`druck.html`) und „Link teilen“. Die Seite ist **statisch**: Sie zeigt alle
-  Stationen und bildet nicht den Stand eines Kurses ab (Kursplanung bleibt außerhalb). Die Startseite listet die Lernlandkarten.
+  Stationen und bildet nicht den Stand eines Kurses ab (Kursplanung bleibt außerhalb). Die Startseite listet die Lernlandkarten. Karte und Klausurseite verweisen aufeinander, sobald sie ein Blatt gemeinsam haben; solche Klausurseiten stehen nicht mehr auf der Startseite.
 - **Website der Lehrkraft:** Karte oben auf der Seite „Allgemeine Hinweise“ des UV, neben der Überschrift „Druckversion“ und
   „Link zum Teilen kopieren“.
 - **Übersicht und Prüfung:** `python3 tools/lernlandkarte.py` listet alle UVs mit und ohne Karte; `--pruefe` meldet fehlende Bilder,
