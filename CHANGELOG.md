@@ -1,5 +1,11 @@
 # Änderungen am Kern
 
+## 0.4.0 (19.12.2026)
+- `tools/klausur_bauen.py`: Rückgabefassung des Erwartungshorizonts `<name>_Rueckgabe.md` (nur mit `layout`; Bauplan
+  `rueckgabe: false` schaltet ab): erwartete Leistungen je Teilaufgabe ohne Korrekturhinweise (`*Hinweis:*` u. ä.) und ohne AFB,
+  Spalte „erreicht“, Lösungsbilder, Ergebnis und Notentabelle mit Wortnote, Notenpunkten und BE. `--export` exportiert sie mit.
+- YAML-Kopf `fassungen: [schueler]` beschränkt den Export auf diese Fassungen (`individuelle_uebung.fassungen`).
+
 ## 0.3.0 (18.12.2026)
 - `fach.yaml`: optionales Feld `fachstil` (Stylesheets des Fachs, nach `styles/arbeitsblatt.css`); `tools/fach.py --stil`,
   `tools/export.sh` bindet sie ein, der Stempel der Website zählt sie (und die Fachfilter) mit. Erster Nutzer: Informatik.

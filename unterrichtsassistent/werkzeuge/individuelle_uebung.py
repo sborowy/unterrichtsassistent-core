@@ -91,8 +91,14 @@ def hat_uebung(pfad: Path, root: Path = ROOT) -> bool:
 
 def fassungen(pfad: Path, teil: str = "haupt", root: Path = ROOT) -> list[str]:
     """Fassungen eines Teils. Hauptblatt: Schüler, Lösung und Lehrkraft (mit ::: lehrkraft außerhalb der individuellen Übung
-    oder mit dem ToDo der Konfiguration); Ü-Blatt: Schüler, Lösung, Lehrkraft nur mit ::: lehrkraft darin, ohne Teile keine."""
+    oder mit dem ToDo der Konfiguration), außer der YAML-Kopf nennt `fassungen:`; Ü-Blatt: Schüler, Lösung, Lehrkraft nur mit ::: lehrkraft darin, ohne Teile keine."""
     import dokumente
+    if teil == "haupt":
+        # YAML-Kopf `fassungen: [schueler]` (z. B. Rückgabefassung des Erwartungshorizonts, tools/klausur_bauen.py): nur diese
+        _, kopf, _ = _kopf_ab(Path(pfad), root)
+        nur = kopf.get("fassungen")
+        if isinstance(nur, list) and nur and all(f in ("schueler", "loesung", "lehrkraft") for f in nur):
+            return [f for f in ("schueler", "loesung", "lehrkraft") if f in nur]
     b = analyse(pfad, root)
     if teil == "uebung":
         if not (b and b.hat_ue):
