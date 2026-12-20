@@ -51,6 +51,9 @@ Systempakete: Pandoc 3.1, poppler-utils, librsvg2-bin, Node.js 22, Schriften (fo
 - Webserver-VM: `deploy/webserver-einrichten.sh` mit `PFAD=<vm_pfad>` (`betrieb-server.md`); jedes Fach bekommt einen eigenen
   Pfad und Deploy-Schlüssel auf derselben VM.
 - Material-Agent: `deploy/agent-einrichten.sh` mit dem Fach-Repo (`betrieb-agent.md`).
+- Eigener Runner (privates Repo, keine Actions-Minuten): `deploy/runner-einrichten.sh` mit dem Fach-Repo, Repo-Variable `RUNNER`
+  (`betrieb-runner.md`); die Workflows mit `runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}` und der Bau-Umgebung
+  `.github/actions/umgebung` aus dem Chemie-Repo übernehmen.
 - `CLAUDE.md` des Fach-Repos: Grundsätze aus dem Chemie-Repo übernehmen und die fachlichen Regeln ersetzen (Operatorenliste,
   Sicherheitsregeln wie Gefährdungsbeurteilungen gibt es so nur in Chemie).
 

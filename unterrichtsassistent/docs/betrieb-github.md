@@ -8,6 +8,10 @@ GitHub-Minuten sparen) laufen auf Pull Requests nur die schnellen Prüfungen ohn
 -Tests laufen vor dem Push lokal und nach dem Merge auf `main` (mit Zwischenspeicher). Merges werden gesammelt: ein
 Sammel-PR am Tag statt vieler einzelner PRs. Seit 11.12.2026 laufen Website-Bau, Veröffentlichung (`site`) und Upload
 („Unterrichtsmaterial“) nur noch einmal pro Woche, sonntags 18 Uhr MEZ, oder per Hand (*Run workflow*).
+Seit 20.12.2026 (Budget, nichts soll automatisch Minuten verbrauchen): ein Sammel-PR pro **Woche**; die Pflichtprüfung „bauen“
+und der Website-Bau laufen auf dem selbst gehosteten Runner (Repo-Variable `RUNNER`, `betrieb-runner.md`), die Liste der schnellen
+Prüfungen steht im Fach-Repo in `tests/pruefen.sh` (lokal vor dem Push aufrufen). Der Job heißt weiter „bauen“, das Ruleset bleibt
+unverändert.
 
 ## Reihenfolge
 1. Die Änderung am Workflow (PR-Trigger) auf `main` bringen.
@@ -67,5 +71,7 @@ Name „material“, Enforcement *Active*, Target: Include by pattern `material/
 - Fehler zeigt jetzt schon der PR (rotes „bauen“); die Sitzung sieht das Ergebnis und kann es beheben, ohne dass
   `main` kaputt geht.
 - PRs legt die Sitzung weiter nur auf Wunsch an. Gemergt wird nur durch die Lehrkraft.
-- Neue Prüfungen, die lokal laufen sollen, gehören in den Schritt „Prüfungen ohne Website“ des Workflows,
+- Neue Prüfungen gehören in `tests/pruefen.sh` des Fach-Repos (der Schritt „Prüfungen ohne Website“ ruft das Skript auf),
   sonst erscheinen sie nicht in der Pflichtprüfung.
+- Läuft kein Runner (Variable `RUNNER` gesetzt, Dienst aus), wartet die Pflichtprüfung bis zu 24 Stunden. Dann den Runner starten
+  oder die Variable kurz löschen (Prüfung läuft auf GitHub, ~10 min).
