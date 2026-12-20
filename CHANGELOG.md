@@ -1,5 +1,11 @@
 # Änderungen am Kern
 
+## 0.8.0 (20.12.2026)
+- Selbst gehosteter Runner (keine GitHub-Actions-Minuten für private Fach-Repos): `deploy/runner-einrichten.sh` installiert
+  Pakete, Benutzer `runner` und das Runner-Programm (Prüfsumme) und registriert es mit Label `vm` als Dienst; Anleitung
+  `docs/betrieb-runner.md` (Ablauf, Netz, Sicherheit, Repo-Variablen `RUNNER` und `RUNNER_UPLOAD`). `betrieb-server.md`,
+  `betrieb-github.md` und `neues-fach.md` beschreiben den Bau aus dem Sammel-Branch auf dem Runner und den wöchentlichen Sammel-PR.
+
 ## 0.7.0 (19.12.2026)
 - Keine Kursdaten im Fach-Repo (Lehrkraft 19.12.2026): Klausuren heißen nach Stufe, Thema und Nummer (`q1-saeuren-basen-12`,
   „Q1 Säuren und Basen 12“). `klausur_bauen.py` gleicht vor jedem Bau mit allen Klausuren ab (Baupläne in `pool/bauplaene/` und

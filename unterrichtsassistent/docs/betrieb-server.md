@@ -1,9 +1,13 @@
 # Betrieb: Website auf einer kleinen VM
 
-Die VM ist nur ein Webserver. Gebaut wird auf GitHub (`.github/workflows/site.yml`): Bei jedem
-Push auf `main` entsteht die Website neu, wird getestet und landet im Branch `site`. Die VM holt
-`site` alle 5 Minuten ab und liefert die Dateien mit nginx aus. Kein API-Schlüssel, kein eigener
-Dienst, kein Bau auf der VM. KI nutzt du über AIS.chat (Kopieren/Einfügen in der Kompaktwoche).
+Die VM ist nur ein Webserver. Gebaut wird im Workflow `.github/workflows/site.yml` des Fach-Repos: Die Website entsteht neu,
+wird getestet und landet im Branch `site`. Die VM holt `site` alle 5 Minuten ab und liefert die Dateien mit nginx aus. Kein
+API-Schlüssel, kein eigener Dienst des Webservers. KI nutzt du über AIS.chat (Kopieren/Einfügen in der Kompaktwoche).
+
+Seit 20.12.2026 läuft der Bau auf einem selbst gehosteten Runner (keine GitHub-Minuten, `betrieb-runner.md`), bei jedem Push auf
+den Sammel-Branch der Woche (`claude/sammel-*`): Die VM-Website zeigt so das Material vom selben Tag, auch bevor es mit dem
+wöchentlichen Sammel-PR auf `main` kommt. Der Runner kann im selben Container wie der Webserver laufen oder in einem anderen; er
+schreibt nur den Branch `site`, der Webserver braucht weiterhin nur einen lesenden Deploy-Key.
 
 ## Was die VM braucht
 - Debian 13 als VM oder LXC-Container auf Proxmox. 1 CPU, 512 MB RAM, 4 GB Platte reichen.
@@ -56,6 +60,7 @@ Ist ein Passwort eingerichtet (optional, `PASSWORT_BENUTZER`), gilt es für alle
 - Welcher Stand läuft? `http://<IP-der-VM>/chemie-unterrichtsmaterial/betrieb.json` (Commit, Bauzeit, Link zum GitHub-Lauf).
 - Abholen von Hand: `systemctl start assistent-aktualisieren`; Protokoll:
   `journalctl -u assistent-aktualisieren -n 20`.
-- Bau auf GitHub: Reiter *Actions* → „Website“. Schlägt ein Test fehl, bleibt `site` beim alten Stand.
+- Bau: Reiter *Actions* → „Website“ (Läufe des Runners stehen dort genauso). Schlägt ein Test fehl, bleibt `site` beim alten Stand.
+  `betrieb.json` nennt den Branch, aus dem gebaut wurde.
 - Ohne VM ansehen: `python3 tools/website.py`, dann `export/site/index.html` im Browser öffnen
   oder `python3 -m http.server -d export/site 8000`.
