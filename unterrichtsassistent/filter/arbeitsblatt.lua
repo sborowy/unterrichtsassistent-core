@@ -836,6 +836,66 @@ local function Figure(el)
   end
 end
 
+-- Tabellenunterschrift: Absatz „Tabelle n: …“ wie die Bildunterschrift (9 pt, zentriert, „Tabelle n:“ fett;
+-- Tabelle und Abbildung mit demselben Unterschriftstil)
+local function Tabellenunterschrift(el)
+  local il = el.content
+  if #il >= 3 and il[1].t == 'Str' and il[1].text == 'Tabelle' and il[2].t == 'Space'
+     and il[3].t == 'Str' and il[3].text:match('^%d+:$') then
+    local rest = pandoc.Inlines({ pandoc.Strong({ il[1], il[2], il[3] }) })
+    for i = 4, #il do rest:insert(il[i]) end
+    return pandoc.Div({ pandoc.Para(rest) }, pandoc.Attr('', { 'tabellenunterschrift' }))
+  end
+end
+
+-- Formeln nie umbrechen: Formel samt direkt angrenzendem Text ohne Leerzeichen
+-- (Radikalpunkt, Bindestrich, Klammer, Satzzeichen, weitere Formel) in eine Span .formel (white-space: nowrap).
+-- Umbrechen darf der Browser nur an Leerzeichen; innerhalb einer Formel bricht MathML in Chromium ohnehin nicht um.
+local function Formeln_zusammenhalten(inls)
+  if not FORMAT:match('html') then return nil end
+  local aus, lauf, geaendert = pandoc.Inlines({}), {}, false
+  local function abschluss()
+    local mit_math = false
+    for _, x in ipairs(lauf) do if x.t == 'Math' then mit_math = true end end
+    if #lauf > 1 and mit_math then
+      aus:insert(pandoc.Span(lauf, pandoc.Attr('', { 'formel' })))
+      geaendert = true
+    else
+      for _, x in ipairs(lauf) do aus:insert(x) end
+    end
+    lauf = {}
+  end
+  for _, x in ipairs(inls) do
+    if x.t == 'Space' or x.t == 'SoftBreak' or x.t == 'LineBreak' or x.t == 'Note' then
+      abschluss(); aus:insert(x)
+    elseif x.t == 'Str' or x.t == 'Math' or x.t == 'Strong' or x.t == 'Emph' or x.t == 'Subscript' or x.t == 'Superscript' then
+      lauf[#lauf + 1] = x
+    else
+      abschluss(); aus:insert(x)
+    end
+  end
+  abschluss()
+  if geaendert then return aus end
+end
+
+-- Reaktionspfeil im Text (→ zwischen Formeln, z. B. „$\ce{Br}$• + $\ce{CH4}$ → …“) wie in Formeln lang: ⟶.
+-- Nur, wenn links oder rechts (über ein Leerzeichen hinweg) eine Formel oder ein Radikalpunkt steht; Verweispfeile
+-- („→ AB 08, Aufgabe 2“) und Pfeile zwischen Wörtern bleiben.
+local function formelnah(x)
+  return x and (x.t == 'Math' or (x.t == 'Str' and x.text:find('•', 1, true) ~= nil))
+end
+local function Textpfeile(inls)
+  local geaendert = false
+  for i, x in ipairs(inls) do
+    if x.t == 'Str' and x.text == '\u{2192}' then
+      local l = inls[i - 1]; if l and l.t == 'Space' then l = inls[i - 2] end
+      local r = inls[i + 1]; if r and r.t == 'Space' then r = inls[i + 2] end
+      if formelnah(l) or formelnah(r) then inls[i] = pandoc.Str('\u{27F6}'); geaendert = true end
+    end
+  end
+  if geaendert then return inls end
+end
+
 local function Span(el)
   if el.classes:includes('loesung') and not loesung then return {} end
   if el.classes:includes('luecke') then return luecke(el) end
@@ -878,7 +938,7 @@ end
 
 -- Lange Formel (TeX nach mhchem.lua) auf oberster Ebene nach „+“ und nach Reaktionspfeilen in mehrere Formeln teilen,
 -- damit der Browser dort umbrechen kann (MathML bricht in Chromium nicht um). Nur mit formel_umbruch, nur HTML.
-local PFEILE = { '\\longrightarrow', '\\rightleftharpoons', '\\longleftarrow', '\\longleftrightarrow' }
+local PFEILE = { '\\longrightarrow', '\\mathrel{\u{27F6}}', '\\rightleftharpoons', '\\longleftarrow', '\\longleftrightarrow' }
 local function Math(el)
   if not formel_umbruch or el.mathtype ~= 'InlineMath' or not FORMAT:match('html') then return nil end
   local s = el.text
@@ -1223,5 +1283,8 @@ return {
   { Pandoc = function(doc) zaehle_punkte(doc) end },
   { Div = Testkopf },
   { Span = Span, Div = Div, Figure = Figure, Math = Math },
+  { Para = Tabellenunterschrift },
+  { Inlines = Textpfeile },
+  { Inlines = Formeln_zusammenhalten },
   { Pandoc = ue_aufteilen },
 }

@@ -218,6 +218,7 @@ Aspektzeile, Randfelder).
 | Materialtabelle, Inhalt | Arial | 10 pt | normal | 000000 | links | 2 pt / 2 pt | 1,15 |
 | Entsorgungsbox | Arial | 9 pt | Stichwort fett | 000000, Behälter 0070C0 | links | 3 pt / 3 pt | 1,15 |
 | Bildunterschrift | Arial | 9 pt | „Abbildung n:“ fett | 000000 | zentriert | 2 pt / 4 pt | 1,15 |
+| Tabellenunterschrift (Absatz „Tabelle n: …“ unter der Tabelle) | Arial | 9 pt | „Tabelle n:“ fett | 000000 | zentriert | 2 pt / 4 pt | 1,15 |
 | Lösungstext | Arial | 10 pt | normal | 0070C0 | links | 2 pt / 2 pt | 1,15 |
 | Fußnote | Arial | 10 pt (Formatvorlage der Vorlage) | normal | 000000 | links | 0 / 0 | 1,0 |
 
