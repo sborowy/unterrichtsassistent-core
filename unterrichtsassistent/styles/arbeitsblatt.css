@@ -105,6 +105,8 @@ h3.beisammen + p { break-inside: avoid; }   /* ::: {.beisammen} an der Überschr
 .leitfrage { background: var(--fuell-hell); padding: 8pt 1.9mm; margin: 4pt 0;
              font-weight: bold; color: var(--akzent); }
 .leitfrage p, .merkkasten p { margin: 0; text-align: center; }
+.leitfrage.leer { height: 16mm; box-sizing: border-box; padding: 3pt 1.9mm; text-align: left; }   /* Kurs trägt die Frage ein */
+.leitfragekopf, .leitfrage.leer .leitfragekopf p { font-size: 9pt; font-weight: normal; text-align: left; }
 .merkkasten { background: #fff; padding: 0 1.9mm; margin: 6pt 0 4pt; }
 .merkkasten p { margin: 6pt 0; }
 .merkkasten strong { color: var(--akzent); }

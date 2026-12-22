@@ -1,5 +1,9 @@
 # Änderungen am Kern
 
+## 0.10.0 (22.12.2026)
+- Kasten der Problemfrage (`::: leitfrage`) mit `leitfrage_schueler: leer` in `fach.yaml` in der Schülerfassung leer zum Eintragen; Lösung und
+  Lehrkraftfassung zeigen die Frage als Vorschlag. Ohne das Feld ändert sich nichts. Ausnahme je Kasten: `gedruckt=ja`, Höhe mit `hoehe=`.
+
 ## 0.9.1 (22.12.2026)
 - `bildauftrag.py pruefe` lässt Texte mit `aria-hidden="true"` aus (gezeichneter Farbrand hinter einem Wort).
 

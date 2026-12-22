@@ -294,6 +294,9 @@ Zellenabstand innen, wenn nicht anders angegeben: oben/unten 3 pt, links/rechts 
 ### 4.5 Leitfrage
 - **Zweck:** Fragestellung der Stunde.
 - **Aufbau:** einzelliger Kasten, Text zentriert, 11 pt fett, 002060.
+- **Leer in der Schülerfassung** (`leitfrage_schueler: leer` in `fach.yaml`): 16 mm hoch, Kopf „Unsere Problemfrage“ 9 pt links; der Kurs entwickelt
+  die Frage und trägt sie ein. Lösung und Lehrkraft zeigen sie als Vorschlag. Ausnahme je Kasten: `gedruckt=ja`;
+  `hoehe=12` (mm) für einen niedrigeren Kasten, wenn das Blatt sonst eine Seite länger wird.
 - **Rahmen:** 1 pt, D9D9D9. **Hintergrund:** FBFBFB.
 - **Abstände:** innen 8 pt oben und unten; außen 4 pt davor und danach.
 
