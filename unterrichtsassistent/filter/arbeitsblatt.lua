@@ -10,6 +10,9 @@ Eine Markdown-Quelle ergibt drei Fassungen (docs/datenformate.md, Abschnitt „F
 
 - ::: loesung ... :::  und  [Text]{.loesung}  erscheinen nur in der Lösungsfassung.
 - ::: schueler ... :::  erscheint nur in der Schülerfassung (Gegenstück zu ::: loesung), ohne Rahmen.
+- ::: leitfrage  Kasten mit der Problemfrage. Mit `leitfrage_schueler: leer` in fach.yaml ist er in der Schülerfassung leer
+  (Kopf „Unsere Problemfrage“, Platz zum Schreiben), die Lösungsfassung zeigt die Frage als Vorschlag; Ausnahme je Kasten:
+  ::: {.leitfrage gedruckt=ja}; hoehe=12 (mm, Standard 16) macht den leeren Kasten niedriger, wenn das Blatt sonst eine Seite länger wird.
 - ::: {.karo zeilen=4} :::  (Karoraster) erscheint nur in der Schülerfassung (breite=140: schmaler, z. B. neben QR-Code);
   Höhe = zeilen × 5 mm. Vor einem Seitenumbruch verlängert tools/html2pdf.cjs ein Karofeld am Aufgabenende
   bis zum Seitenende (nur PDF, nur Karofelder).
@@ -127,6 +130,21 @@ local function fach_pfad(rel)
   local wurzel = os.getenv('UA_FACH')
   if wurzel and wurzel ~= '' and not rel:match('^/') then return pandoc.path.join({ wurzel, rel }) end
   return rel
+end
+
+-- Kasten der Problemfrage in der Schülerfassung leer lassen (fach.yaml, `leitfrage_schueler: leer`); der Kurs trägt sie ein
+local leitfrage_leer_cache = nil
+local function leitfrage_leer()
+  if leitfrage_leer_cache == nil then
+    leitfrage_leer_cache = false
+    local f = io.open(fach_pfad('fach.yaml'), 'r')
+    if f then
+      local w = ('\n' .. f:read('a')):match('\nleitfrage_schueler:[ \t]*"?([%a]+)')
+      f:close()
+      leitfrage_leer_cache = w == 'leer'
+    end
+  end
+  return leitfrage_leer_cache
 end
 
 local kennung_muster_cache = nil
@@ -460,6 +478,20 @@ local function gemeinsam(el)
   return el
 end
 
+-- Problemfrage: in der Schülerfassung leerer Kasten zum Eintragen (siehe leitfrage_leer)
+local function leitfrage(el)
+  local hoehe = tonumber(el.attributes.hoehe)
+  if loesung or not leitfrage_leer() or el.attributes.gedruckt == 'ja' then
+    el.attributes.gedruckt, el.attributes.hoehe = nil, nil
+    return el
+  end
+  if is_docx() then
+    return docx_kasten('Unsere Problemfrage', pandoc.Blocks({ pandoc.Para({ pandoc.Str('\u{a0}') }), pandoc.Para({ pandoc.Str('\u{a0}') }) }),
+                       { rahmen = 'single', farbe = 'D9D9D9', fuell = 'FBFBFB', kopffarbe = '002060' })
+  end
+  return pandoc.Div({ kopfdiv('Unsere Problemfrage', 'leitfragekopf') }, pandoc.Attr(el.identifier, { 'leitfrage', 'leer' }, hoehe and { style = 'height:' .. hoehe .. 'mm' } or {}))
+end
+
 -- Tipp auf dem Kopf: Die Lernenden lesen ihn erst, wenn sie das Blatt drehen (Drehung und Farbe im CSS).
 local function tipp(el)
   if FORMAT:match('html') then
@@ -682,6 +714,7 @@ local function Div(el)
     if loesung then return {} end
     return el.content
   end
+  if c:includes('leitfrage') then return leitfrage(el) end
   if c:includes('freiflaeche') then return freiflaeche(el) end
   if c:includes('beispiel') then return beispiel(el) end
   if c:includes('wissenssicherung') then return wissenssicherung(el) end

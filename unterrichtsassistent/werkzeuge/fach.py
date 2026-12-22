@@ -108,8 +108,8 @@ def stil_bytes() -> bytes:
 
 
 def filter_bytes() -> bytes:
-    """Inhalt aller Fachfilter hintereinander (für Zwischenspeicher-Schlüssel)."""
-    return b"".join(p.read_bytes() for p in fachfilter())
+    """Inhalt aller Fachfilter und `leitfrage_schueler` hintereinander (für Zwischenspeicher-Schlüssel)."""
+    return b"".join(p.read_bytes() for p in fachfilter()) + str(lade().get("leitfrage_schueler") or "").encode()
 
 
 def pruefe(d: dict | None = None) -> list[str]:

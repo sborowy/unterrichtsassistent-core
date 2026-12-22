@@ -491,7 +491,7 @@ Ordnerfreigabe: Das Herkunftsverzeichnis kann für Ordner der Sammlung eine eige
 Landes, Entscheidung der Lehrkraft 01.12.): Die Datei ist nur Stilquelle. Ein Blatt (`info.ursprung.herkunft`)
 oder eine Pool-Aufgabe bzw. ein Pool-Material (`herkunft:`) darf sich nicht darauf berufen; `pruefe_dokumente.py`
 und `pruefe_pool.py` melden das als Fehler, und ein `freigabe: erteilt` im Blatt schaltet sie nicht frei.
-Abgeleitete Aufgaben nennen das Vorbild stattdessen im `hinweis` („Abitur Chemie GK 2023, Aufgabe 1, abgewandelt“;
+Abgeleitete Aufgaben nennen das Vorbild stattdessen in `quelle` („Abitur Chemie GK 2023, Aufgabe 1, abgewandelt“;
 Pool-Material: `quelle`, Blatt: `info.ursprung.aenderung`).
 
 ### Erzeugung (`tools/dokumente.py`, aufgerufen von `tools/website.py`)
@@ -1206,6 +1206,7 @@ Lua: `filter/arbeitsblatt.lua` liest `fachfilter`; Shell: `python3 tools/fach.py
 | `operatoren` | ja | Operatorenliste (`operatoren/<fach>.yaml`, nur aus den offiziellen PDFs): `operatoren: [{name, definition, anforderungsbereich}]` oder je offiziellem Dokument `listen: [{id, quelle, gueltig_ab, gueltig_bis, …, operatoren: […]}]` (Werkzeuge nehmen alle Listen, ein Name gilt einmal; `tools/fach.py`, `operatoren()`) |
 | `fachberatung` | ja | Rolle im KI-Prompt der Kompaktwoche (`{fachberatung}` in `site/prompts/ki.yaml`) |
 | `beispielblatt` | ja | Beispielblatt im Material-Prompt der Kompaktwoche (`{beispiel}`) |
+| `leitfrage_schueler` | nein | `leer`: Kasten der Problemfrage (`::: leitfrage`) in der Schülerfassung leer zum Eintragen; sonst gedruckt |
 | `fachfilter` | nein | Liste der Pandoc-Filter des Fachs (Pfade ab Repo-Wurzel), laufen vor `filter/arbeitsblatt.lua` (Chemie: `filter/mhchem.lua`) |
 | `fachstil` | nein | Liste der Stylesheets des Fachs (Pfade ab Repo-Wurzel), nach `styles/arbeitsblatt.css` eingebunden (`tools/export.sh`; Informatik: `styles/arbeitsblatt-informatik.css` für Code-Blöcke) |
 
