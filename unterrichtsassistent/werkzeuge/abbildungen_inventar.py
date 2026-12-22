@@ -40,6 +40,7 @@ from pathlib import Path
 
 from pfade import KERN, ROOT as WURZEL  # noqa: E402,F401  KERN = Paket, ROOT = Fach-Repo
 ORDNER = ["blaetter", "pool"]
+OHNE_BLATT = WURZEL / "docs" / "abbildungen" / "ohne-blatt"   # Beschreibungen von Bildern, die in keinem Blatt stehen (datei=…)
 DIAGRAMME = WURZEL / "tools" / "diagramme"
 
 BILD_RE = re.compile(r"!\[(?P<alt>[^\]]*)\]\((?P<pfad>[^)\s]+)\)(?:\{(?P<attr>[^}]*)\})?")
@@ -82,7 +83,8 @@ def skript_index() -> tuple[dict[str, str], dict[str, str], dict[str, dict]]:
     name_zu_skript: dict[str, str] = {}
     modell: dict[str, str] = {}
     modell_bild: dict[str, dict] = {}
-    for s in sorted(DIAGRAMME.glob("*.py")):
+    skripte = sorted(DIAGRAMME.glob("*.py"))
+    for s in skripte:
         text = s.read_text(encoding="utf-8")
         if m := SKRIPT_MODELL_RE.search(text):
             modell[s.name] = m.group(1)
@@ -91,10 +93,16 @@ def skript_index() -> tuple[dict[str, str], dict[str, str], dict[str, dict]]:
                 modell_bild[s.name] = eval(m.group(1), {})  # nur Literal-Dict im eigenen Repo
             except Exception:
                 pass
-        for wort in set(re.findall(r"[\w\-]+", text)):
-            stamm = wort.removesuffix(".svg").removesuffix(".png")
-            if len(stamm) >= 6:
-                name_zu_skript.setdefault(stamm, s.name)
+    # Erst der Code, dann Docstrings und Kommentare: Dort nennen Skripte auch Bilder anderer Skripte („Layout wie …“).
+    for nur_code in (True, False):
+        for s in skripte:
+            text = s.read_text(encoding="utf-8")
+            if nur_code:
+                text = re.sub(r'""".*?"""|#(?![0-9A-Fa-f]{6})[^\n]*', "", text, flags=re.DOTALL)
+            for wort in set(re.findall(r"[\w\-]+", text)):
+                stamm = wort.removesuffix(".svg").removesuffix(".png")
+                if len(stamm) >= 6:
+                    name_zu_skript.setdefault(stamm if nur_code else "doku:" + stamm, s.name)
     yaml = DIAGRAMME / "molekuele.yaml"
     if yaml.exists():
         for stamm in re.findall(r"^\s*-?\s*(?:name|datei|id):\s*([\w\-]+)", yaml.read_text(encoding="utf-8"), re.M):
@@ -117,9 +125,10 @@ def skript_fuer(stamm: str, index: dict[str, str]) -> str:
     """Skript, in dem der Dateiname oder sein längster Anfang (ab 8 Zeichen) wörtlich steht.
 
     Skripte setzen Namen oft zusammen (f"{basis}_geruest", f"q1_uv02_energiediagramm_{salz}")."""
-    for n in range(len(stamm), 7, -1):
-        if stamm[:n] in index:
-            return index[stamm[:n]]
+    for vorsatz in ("", "doku:"):
+        for n in range(len(stamm), 7, -1):
+            if vorsatz + stamm[:n] in index:
+                return index[vorsatz + stamm[:n]]
     return ""
 
 
@@ -200,6 +209,17 @@ def markdown(bilder, platzhalter, ohne_bild) -> str:
     return "\n".join(aus) + "\n"
 
 
+def markdown_dateien() -> list[Path]:
+    """Alle Dateien, in denen Abbildungsbeschreibungen stehen können."""
+    return [md for o in (*(WURZEL / x for x in ORDNER), OHNE_BLATT) for md in sorted(o.rglob("*.md"))]
+
+
+def beschriebene_dateien(md: Path, attr: dict) -> list[Path]:
+    """Dateien aus datei=: relativ zum Blatt, in docs/abbildungen/ohne-blatt/ relativ zur Repo-Wurzel."""
+    basis = WURZEL if md.is_relative_to(OHNE_BLATT) else md.parent
+    return [(basis / x).resolve() for x in attr.get("datei", "").split()]
+
+
 TODO_RE = re.compile(r"^(?P<ind>[ \t]*)(?P<zaun>:{3,})\s*\{\.abbildung-(?P<art>todo|beschreibung)(?P<attr>[^}]*)\}[ \t]*\n"
                      r"(?P<text>.*?)^(?P=ind)(?P=zaun)[ \t]*$", re.MULTILINE | re.DOTALL)
 ATTR_RE = re.compile(r'([\w-]+)=(?:"([^"]*)"|(\S+))')
@@ -236,6 +256,8 @@ def todo_fehler(attr: dict, text: str) -> list[str]:
             f.append(f"Feld {x} fehlt")
     if [x for x in gefunden if x in FELDER] != sorted(gefunden, key=FELDER.index):
         f.append("Reihenfolge der Felder: " + ", ".join(FELDER))
+    if "AUSFÜLLEN" in text or "AUSFÜLLEN" in attr.get("titel", ""):
+        f.append("Entwurf nicht ausgefüllt (AUSFÜLLEN steht noch im Text)")
     if "LABELS" in gefunden:
         teil = text[FELD_RE.search(text[text.index("LABELS"):]) and text.index("LABELS"):]
         teil = teil.split("\n", 1)[1] if "\n" in teil else ""
@@ -261,6 +283,8 @@ def beschreibung_fehler(attr: dict) -> list[str]:
         f.append('Attribut modell="…" fehlt (Modell, das das Bild gezeichnet hat)')
     if attr.get("ersetzt"):
         f.append("ersetzt= gehört nur ins Todo (nach dem Zeichnen streichen)")
+    if attr.get("datei"):   # Bild steht in keinem Blatt (Folie, Lernlandkarte)
+        return f
     danach = attr.get("_danach", "").lstrip("\n")
     erste = danach.split("\n\n", 1)[0]
     if not re.match(r"\s*!\[", erste):
@@ -300,19 +324,24 @@ def pruefe() -> int:
                     continue
                 fehler.append(f"{md.relative_to(WURZEL)}: {pfad} ohne Skript und ohne modell=\"…\"")
     ids: dict[str, str] = {}
-    for ordner in ORDNER:
-        for md in sorted((WURZEL / ordner).rglob("*.md")):
-            for zeile, attr, text in todos(md.read_text(encoding="utf-8"), alle=True):
-                ort = f"{md.relative_to(WURZEL)}:{zeile}"
-                fehler += [f"{ort}: Abbildungs-Todo: {x}" for x in todo_fehler(attr, text)]
-                if attr["_art"] == "beschreibung":
-                    fehler += [f"{ort}: Abbildungs-Beschreibung: {x}" for x in beschreibung_fehler(attr)]
-                if attr.get("id") in ids:
-                    fehler.append(f"{ort}: Abbildungs-Todo: id {attr['id']} schon in {ids[attr['id']]}")
-                ids.setdefault(attr.get("id", ""), ort)
-                for e in attr.get("ersetzt", "").split():
-                    if not (md.parent / e).exists():
-                        fehler.append(f"{ort}: Abbildungs-Todo: ersetzt: {e} gibt es nicht")
+    for md in markdown_dateien():
+        for zeile, attr, text in todos(md.read_text(encoding="utf-8"), alle=True):
+            ort = f"{md.relative_to(WURZEL)}:{zeile}"
+            fehler += [f"{ort}: Abbildungs-Todo: {x}" for x in todo_fehler(attr, text)]
+            if attr["_art"] == "beschreibung":
+                fehler += [f"{ort}: Abbildungs-Beschreibung: {x}" for x in beschreibung_fehler(attr)]
+            if attr.get("id") in ids:
+                fehler.append(f"{ort}: Abbildungs-Todo: id {attr['id']} schon in {ids[attr['id']]}")
+            ids.setdefault(attr.get("id", ""), ort)
+            for e in attr.get("ersetzt", "").split():
+                if not (md.parent / e).exists():
+                    fehler.append(f"{ort}: Abbildungs-Todo: ersetzt: {e} gibt es nicht")
+            if attr["_art"] == "beschreibung" or md.is_relative_to(OHNE_BLATT):
+                if md.is_relative_to(OHNE_BLATT) and not attr.get("datei"):
+                    fehler.append(f"{ort}: Abbildungs-Beschreibung ohne Blatt braucht datei=")
+                for e in beschriebene_dateien(md, attr):
+                    if attr["_art"] == "beschreibung" and not e.exists():
+                        fehler.append(f"{ort}: Abbildungs-Beschreibung: datei: {e.name} gibt es nicht")
     for f in sorted(set(fehler)):
         print("FEHLER:", f)
     if not fehler:
