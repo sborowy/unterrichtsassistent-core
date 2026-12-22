@@ -1,5 +1,13 @@
 # Änderungen am Kern
 
+## 0.12.0 (22.12.2026)
+- Interne Website mit den Seiten für Lernende (`werkzeuge/lernende.py`): klickbare Lernlandkarten und Klausurseiten unter `lernende/`,
+  Kurzpfade der Ü-Blätter unter `<code>/`, AR-Modelle unter `ar/` (Fachwerkzeug `ar_modelle.py` und gebaute `ar/ausgabe/`), Übersicht
+  „Für Lernende“ in der Navigation, Knopf „Klickbare Karte“ auf der UV-Seite. Alle Verweise relativ; PDFs aus demselben Bau.
+  QR-Codes und „Link teilen“ zeigen weiter auf die öffentliche Domain. Der Klausurzugang bleibt nur öffentlich.
+- `deploy/webserver-einrichten.sh`: `/<code>` und `/ar/…` leiten in den Ort `START` weiter, Dateityp für USDZ. Auf einer bestehenden VM
+  das Skript einmal erneut starten.
+
 ## 0.11.0 (22.12.2026)
 - Formeln brechen im Text nie um: Der Filter fasst eine Formel mit dem direkt angrenzenden Text (Punkt, Bindestrich, Klammer) in
   `span.formel` zusammen (`white-space: nowrap`). Lange Gleichungen mit `formel_umbruch` teilen weiter an Pfeil und „+“.

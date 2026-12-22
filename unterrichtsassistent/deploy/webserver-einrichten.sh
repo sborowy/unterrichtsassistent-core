@@ -138,6 +138,9 @@ server {
     add_header X-Content-Type-Options nosniff;
 
     location = / { return 302 /$START/; }
+    # Kurzpfade der Ü-Blätter (/sdkf) und AR-Modelle (/ar/…) wie auf der öffentlichen Domain, liegen unter START
+    location ~ "^/([a-z]{4})/?\$" { return 302 /$START/\$1/; }
+    location /ar/ { return 302 /$START\$request_uri; }
     include /etc/nginx/unterrichtsassistent.d/*.conf;
 }
 EOF
@@ -148,7 +151,7 @@ location /$PFAD/ {
     alias ${WEB#$P}/;
     index index.html;
     include /etc/nginx/mime.types;           # svg, docx, zip, pdf, js, css …
-    types { text/markdown md; }
+    types { text/markdown md; model/vnd.usdz+zip usdz; }   # usdz: AR Quick Look (iPad, iPhone)
     add_header Cache-Control "no-cache";     # nach jedem Abholen sofort aktuell
     add_header X-Content-Type-Options nosniff;
     location ~ /\. { return 404; }          # .git und andere versteckte Dateien

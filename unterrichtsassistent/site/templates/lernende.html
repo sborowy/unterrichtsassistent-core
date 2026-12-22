@@ -1,0 +1,30 @@
+{#- Seite „Für Lernende“ (nur interne Website, tools/lernende.py): Lernlandkarten, Klausurseiten, AR-Modelle, Kurzpfade. -#}
+{% extends "base.html" %}
+{% block titel %}Für Lernende{% endblock %}
+{% block inhalt %}
+<h1>Für Lernende</h1>
+<p class="einleitung">Dieselben Seiten, die Lernende auf der öffentlichen Website bekommen. QR-Codes auf den Blättern und
+„Link teilen“ führen immer auf die öffentliche Adresse.</p>
+{% for karte, titel in [(true, "Lernlandkarten"), (false, "Klausurseiten")] %}
+{% set liste = lernende.seiten|selectattr("karte", "equalto", karte)|list %}
+<h2>{{ titel }}</h2>
+{% if liste %}<ul>{% for s in liste %}<li><a href="{{ s.link }}" target="_blank" rel="noopener">{{ s.titel }}</a>{% if s.untertitel %} · {{ s.untertitel }}{% endif %}</li>{% endfor %}</ul>
+{% else %}<p>Noch keine.</p>{% endif %}
+{% endfor %}
+{% if lernende.ar %}
+<h2>AR-Modelle</h2>
+<p>Öffnen sich auf iPad und iPhone direkt im Raum, auf anderen Geräten wird die Datei geladen.</p>
+<ul>{% for a in lernende.ar %}<li><a href="{{ a.link }}" rel="ar">{{ a.modell }}</a> (<code>{{ a.code }}</code>)</li>{% endfor %}</ul>
+{% endif %}
+{% if lernende.kurzpfade %}
+<h2>Kurzpfade der Übungsblätter</h2>
+<table class="uebersicht">
+  <thead><tr><th>Kurzpfad</th><th>Blatt</th><th>Titel</th></tr></thead>
+  <tbody>
+  {% for k in lernende.kurzpfade %}
+  <tr><td><a href="{{ k.link }}" target="_blank" rel="noopener"><code>{{ k.code }}</code></a></td><td>{{ k.kennung }}</td><td>{{ k.titel }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}
