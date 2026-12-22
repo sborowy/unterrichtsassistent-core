@@ -39,6 +39,10 @@
   {#- Seite „Prüfungen“ (nur interne Website): Klausuren aus den Bauplänen, Tests, Aufgabenpool -#}
   <h2><a href="pruefungen.html" id="nav-pruefungen">Prüfungen</a></h2>
   {% endif %}
+  {% if lernende %}
+  {#- Seite „Für Lernende“ (nur interne Website): Lernlandkarten, Klausurseiten, Kurzpfade, AR-Modelle -#}
+  <h2><a href="lernende.html" id="nav-lernende">Für Lernende</a></h2>
+  {% endif %}
   {% if medien_offen is defined %}
   {#- Seite „Medien freigeben“ (nur interne Website): Medien-Todos an ihren Einsatzstellen, docs/medien/medien-todo.md -#}
   <h2><a href="medien.html" id="nav-medien">Medien freigeben{% if medien_offen %} <span class="zahl">{{ medien_offen }}</span>{% endif %}</a></h2>

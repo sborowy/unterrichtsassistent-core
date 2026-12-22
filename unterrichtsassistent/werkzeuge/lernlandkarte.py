@@ -76,8 +76,9 @@ html, body {{ margin: 0; padding: 0; background: #fff; }}
 """
 
 
-def baue(stufen, out: Path) -> int:
-    """Kopiert die Lernlandkarten der UVs nach lernlandkarte/ und setzt uv.lernlandkarte für die UV-Seite."""
+def baue(stufen, out: Path, intern: bool = False) -> int:
+    """Kopiert die Lernlandkarten der UVs nach lernlandkarte/ und setzt uv.lernlandkarte für die UV-Seite.
+    intern: Die klickbare Seite liegt mit auf der Website (lernende/<seite>/, tools/lernende.py) und wird verlinkt."""
     n = 0
     for st in stufen:
         for uv in st.uvs:
@@ -95,7 +96,8 @@ def baue(stufen, out: Path) -> int:
             druck = quelle.stem + "_druck.html"
             (ziel / druck).write_text(druckseite(quelle.name, uv.titel, breite, hoehe, blaetter), encoding="utf-8")
             uv.lernlandkarte = {"bild": f"lernlandkarte/{quelle.name}", "druck": f"lernlandkarte/{druck}", "blaetter": blaetter,
-                                "breite": breite, "hoehe": hoehe, "teilen": adresse(angabe.get("seite"))}
+                                "breite": breite, "hoehe": hoehe, "teilen": adresse(angabe.get("seite")),
+                                "klickbar": f"lernende/{angabe['seite']}/index.html" if intern and angabe.get("seite") else ""}
             n += 1
     return n
 

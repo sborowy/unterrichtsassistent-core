@@ -84,8 +84,11 @@ def pruefe_daten(d: dict, blaetter: dict) -> list[str]:
     return fehler
 
 
-def bauen(daten: dict, freigabe: oeff.Freigabe, out: Path = OUT, mit_pdf: bool = True) -> list[str]:
-    """Baut alle Seiten nach out; liefert die Befunde der Schlussprüfung (leer = in Ordnung)."""
+def bauen(daten: dict, freigabe: oeff.Freigabe, out: Path = OUT, mit_pdf: bool = True, material: Path | None = None,
+          schlusspruefung: bool = True) -> list[str]:
+    """Baut alle Seiten nach out; liefert die Befunde der Schlussprüfung (leer = in Ordnung).
+    material: Ordner mit schon exportierten PDFs (interne Website, tools/lernende.py), dann kein eigener Export.
+    schlusspruefung=False nur für die interne Website; vor jedem Upload läuft sie immer."""
     stufen, blaetter = website.lade_daten()
     alle = {b.pfad.relative_to(ROOT).as_posix(): b for b in blaetter}
     daten = dict(daten, seiten=list(daten.get("seiten") or []) + lernlandkarte.seiten(stufen))   # je UV mit Lernlandkarte eine Seite
@@ -118,10 +121,11 @@ def bauen(daten: dict, freigabe: oeff.Freigabe, out: Path = OUT, mit_pdf: bool =
         (ziel / "pdf").mkdir(parents=True)
         if mit_pdf:
             benoetigt = list({id(e["blatt"]): e["blatt"] for e in eintraege}.values())
-            website.baue_material(benoetigt, CACHE)
+            if material is None:
+                website.baue_material(benoetigt, CACHE)
             for e in eintraege:
                 for name in (e["datei"], e["datei"] + "_Loesung"):
-                    quelle = CACHE / f"{name}.pdf"
+                    quelle = (material or CACHE) / f"{name}.pdf"
                     if not quelle.is_file():
                         fehler.append(f"{s['ordner']}: PDF {name}.pdf fehlt nach dem Export")
                         continue
@@ -157,7 +161,7 @@ def bauen(daten: dict, freigabe: oeff.Freigabe, out: Path = OUT, mit_pdf: bool =
         shutil.copyfile(PDFJS / datei, out / "vendor" / "pdfjs" / datei)
     for lizenz in PDFJS.glob("LICENSE*"):
         shutil.copyfile(lizenz, out / "vendor" / "pdfjs" / lizenz.name)
-    return fehler + oeff.pruefe_ausgabe(out, freigabe)
+    return fehler + (oeff.pruefe_ausgabe(out, freigabe) if schlusspruefung else [])
 
 
 def main(argv: list[str]) -> int:

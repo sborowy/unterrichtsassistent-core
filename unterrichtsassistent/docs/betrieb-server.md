@@ -56,6 +56,12 @@ derselben VM: `PFAD=informatik-unterrichtsmaterial bash webserver-einrichten.sh 
 (`deploy/vm-vorbereiten.sh` im Repo `kursplaner`) legt `/kursplaner/` dazu. Reihenfolge: zuerst dieses Skript, dann der Kursplaner.
 Ist ein Passwort eingerichtet (optional, `PASSWORT_BENUTZER`), gilt es für alle Orte; ohne gibt es keins.
 
+## Seiten für Lernende auf der VM (22.12.2026)
+Die interne Website enthält auch die Seiten, die Lernende öffentlich bekommen: Lernlandkarten und Klausurseiten (`lernende/`),
+Kurzpfade der Ü-Blätter (`<code>/`) und AR-Modelle (`ar/`), verlinkt auf der Seite „Für Lernende“. nginx leitet `/<code>` und
+`/ar/…` in den Ort `START` weiter und liefert USDZ mit dem Typ `model/vnd.usdz+zip`. Wurde die VM vor Kern 0.12.0 eingerichtet, das
+Skript einmal erneut starten (neu herunterladen, gleicher Aufruf). Der Klausurzugang braucht PHP und Mailversand und fehlt hier.
+
 ## Prüfen
 - Welcher Stand läuft? `http://<IP-der-VM>/chemie-unterrichtsmaterial/betrieb.json` (Commit, Bauzeit, Link zum GitHub-Lauf).
 - Abholen von Hand: `systemctl start assistent-aktualisieren`; Protokoll:

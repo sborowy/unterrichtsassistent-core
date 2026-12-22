@@ -19,6 +19,8 @@ Ausgabe:               export/site/ – statische Website, läuft auf jedem Webs
                          Schalter KLAUSUR_VIEWER, tools/klausur_viewer.py),
                          lernszenario/ (Wissensdatei je UV für das Lernszenario einer KI-Lernumgebung wie AIS.chat,
                          auch öffentlich für freigegebene UVs; tools/lernszenario.py, docs/lernszenario.md),
+                         lernende/, <code>/, ar/ (Seiten für Lernende: Lernlandkarten, Klausurseiten, Kurzpfade,
+                         AR-Modelle; nur interne Website, tools/lernende.py),
                          seiten/medien.html (Seite „Medien freigeben“: alle Medien-Todos mit Freigabe-Knopf,
                          nur interne Website; tools/medien_todos.py, docs/medien/medien-todo.md)
 
@@ -51,6 +53,7 @@ import dokumente
 import fach
 import individuelle_uebung
 import klausur_viewer
+import lernende
 import lernlandkarte
 import lernszenario
 import material_index
@@ -736,9 +739,9 @@ def pruefungen_uebersicht(stufen, klausur_links: dict[str, str]) -> dict:
     return {"klausuren": klausuren, "tests": tests, "pool": bool(pool_uebersicht())}
 
 
-def baue_interne_teile(env, stufen, out: Path, mit_klausuren: bool) -> None:
-    """Teile nur der internen Website: Klausur-Viewer (klausuren/), Seite „Prüfungen“ (Klausuren, Tests, Aufgabenpool) und
-    index.html mit den Einträgen „Prüfungen“ und „Medien freigeben“ (mit der Zahl der offenen Medien-Todos)."""
+def baue_interne_teile(env, stufen, out: Path, mit_klausuren: bool, mit_material: bool = True) -> None:
+    """Teile nur der internen Website: Klausur-Viewer (klausuren/), Seite „Prüfungen“ (Klausuren, Tests, Aufgabenpool),
+    Seite „Für Lernende“ (tools/lernende.py) und index.html mit den Einträgen „Prüfungen“, „Für Lernende“ und „Medien freigeben“ (mit der Zahl der offenen Medien-Todos)."""
     ordner = out / klausur_viewer.ORDNER
     if ordner.exists():
         shutil.rmtree(ordner)
@@ -749,9 +752,13 @@ def baue_interne_teile(env, stufen, out: Path, mit_klausuren: bool) -> None:
     html = env.get_template("pruefungen.html").render(stufen=stufen, seite="pruefungen", zips={},
                                                       pruefungen=pruefungen_uebersicht(stufen, klausur_links))
     (out / "seiten" / "pruefungen.html").write_text(html, encoding="utf-8")
+    teile = lernende.baue(stufen, out, mit_material)
+    (out / "seiten" / "lernende.html").write_text(
+        env.get_template("lernende.html").render(stufen=stufen, seite="lernende", zips={}, lernende=teile), encoding="utf-8")
+    print(f"OK: Für Lernende: {len(teile['seiten'])} Seiten in lernende/, {len(teile['kurzpfade'])} Kurzpfade, {len(teile['ar'])} AR-Modelle")
     schreibe_seiten_js(out)
     shell = env.get_template("shell.html").render(stufen=stufen, seite="", aktiv={}, freigabe=None,
-                                                 medien_offen=len(medien_todos.alle_todos()), pruefungen=True)
+                                                 medien_offen=len(medien_todos.alle_todos()), pruefungen=True, lernende=True)
     (out / "index.html").write_text(shell, encoding="utf-8")
 
 
@@ -809,7 +816,7 @@ def main() -> int:
           f"{st_dok['bytes'] / 1e6:.1f} MB)")
     zips = zip_listen(stufen, out)
     print(f"OK: {baue_lernszenarien(stufen, out, oeffentlich=bool(freigabe))} Lernszenarien (Wissensdatei und Instruktionen) in lernszenario/")
-    print(f"OK: {lernlandkarte.baue(stufen, out)} Lernlandkarten in lernlandkarte/")
+    print(f"OK: {lernlandkarte.baue(stufen, out, intern=not freigabe)} Lernlandkarten in lernlandkarte/")
     n = baue_seiten(env, stufen, out, zips, freigabe, blaetter)
     if freigabe:
         baue_rechtsseiten(env, freigabe, out)
@@ -819,7 +826,7 @@ def main() -> int:
         shell = env.get_template("shell.html").render(stufen=stufen, seite="", aktiv={}, freigabe=freigabe)
         (out / "index.html").write_text(shell, encoding="utf-8")
     else:
-        baue_interne_teile(env, stufen, out, KLAUSUR_VIEWER and not args.ohne_klausuren)
+        baue_interne_teile(env, stufen, out, KLAUSUR_VIEWER and not args.ohne_klausuren, not args.ohne_material)
         # Material-Index für den Kursplaner (tools/material_index.py, docs/datenformate.md Abschnitt 11)
         idx = material_index.baue(stufen, material_links)
         fehler = material_index.pruefe(idx)
