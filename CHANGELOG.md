@@ -1,5 +1,11 @@
 # Änderungen am Kern
 
+## 0.11.0 (22.12.2026)
+- Formeln brechen im Text nie um: Der Filter fasst eine Formel mit dem direkt angrenzenden Text (Punkt, Bindestrich, Klammer) in
+  `span.formel` zusammen (`white-space: nowrap`). Lange Gleichungen mit `formel_umbruch` teilen weiter an Pfeil und „+“.
+- Reaktionspfeil im Text neben einer Formel lang (⟶) wie in abgesetzten Gleichungen; Verweispfeile („→ AB 08“) bleiben kurz.
+- Absatz „Tabelle n: …“ unter einer Tabelle im Stil der Bildunterschrift; 3 pt Luft um abgesetzte Gleichungen.
+
 ## 0.10.0 (22.12.2026)
 - Kasten der Problemfrage (`::: leitfrage`) mit `leitfrage_schueler: leer` in `fach.yaml` in der Schülerfassung leer zum Eintragen; Lösung und
   Lehrkraftfassung zeigen die Frage als Vorschlag. Ohne das Feld ändert sich nichts. Ausnahme je Kasten: `gedruckt=ja`, Höhe mit `hoehe=`.

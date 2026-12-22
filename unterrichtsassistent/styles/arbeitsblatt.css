@@ -2,6 +2,11 @@
    Grundlage: Formatspezifikation V1.0 (docs/formatspezifikation.md), abgeleitet aus
    Vorlage_Allgemein.docx und AB 04–09. Maße wie in der Spezifikation. */
 
+/* Langer Reaktionspfeil ⟶ (U+27F6, Filter mhchem.lua) aus einer Schrift, in der er lang gezeichnet ist; nur dieses
+   Zeichen (unicode-range), alles andere bleibt Arial (Lehrkraft 17.12.2026). Fehlt die Schrift, nimmt der Browser die nächste. */
+@font-face { font-family: "Reaktionspfeil"; src: local("DejaVu Sans"), local("DejaVuSans"), local("Apple Symbols"), local("Segoe UI Symbol");
+             unicode-range: U+27F6; }
+
 :root {
   --text: #000000;
   --akzent: #002060;      /* Aspektzeile, Zwischenüberschriften, Aufgabenkopf, Leitfrage */
@@ -12,7 +17,7 @@
   --rahmen-hell: #D9D9D9; /* Karoraster, Kästen, Randfelder */
   --fuell-kopf: #F2F2F2;
   --fuell-hell: #FBFBFB;
-  --schrift: Arial, "Liberation Sans", Helvetica, sans-serif;
+  --schrift: "Reaktionspfeil", Arial, "Liberation Sans", Helvetica, sans-serif;
   --schrift-hand: "Blokletters Balpen", Arial, "Liberation Sans", sans-serif;
 }
 
@@ -199,6 +204,8 @@ ol .karo { margin-left: -7.5mm; }
 /* Tabellen und Abbildungen in einer Aufgabe: volle Satzspiegelbreite wie im docx */
 ol table, ol figure { margin-left: -7.5mm; width: 175mm; }
 figcaption strong { font-weight: bold; } /* 4.15: „Abbildung n:“ fett (Filter) */
+.tabellenunterschrift p { font-size: 9pt; margin: 2pt 0 4pt; text-align: center; }   /* wie figcaption (Lehrkraft 17.12.2026) */
+.formel { white-space: nowrap; }   /* Formeln nie umbrechen (Filter: Formeln_zusammenhalten; Lehrkraft 17.12.2026) */
 
 /* Übungsblatt: Wortspeicher, Info-/Versuchskasten, QR-Code neben Text, Checkliste */
 .wortspeicher, .infokasten { border: 1pt solid var(--rahmen-hell); background: var(--fuell-kopf);
@@ -266,6 +273,7 @@ span.loesung { border: 0; padding: 0; margin: 0; font-size: inherit; }
 /* Formeln (MathML) in Textgröße */
 /* Nur math selbst auf 1em; Hoch-/Tiefgestelltes verkleinert Chromium selbst (math-depth). */
 math { font-size: 1em; }
+math[display="block"] { margin-block: 3pt; }   /* abgesetzte Gleichungen: Luft zum Text davor und danach (Lehrkraft 17.12.2026) */
 math, math * { font-family: var(--schrift); }
 /* Variablen in Arial kursiv statt mathematischer Sonderzeichen (fehlen in Arial) */
 /* Chromium lässt nach jeder Tief- oder Hochstellung 0,2 em Leerraum („Space after script“), weil Arial keine MATH-Tabelle hat:
