@@ -43,7 +43,7 @@ import kompetenzcheck_abdeckung as kca  # noqa: E402
 PFLICHT = ["id", "uv", "stufe", "thema", "typ", "kompetenzerwartungen", "operatoren", "afb", "be",
            "zeit_min", "status"]
 OPTIONAL = ["material", "familie", "setzt_voraus", "herkunft", "urheber", "lieferant", "freigabe",
-            "geprueft_von", "geprueft_am", "verwendet", "hinweis", "klp", "klp_hinweis", "kontext", "kompetenzcheck"]
+            "geprueft_von", "geprueft_am", "verwendet", "quelle", "hinweis", "klp", "klp_hinweis", "kontext", "kompetenzcheck"]
 TYPEN = ["Klausur", "Test", "Übung"]
 AFB = ["I", "II", "III"]
 STATUS = ["Entwurf", "geprüft"]
@@ -95,7 +95,7 @@ def _nur_vorbild(ref: str) -> bool:
 
 
 _NUR_VORBILD_TEXT = ("herkunft „{}“ ist nur Vorbild (Abiturklausur o. Ä.): kein herkunft-Verweis; stattdessen "
-                     "das Vorbild in hinweis nennen: „Abitur " + fach.name() + " <GK|LK> <Jahr>, Aufgabe <n>, abgewandelt“")
+                     "das Vorbild in quelle nennen: „Abitur " + fach.name() + " <GK|LK> <Jahr>, Aufgabe <n>, abgewandelt“")
 
 
 def pruefe_klp(meta: dict) -> list[str]:
