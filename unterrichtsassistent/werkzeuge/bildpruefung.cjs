@@ -21,7 +21,7 @@ function messen() {
   const sichtbar = (e) => { const s = getComputedStyle(e); return s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0.05; };
   const texte = [];
   for (const t of svg.querySelectorAll('text')) {
-    if (!kurz(t.textContent) || !sichtbar(t)) continue;
+    if (!kurz(t.textContent) || !sichtbar(t) || t.closest('[aria-hidden="true"]')) continue;   // aria-hidden: Schmuck, z. B. Farbrand
     const m = t.getScreenCTM();
     const skala = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c));
     const b = t.getBoundingClientRect();

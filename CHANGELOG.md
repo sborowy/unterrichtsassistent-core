@@ -1,5 +1,8 @@
 # Änderungen am Kern
 
+## 0.9.1 (22.12.2026)
+- `bildauftrag.py pruefe` lässt Texte mit `aria-hidden="true"` aus (gezeichneter Farbrand hinter einem Wort).
+
 ## 0.9.0 (22.12.2026)
 - Bildauftrag (`tools/bildauftrag.py`, `docs/bildauftrag.md`): Rahmen, mit dem jedes Modell Abbildungen nach den Beschreibungen im Material
   zeichnen kann. `auftrag` stellt Beschreibung, Zeichenstil des Fachs, Muster und Abnahmeliste zusammen, `pruefe` misst das Bild im Browser
