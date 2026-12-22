@@ -1,5 +1,13 @@
 # Änderungen am Kern
 
+## 0.9.0 (22.12.2026)
+- Bildauftrag (`tools/bildauftrag.py`, `docs/bildauftrag.md`): Rahmen, mit dem jedes Modell Abbildungen nach den Beschreibungen im Material
+  zeichnen kann. `auftrag` stellt Beschreibung, Zeichenstil des Fachs, Muster und Abnahmeliste zusammen, `pruefe` misst das Bild im Browser
+  (Text abgeschnitten, überlappend, verdeckt, zu klein, zu blass, fehlende Beschriftung), `fertig` trägt es ein, `luecken` und `entwurf`
+  helfen, vorhandene Bilder nachträglich zu beschreiben.
+- Abbildungsbeschreibungen auch ohne Blatt (`docs/abbildungen/ohne-blatt/`, Attribut `datei=`), z. B. für Folien und Lernlandkarten.
+  `abbildungen_inventar.py --pruefe` lehnt unausgefüllte Entwürfe ab und ordnet Bilder dem Skript zu, dessen Code sie nennt.
+
 ## 0.8.0 (20.12.2026)
 - Selbst gehosteter Runner (keine GitHub-Actions-Minuten für private Fach-Repos): `deploy/runner-einrichten.sh` installiert
   Pakete, Benutzer `runner` und das Runner-Programm (Prüfsumme) und registriert es mit Label `vm` als Dienst; Anleitung
