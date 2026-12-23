@@ -7,7 +7,7 @@ Aufruf (Repo-Wurzel):
 Gelesen werden alle `blaetter/**/*.md` unter der Wurzel. Jeder Listenpunkt einer Checkliste
 (`- [ ] Ich kann … → AB 05, Aufgabe 3`) mit einem Pfeil „→“ wird geprüft:
   * Form `AB nn, Aufgabe m` (auch `Ü nn`, Bereich `Aufgabe 4–6`), mehrere getrennt durch „; “,
-    oder `Std. 3–4 (Material nicht im Repo)` (wird nicht weiter geprüft);
+    oder `Heft, Stunden zu …` bzw. `Std. 3–4 (Material nicht im Repo)` (wird nicht weiter geprüft);
   * Kurzform `AB nn` muss in genau einem Blatt desselben Ordners (YAML `ab:`) stehen, die Aufgabe dort
     existieren. Langform mit der Kennung (`QGK-UV08-AB05, Aufgabe 3`, Schema: lehrplan/kennung.yaml,
     tools/dokumente.py kennung()) sucht in allen Ordnern unter blaetter/: unbekannte oder mehrdeutige
@@ -49,7 +49,7 @@ RE_ABREF = re.compile(rf"^({LABEL}|{KENNUNG}), Aufgabe (G?)(\d+)(?:[–-]\2(\d+)
 RE_KURZ = re.compile(rf"^{LABEL}$")
 RE_ABSCHNITT_REF = re.compile(rf"^({LABEL}|{KENNUNG}), (Schritt|Teil) (\d+)$")   # → AB 08, Schritt 6 / AB 04, Teil 1
 RE_ABSCHNITT = re.compile(r"^(Schritt|Teil) (\d+)\b")                          # Überschrift im Zielblatt
-RE_STD = re.compile(r"^Std\. \d+(?:[–-]\d+)? \(Material nicht im Repo\)$")
+RE_STD = re.compile(r"^Std\. \d+(?:[–-]\d+)? \(Material nicht im Repo\)$|^Heft, [^→;]+$")
 
 
 def norm(s: str) -> str:
@@ -252,7 +252,7 @@ def pruefe_punkt(blatt: Blatt, p: dict, geschwister: list[Blatt], alle: list[Bla
         if not m and not ma:
             fehler.append(f"{praefix}: Verweis „{teil}“ entspricht nicht der Syntax "
                           "(→ AB nn, Aufgabe m[–n] bzw. → <Kennung>, Aufgabe m; → AB nn, Schritt m bzw. Teil m; … "
-                          "oder Std. n–m (Material nicht im Repo))")
+                          "oder Std. n–m (Material nicht im Repo) bzw. Heft, <Thema>)")
             continue
         if ma:
             label, g, von, bis = norm(ma.group(1)), "", 0, 0

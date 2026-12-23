@@ -90,6 +90,11 @@ h1.titel { font-size: 16pt; font-weight: normal; line-height: 1.5; margin: 6pt 0
 
 /* Fließtext */
 p { margin: 6pt 0 0; text-align: justify; hyphens: auto; }
+/* Keine Silbentrennung, wo genau gelesen wird: Aufgaben, Listen, Merksätze, Beispiele, Lückentexte, Kästen, Tabellen (Schülertest
+   23.12.2026: getrennte Operatoren und Fachwörter). Nur der Fließtext im Blocksatz trennt, und nur lange Wörter. */
+p { hyphenate-limit-chars: 10 4 4; }
+li p, td p, .aufgaben p, .gemeinsam p, .leitfrage p, .merkkasten p, .wissenssicherung p, .beispiel p, .lueckentext p, .infokasten p,
+.wortspeicher p, .uebungskasten p, .freiflaeche p, .kompetenzcheck p, .hinweis p, .aufgabenkopf p { hyphens: manual; }
 strong { font-weight: bold; }
 
 /* 4.4 Zwischenüberschrift (##), Versuchsüberschrift (###). Die Überschrift höherer Ordnung (##) ist größer als die
@@ -218,6 +223,12 @@ figcaption strong { font-weight: bold; } /* 4.15: „Abbildung n:“ fett (Filte
 .uebungskasten p { margin: 2pt 0; text-align: left; }
 .uebungkopf { font-weight: bold; color: var(--akzent); }
 .uebungkopf p { margin: 0 0 2pt; }
+/* mit Link und QR-Code: flache Zeile, damit der Kasten am Seitenende nicht allein auf eine neue Seite rutscht */
+.uebungskasten.qr { grid-template-columns: 1fr 15mm; padding: 1.5pt 1.9mm; margin: 6pt 0 0; font-size: 10pt; }
+.uebungskasten.qr .uebungkopf { align-self: end; }
+.uebungskasten.qr > p { align-self: start; }
+.uebungskasten.qr a { font-size: inherit; white-space: nowrap; }
+.uebungskasten.qr > p:has(> img:only-child) { align-self: center; grid-row: 1 / span 2; line-height: 0; }
 .quellenangabe { font-size: 8pt; color: var(--rand-text); }
 /* Klausur aus dem Aufgabenpool (tools/klausur_bauen.py): Material M1, M2 … nicht über Seiten trennen */
 .klausurmaterial { break-inside: avoid; }
@@ -253,9 +264,13 @@ h2.neueseite, h3.neueseite, div.neueseite { break-before: page; }
 .kompetenzcheckkopf { font-weight: bold; color: var(--akzent); margin-top: 0; break-after: avoid; }
 .kompetenzcheckkopf p { margin: 0 0 2pt; text-align: left; }
 .kompetenzcheck > p { margin: 2pt 0; text-align: left; font-size: 10pt; }
+/* Lange Kompetenzchecks dürfen zwischen zwei Zeilen umbrechen */
+.kompetenzcheck table { break-inside: auto; }
+.kompetenzcheck tr { break-inside: avoid; }
 /* Selbsteinschätzung mit Ampel (::: {.kompetenzcheck ampel="sicher, unsicher, noch nicht"}):
    Tabelle Text | Kästchen je Stufe; Kopf der Stufen grün, gelb, rot getönt */
 .kompetenzcheck table td { vertical-align: middle; padding-top: 1.5pt; padding-bottom: 1.5pt; }
+.kompetenzcheck table th { height: auto; padding: 2pt 0.8mm; font-size: 8.5pt; white-space: nowrap; }   /* Stufen („noch nicht“) in einer Zeile */
 .kompetenzcheck table th:nth-child(2) { background: #E2F0D9; }
 .kompetenzcheck table th:nth-child(3) { background: #FFF2CC; }
 .kompetenzcheck table th:nth-child(4) { background: #FBE5D6; }
@@ -348,9 +363,9 @@ ol .beispiel { margin-left: -7.5mm; }
                     margin: 8pt 0 6pt; break-inside: avoid; text-align: center; }
 .wissenssicherungkopf { background: var(--violett); color: #fff; font-weight: bold; padding: 2pt 1.9mm;
                         text-align: left; }
-.wissenssicherungkopf p { margin: 0; text-align: left; }
 .wissenssicherung > *:not(.wissenssicherungkopf) { margin-left: 1.9mm; margin-right: 1.9mm; }
 .wissenssicherung p { margin: 6pt 0; text-align: center; }
+.wissenssicherung .wissenssicherungkopf p { margin: 0; text-align: left; }   /* Kopfleiste flach und linksbündig wie beim Beispiel */
 .wissenssicherung strong { color: var(--akzent); }
 .wissenssicherung > *:last-child { margin-bottom: 6pt; }
 ol .wissenssicherung { margin-left: -7.5mm; }

@@ -31,7 +31,8 @@ Farben (002060, 0070C0, 404040, F2F2F2, FBFBFB), Schriften (Arial, Blokletters B
 | Info-/Versuchskasten | `::: infokasten` (Kasten F2F2F2, Text links); Quellenzeile `[Quelle: …]{.quellenangabe}` |
 | QR-Code mit Link | `::: qr` mit Text, `<https://…>` und `![](img/qr_….svg){width=30mm}` (QR rechts neben dem Text); QR-Code erzeugen: `python3 tools/qr.py <url> <ziel.svg>` |
 | Checkliste | `- [ ] Ich kann …` (Kästchen zum Ankreuzen) |
-| Neue Seite | `## Überschrift {.neueseite}`: die Überschrift beginnt eine neue Seite (nur HTML/PDF) |
+| Neue Seite | `## Überschrift {.neueseite}`: die Überschrift beginnt eine neue Seite (nur HTML/PDF); ohne Überschrift `::: neueseite` … `:::` |
+| Zeilenumbruch verhindern | automatisch (ab 0.13.0): Zahl und Einheit, „AB 05“, „Aufgabe 2“, „z. B.“, „3 H₂“, „2 Atome“, Pfeil und „+“ mit dem Wort danach. Sonst `\ ` (Backslash, Leerzeichen) |
 | Kompetenzcheck | `::: kompetenzcheck` um eine Checkliste, jeder Punkt endet mit `→ AB 05, Aufgabe 3` (Syntax und Prüfung: `docs/datenformate.md` Abschnitt 6, `tools/pruefe_verweise.py`); Filter setzt Überschrift „Kompetenzcheck“ und Merksatz. Selbsteinschätzung (Lernleiter): `::: {.kompetenzcheck titel="Selbsteinschätzung" satz="…" ampel="sicher, unsicher, noch nicht"}`: eigene Überschrift und eigener Satz, die Checkliste wird eine Tabelle mit einem Kästchen je Stufe (Kopf grün, gelb, rot getönt); `|` im `satz` beginnt eine neue Zeile; der Verweis `→ AB …` steht in der Tabelle in einer eigenen Zeile unter dem „Ich kann …“; Verweise wie beim Kompetenzcheck |
 | 4.13 Zusatzaufgabe | Listenpunkt beginnt mit „Zusatz:“ (Text, kein eigener Baustein) oder `## Für Schnelle: …` |
 | 4.14 Karoraster | `::: {.karo zeilen=4}` (nur Schülerfassung); auch außerhalb von Aufgaben, z. B. unter „Beobachtung:“; `breite=140` (mm, Vielfaches von 5, Standard 175) für ein schmaleres Feld, z. B. im `::: qr`-Block links neben dem QR-Code |
