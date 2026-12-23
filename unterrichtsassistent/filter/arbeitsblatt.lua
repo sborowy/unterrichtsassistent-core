@@ -762,8 +762,10 @@ local function Div(el)
           for _, item in ipairs(b.content) do
             if item[1] and (item[1].t == 'Plain' or item[1].t == 'Para') then
               local inl = pandoc.Inlines(item[1].content)
-              -- nur, wenn Satz und Verweis nicht in eine Zeile passen
-              if (utf8.len(pandoc.utils.stringify(inl)) or 0) > 95 then verweis_zeile(inl) end
+              -- nur, wenn der Satz eine Zeile füllt und der Verweis nicht mehr dahinter passt (sonst käme eine Zeile dazu)
+              local text = pandoc.utils.stringify(inl)
+              local satz = text:match('^(.-)%s*\u{2192}') or text
+              if (utf8.len(text) or 0) > 95 and (utf8.len(satz) or 0) <= 95 then verweis_zeile(inl) end
               item[1].content = inl
             end
           end

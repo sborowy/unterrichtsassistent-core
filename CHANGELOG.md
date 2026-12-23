@@ -7,7 +7,7 @@
 - Silbentrennung nur noch im Fließtext und nur bei langen Wörtern; in Listen, Beispielen, Merksätzen und Kästen aus.
 - Index hinter einer Klammer (Mg(NO₃)₂) sitzt an der Klammer; Dezimalkomma in Formeln ohne Lücke.
 - Kasten „Individuelle Übung“ flach (Link in der Zeile, QR-Code 15 mm), Kopfleiste der Wissenssicherung flach: weniger fast leere letzte Seiten.
-- Kompetenzcheck: Verweise auf Aufgaben auch bei Listen in eigener Zeile, wenn der Punkt länger als eine Zeile ist; Stufen („noch nicht“) in einer Zeile, Tabelle darf zwischen
+- Kompetenzcheck: Verweise auf Aufgaben auch bei Listen in eigener Zeile, wenn er nicht mehr hinter den Satz passt; Stufen („noch nicht“) in einer Zeile, Tabelle darf zwischen
   Zeilen umbrechen. Verweis „→ Heft, <Thema>“ für Stoff ohne Blatt erlaubt.
 - Freifläche mit Gerüst wächst mit dem Bild (`min-height`), statt es abzuschneiden.
 
