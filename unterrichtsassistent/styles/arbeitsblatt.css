@@ -330,9 +330,10 @@ p:has(+ table), p:has(+ .karo), .lueckentext:has(+ .wortspeicher) { break-after:
 p:not(.bildgitter > p):has(+ p > img:only-child), p:has(+ figure) { break-after: avoid; }
 
 /* Gerüst (Schülerfassung): Rahmen und Überschriften der Teilbilder zum gemeinsamen Zeichnen */
-.freiflaechegeruest { padding: 2pt 1.9mm 4pt; }
+.freiflaechegeruest { padding: 0 1.9mm 1pt; }
 .freiflaechegeruest p { margin: 2pt 0; text-align: center; }
-.freiflaechegeruest figure, .freiflaechegeruest p:has(> img:only-child) { margin: 4pt 0; text-align: center; }
+.freiflaechegeruest figure, .freiflaechegeruest p:has(> img:only-child) { margin: 2pt 0; text-align: center; }
+.freiflaechegeruest p:has(> img:only-child) { line-height: 0; }   /* keine Leerzeile unter dem Bild */
 ol .freiflaeche { margin-left: -7.5mm; }
 
 /* Lückentext: Schreiblinie (Schülerfassung), unterstrichenes Wort (Lösungsfassung) */
