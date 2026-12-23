@@ -384,7 +384,8 @@ local function freiflaeche(el)
     blocks:insert(pandoc.Div(geruest, pandoc.Attr('', { 'freiflaechegeruest' })))
   end
   return pandoc.Div(blocks, pandoc.Attr(el.identifier, { 'freiflaeche' },
-    { style = ('height:%smm'):format(hoehe) }))
+    -- mit Gerüst nur Mindesthöhe: Ein höheres Bild ragt sonst aus dem Rahmen über den folgenden Text
+    { style = (#geruest > 0 and 'min-height:%smm' or 'height:%smm'):format(hoehe) }))
 end
 
 -- Absätze, die mit **Schritt n:** beginnen, als Schritt markieren
@@ -520,6 +521,16 @@ local function luecke(el)
   return el
 end
 
+-- Verweis eines Punkts (→ AB 02, …) in eine eigene Zeile: Zeilenumbruch statt des Leerzeichens vor dem Pfeil
+local function verweis_zeile(inl)
+  for k = 2, #inl do
+    if inl[k].t == 'Str' and inl[k].text:sub(1, 3) == '\u{2192}' and (inl[k - 1].t == 'Space' or inl[k - 1].t == 'SoftBreak') then
+      inl[k - 1] = pandoc.LineBreak()
+      return
+    end
+  end
+end
+
 -- Kompetenzcheck mit ampel="sicher, unsicher, noch nicht": jede Checkliste (`- [ ] Ich kann …`)
 -- wird eine Tabelle mit dem Text links und je einem Kästchen pro Stufe (Kopfzeile = Stufen).
 function ampel_tabelle(blocks, ampel)
@@ -556,13 +567,7 @@ function ampel_tabelle(blocks, ampel)
         local inl = pandoc.Inlines(item[1].content)
         inl:remove(1)
         if inl[1] and inl[1].t == 'Space' then inl:remove(1) end
-        -- Verweis (→ AB 02, …) in eine eigene Zeile: Zeilenumbruch statt des Leerzeichens vor dem Pfeil
-        for k = 2, #inl do
-          if inl[k].t == 'Str' and inl[k].text:sub(1, 3) == '\u{2192}' and inl[k - 1].t == 'Space' then
-            inl[k - 1] = pandoc.LineBreak()
-            break
-          end
-        end
+        verweis_zeile(inl)
         local z = { { pandoc.Plain(inl) } }
         for _ = 1, #stufen do z[#z + 1] = kaestchen() end
         zeilen[#zeilen + 1] = z
@@ -749,7 +754,24 @@ local function Div(el)
     local satz = el.attributes.satz or 'Wiederhole, was du nicht ankreuzen kannst, mit den genannten Aufgaben.'
     local ampel = el.attributes.ampel
     el.attributes.titel, el.attributes.satz, el.attributes.ampel = nil, nil, nil
-    if ampel and ampel ~= '' then el.content = ampel_tabelle(el.content, ampel) end
+    if ampel and ampel ~= '' then
+      el.content = ampel_tabelle(el.content, ampel)
+    else
+      for _, b in ipairs(el.content) do
+        if b.t == 'BulletList' then
+          for _, item in ipairs(b.content) do
+            if item[1] and (item[1].t == 'Plain' or item[1].t == 'Para') then
+              local inl = pandoc.Inlines(item[1].content)
+              -- nur, wenn der Satz eine Zeile füllt und der Verweis nicht mehr dahinter passt (sonst käme eine Zeile dazu)
+              local text = pandoc.utils.stringify(inl)
+              local satz = text:match('^(.-)%s*\u{2192}') or text
+              if (utf8.len(text) or 0) > 95 and (utf8.len(satz) or 0) <= 95 then verweis_zeile(inl) end
+              item[1].content = inl
+            end
+          end
+        end
+      end
+    end
     if satz ~= '' then
       -- „|“ im Satz trennt Zeilen (Zeilenumbruch im Absatz)
       local inl = pandoc.Inlines({})
@@ -896,6 +918,40 @@ local function Textpfeile(inls)
   if geaendert then return inls end
 end
 
+-- Feste Leerzeichen, wo ein Umbruch das Lesen stört: Zahl und Einheit („100 °C“), Verweis und Nummer („AB 05“, „Aufgabe 1“),
+-- Abkürzungen („z. B.“), Vorzahl und Formel („3 H₂“), kleine Anzahl und Nomen („2 Atome“), Pfeil und „+“ mit dem Wort danach (umbrochen wird also vor dem Pfeil).
+local function menge(t) local m = {}; for w in t:gmatch('%S+') do m[w] = true end; return m end
+local EINHEITEN = menge('°C °F K % ‰ t kg g mg µg L mL cL m km dm cm mm nm pm cm³ dm³ m³ cm² m² s min h d J kJ kcal MJ V mV A mA W kW kWh Pa '
+  .. 'hPa bar mol mmol u N ppm BE Minuten Minute Sekunden Stunden Tropfen g/mol g/L mg/L mol/L mmol/L g/cm³ g/mL kg/m³ kJ/mol kJ/g kJ/kg km/h')
+local VERWEISE = menge('AB Ü Aufgabe Aufgaben Teilaufgabe Abbildung Abb. Tabelle Tab. Schritt Schritte Schritten Seite S. Std. UV Kapitel Teil Versuch '
+  .. 'Klasse Jahrgang Jg. Nr. Beispiel Satz Punkt Karte Kasten Bild Station Material')
+local ABKUERZUNG = { ['z.'] = 'B.', ['d.'] = 'h.', ['u.'] = 'a.', ['o.'] = 'Ä.', ['s.'] = 'o.' }
+local function fest(l, r)
+  if not l or l.t ~= 'Str' or not r then return false end
+  local lt = l.text:gsub('^[%(%[]+', ''):gsub('^„', ''):gsub('^–', '')
+  if lt == '\u{2192}' or lt == '\u{27F6}' or lt == '+' then return true end
+  if r.t == 'Math' then return lt:match('^%d+$') ~= nil or lt == '·' end
+  if r.t ~= 'Str' then return false end
+  local rt = r.text
+  if lt:match('%d$') then
+    local e = rt:gsub('[%.,;:!%?%)%]]+$', ''):gsub('“$', ''):gsub('[%.,;:!%?%)%]]+$', '')
+    if EINHEITEN[e] then return true end
+    -- kleine Anzahl und kurzes Nomen („1 Becherglas“, „2 Atome“)
+    if lt:match('^%d%d?$') and rt:match('^%u%l') and #e <= 12 then return true end
+  end
+  if VERWEISE[lt] then return rt:match('^%d') ~= nil or rt:match('^G%d') ~= nil or rt:match('^%u[%.,;:%)]*$') ~= nil end
+  return ABKUERZUNG[lt] ~= nil and rt:sub(1, #ABKUERZUNG[lt]) == ABKUERZUNG[lt]
+end
+local function Feste_Abstaende(inls)
+  local geaendert = false
+  for i = 2, #inls - 1 do
+    if (inls[i].t == 'Space' or inls[i].t == 'SoftBreak') and fest(inls[i - 1], inls[i + 1]) then
+      inls[i] = pandoc.Str('\u{00A0}'); geaendert = true
+    end
+  end
+  if geaendert then return inls end
+end
+
 local function Span(el)
   if el.classes:includes('loesung') and not loesung then return {} end
   if el.classes:includes('luecke') then return luecke(el) end
@@ -936,10 +992,19 @@ local function Testkopf(el)
   return pandoc.Div({ tab }, pandoc.Attr('', { 'testkopf' }))
 end
 
+-- Index hinter einer Klammer (Mg(NO3)2) wie im Schriftsatz an die Klammer setzen: MathML nimmt sonst die ganze Gruppe „(NO3)“ als
+-- Basis und rückt die Zahl unter den Index in der Klammer. Nur Summenformeln (\text und Index in der Klammer), nur HTML.
+local function klammerindex(tex)
+  return (tex:gsub('(%b())_', function(k)
+    if not (k:find('\\text', 1, true) and k:find('_', 1, true)) then return nil end
+    return '\\text{(}' .. k:sub(2, -2) .. '\\text{)}{}_'
+  end))
+end
+
 -- Lange Formel (TeX nach mhchem.lua) auf oberster Ebene nach „+“ und nach Reaktionspfeilen in mehrere Formeln teilen,
 -- damit der Browser dort umbrechen kann (MathML bricht in Chromium nicht um). Nur mit formel_umbruch, nur HTML.
 local PFEILE = { '\\longrightarrow', '\\mathrel{\u{27F6}}', '\\rightleftharpoons', '\\longleftarrow', '\\longleftrightarrow' }
-local function Math(el)
+local function formel_teilen(el)
   if not formel_umbruch or el.mathtype ~= 'InlineMath' or not FORMAT:match('html') then return nil end
   local s = el.text
   local sichtbar = s:gsub('\\%a+', ''):gsub('[{}_^%s]', '')
@@ -979,6 +1044,15 @@ local function Math(el)
     aus:insert(pandoc.Math('InlineMath', '{' .. t .. '}'))
   end
   return aus
+end
+
+local function Math(el)
+  if not FORMAT:match('html') then return nil end
+  -- Dezimalkomma ohne Lücke: 1{,}4 setzt MathML sonst als Aufzählung „1, 4“
+  local text = klammerindex(el.text):gsub('(%d){,}(%d)', '%1\\text{,}%2')
+  if text ~= el.text then el.text = text end
+  local geteilt = formel_teilen(el)
+  return geteilt or el
 end
 
 -- ---------------------------------------------------------------- Individuelle Übung als eigenes Blatt
@@ -1184,16 +1258,17 @@ local function ue_aufteilen(doc)
     if b.t == 'Div' and b.classes:includes('ue-teil') then
       if not gesetzt then
         gesetzt = true
-        local satz = pandoc.Inlines(nummern_text(nr) .. (#nr == 1 and ' steht' or ' stehen') .. ' auf einem eigenen Blatt, '
-          .. 'freiwillig für alle, die mehr üben oder sich vertiefen möchten.')
-        satz:insert(pandoc.Space())
+        local mit_qr = ue.link and ue.link ~= ''
+        local satz = pandoc.Inlines(nummern_text(nr) .. (#nr == 1 and ' steht' or ' stehen') .. ' auf einem eigenen Blatt'
+          .. (mit_qr and '. ' or ', freiwillig für alle, die mehr üben oder sich vertiefen möchten. '))
         satz:extend(meta_inlines(ue.text, UE_STANDARD_TEXT))
         local inhalt = pandoc.Blocks({ pandoc.Para(satz) })
-        local mit_qr = ue.link and ue.link ~= ''
-        if mit_qr then
-          inhalt:insert(pandoc.Para({ pandoc.Link(pandoc.Inlines((ue.link:gsub('^https?://', ''))), ue.link) }))   -- Anzeige ohne https://
+        if mit_qr then   -- flache Zeile: Text und Link links, kleiner QR-Code rechts
+          satz:insert(pandoc.Space())
+          satz:insert(pandoc.Link(pandoc.Inlines((ue.link:gsub('^https?://', ''))), ue.link))   -- Anzeige ohne https://
+          inhalt[1].content = satz
           if ue.qr and ue.qr ~= '' then
-            inhalt:insert(pandoc.Para({ pandoc.Image({}, ue.qr, '', pandoc.Attr('', {}, { width = '25mm' })) }))
+            inhalt:insert(pandoc.Para({ pandoc.Image({}, ue.qr, '', pandoc.Attr('', {}, { width = '15mm' })) }))
           end
         end
         aus:extend(ue_kasten(inhalt, mit_qr))
@@ -1285,6 +1360,7 @@ return {
   { Span = Span, Div = Div, Figure = Figure, Math = Math },
   { Para = Tabellenunterschrift },
   { Inlines = Textpfeile },
+  { Inlines = Feste_Abstaende },
   { Inlines = Formeln_zusammenhalten },
   { Pandoc = ue_aufteilen },
 }

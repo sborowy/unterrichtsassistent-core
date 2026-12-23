@@ -1,5 +1,16 @@
 # Änderungen am Kern
 
+## 0.13.0 (23.12.2026)
+- Feste Leerzeichen, wo ein Umbruch das Lesen stört (alle Ausgaben): Zahl und Einheit („100 °C“), Verweis und Nummer („AB 05“), „z. B.“,
+  Vorzahl und Formel („3 H₂“), kleine Anzahl und kurzes Nomen („2 Atome“), Pfeil und „+“ mit dem Wort danach. Prüfungen, die Text aus dem
+  Export vergleichen, müssen feste Leerzeichen (U+00A0) wie Leerzeichen behandeln.
+- Silbentrennung nur noch im Fließtext und nur bei langen Wörtern; in Listen, Beispielen, Merksätzen und Kästen aus.
+- Index hinter einer Klammer (Mg(NO₃)₂) sitzt an der Klammer; Dezimalkomma in Formeln ohne Lücke.
+- Kasten „Individuelle Übung“ flach (Link in der Zeile, QR-Code 15 mm), Kopfleiste der Wissenssicherung flach: weniger fast leere letzte Seiten.
+- Kompetenzcheck: Verweise auf Aufgaben auch bei Listen in eigener Zeile, wenn er nicht mehr hinter den Satz passt; Stufen („noch nicht“) in einer Zeile, Tabelle darf zwischen
+  Zeilen umbrechen. Verweis „→ Heft, <Thema>“ für Stoff ohne Blatt erlaubt.
+- Freifläche mit Gerüst wächst mit dem Bild (`min-height`), statt es abzuschneiden.
+
 ## 0.12.0 (22.12.2026)
 - Interne Website mit den Seiten für Lernende (`werkzeuge/lernende.py`): klickbare Lernlandkarten und Klausurseiten unter `lernende/`,
   Kurzpfade der Ü-Blätter unter `<code>/`, AR-Modelle unter `ar/` (Fachwerkzeug `ar_modelle.py` und gebaute `ar/ausgabe/`), Übersicht

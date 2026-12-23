@@ -355,7 +355,7 @@ Punkt auf Aufgaben verweist, mit denen man wiederholt oder vertieft. Prüfskript
   trennen: `→ AB 04, Aufgabe 2; AB 05, Aufgabe 3`.
 - Abschnitt statt Aufgabe: `→ AB 08, Schritt 6` (Erarbeitung) bzw. `→ AB 04, Teil 1` (z. B. die Checkliste einer praktischen
   Prüfung): Das Zielblatt braucht eine Überschrift, die mit „Schritt 6“ bzw. „Teil 1“ beginnt; kein Bereich.
-- Material, das nicht im Repo liegt: `→ Std. 3–4 (Material nicht im Repo)` (wird nicht geprüft).
+- Material, das nicht im Repo liegt: `→ Std. 3–4 (Material nicht im Repo)` oder, für Lernende verständlicher, `→ Heft, Stunden zu …` (wird nicht geprüft).
 - Aufgabennummern zählt das Skript wie `filter/arbeitsblatt.lua`: fortlaufend über alle
   `::: aufgaben`-Blöcke des Blatts, `nummer=neu` beginnt wieder bei 1.
 - Gemeinsam bearbeitete Aufgaben (`::: gemeinsam`, Nummern G1, G2 …, eigener Zähler):
