@@ -42,6 +42,7 @@ Passwort unverschlüsselt durchs Netz; im Heimnetz/VPN ist das meist vertretbar.
   cd /var/www/unterrichtsassistent && git fetch --depth 1 origin site && git reset --hard origin/site
   ```
   `reset` statt `pull`, weil GitHub den Branch `site` bei jedem Bau neu schreibt (kein Verlauf).
+  Danach löscht das Skript frühere Stände (Reflog leeren, `git gc --prune=now`); unter 1 GB freiem Platz holt es nichts und meldet das im Protokoll.
   Ohne systemd ginge auch Cron:
   `*/5 * * * * assistent cd /var/www/unterrichtsassistent && git fetch -q --depth 1 origin site && git reset -q --hard origin/site`
 - nginx (`/etc/nginx/sites-available/unterrichtsassistent`): nur statische Dateien, `.git` und
