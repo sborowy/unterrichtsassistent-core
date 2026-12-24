@@ -65,6 +65,9 @@ GitHub (rund 3 bis 5 Stunden im Monat).
 - Dienst: `systemctl status 'actions.runner.*'`, Protokoll: `journalctl -u 'actions.runner.*' -n 50`.
 - Das Runner-Programm aktualisiert sich selbst. Systempakete: `apt update && apt upgrade`.
 - Zwischenspeicher leeren (erzwingt vollen Neubau): `rm -rf /home/runner/zwischenspeicher/<repo>`.
+- Speicherplatz: Ein Lauf braucht rund 1 GB freien Platz, der Workflow prüft am Anfang auf 3 GB und bricht sonst gleich ab. Nachsehen:
+  `df -h /`, dann `du -xh --max-depth=2 /home /srv /var /tmp | sort -h | tail -20`. Teilt sich der Runner den Container mit dem Agenten,
+  belegen oft alte Worktrees des Agenten den meisten Platz.
 - Abmelden: Token unter *Settings → Actions → Runners → <Runner> → Remove*, dann
   `ENTFERNEN=1 TOKEN=<Token> bash runner-einrichten.sh https://github.com/<besitzer>/<repo>`; Variable `RUNNER` löschen.
 - Zurück auf GitHub-Runner: Variable `RUNNER` löschen (kostet wieder Minuten).

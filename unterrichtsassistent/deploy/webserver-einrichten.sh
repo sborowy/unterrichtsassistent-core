@@ -74,16 +74,28 @@ fi
 als git -C "$WEB" config core.sshCommand "$GIT_SSH_COMMAND"
 
 # 5. Alle 5 Minuten abholen. reset statt pull: GitHub überschreibt den Branch site bei jedem Bau.
+MIN_MB="${MIN_MB:-1024}"               # so viel muss frei sein: neuer Stand (~350 MB) plus Umpacken beim Aufräumen
 mkdir -p "$P/usr/local/bin" "$P/etc/systemd/system"
 cat > "$P/usr/local/bin/$DIENST" <<EOF
 #!/bin/sh
 # Holt den neuesten Stand des Branches site (eingerichtet von deploy/webserver-einrichten.sh).
 set -e
 cd "$WEB"
+# Frühere Stände löschen: Jeder Bau ersetzt site durch einen neuen Commit; ohne das hier halten Reflog und Schonfrist sie wochenlang fest.
+aufraeumen() { git reflog expire --expire=now --expire-unreachable=now --all; git gc -q --prune=now; }
+frei() { df -Pm . | awk 'NR==2 {print \$4}'; }
+if [ "\$(frei)" -lt $MIN_MB ]; then
+  aufraeumen || true
+  if [ "\$(frei)" -lt $MIN_MB ]; then
+    echo "Zu wenig Speicherplatz: \$(frei) MB frei, nötig sind $MIN_MB MB. Die Website bleibt auf dem alten Stand." >&2
+    exit 1
+  fi
+fi
+alt=\$(git rev-parse HEAD)
 git fetch -q --depth 1 origin site
 git reset -q --hard origin/site
 git clean -qfd
-git gc -q --auto
+if [ "\$(git rev-parse HEAD)" != "\$alt" ]; then aufraeumen; fi
 EOF
 chmod 755 "$P/usr/local/bin/$DIENST"
 cat > "$P/etc/systemd/system/$DIENST.service" <<EOF

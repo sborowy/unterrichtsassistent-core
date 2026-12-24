@@ -1,5 +1,10 @@
 # Änderungen am Kern
 
+## 0.13.1 (24.12.2026)
+- `deploy/webserver-einrichten.sh`: Das Abholen löscht frühere Stände von `site` sofort (Reflog, `git gc --prune=now`), statt sie wochenlang
+  aufzuheben, und bricht bei weniger als 1 GB freiem Platz mit einer Meldung ab (`MIN_MB`). Auf einer bestehenden VM das Skript einmal erneut starten.
+- `docs/betrieb-runner.md`: was auf der Platte des Runners Platz braucht und wie man nachsieht.
+
 ## 0.13.0 (23.12.2026)
 - Feste Leerzeichen, wo ein Umbruch das Lesen stört (alle Ausgaben): Zahl und Einheit („100 °C“), Verweis und Nummer („AB 05“), „z. B.“,
   Vorzahl und Formel („3 H₂“), kleine Anzahl und kurzes Nomen („2 Atome“), Pfeil und „+“ mit dem Wort danach. Prüfungen, die Text aus dem
