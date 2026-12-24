@@ -277,6 +277,7 @@ def punkte(b: Bild) -> list[str]:
         aus.append("Gerüst: " + re.sub(r"\s+", " ", b.feld("SCAFFOLD")))
     for name, wort in (("DO NOT SHOW", "Fehlt im Bild"), ("CHECK", "Prüfung")):
         saetze = re.split(r"(?<=[.!?])\s+(?=[A-Z])", re.sub(r"\s+", " ", b.feld(name)))
+        saetze = re.sub(r"\n(?=Avoid this\b)", " ", "\n".join(saetze)).split("\n")   # „Avoid this.“ gehört zum Satz davor
         aus += [f"{wort}: {s}" for s in saetze if s]
     return aus
 
@@ -423,6 +424,17 @@ def pruefe(auswahl: list[Bild], vorschau: Path | None = None, kurz: bool = False
 
 
 # ------------------------------------------------------------------------------------------------ Eintragen
+def offene_kaesten(davor: str) -> set[str]:
+    """Klassen der Kästen (`:::`), die am Ende von `davor` noch offen sind."""
+    stapel: list[str] = []
+    for m in re.finditer(r"^[ \t]*:{3,}[ \t]*(.*)$", davor, re.M):
+        if m[1].strip():
+            stapel.append(m[1])
+        elif stapel:
+            stapel.pop()
+    return {k for s in stapel for k in re.findall(r"^[\w-]+|(?<=\.)[\w-]+", re.sub(r'"[^"]*"', "", s.strip()))}
+
+
 def trage_ein(text: str, b: Bild, modell: str) -> str:
     """Todo-Block durch die bleibende Beschreibung ersetzen und, wenn nötig, das Bild direkt danach einbinden."""
     for m in inv.TODO_RE.finditer(text):
@@ -441,7 +453,7 @@ def trage_ein(text: str, b: Bild, modell: str) -> str:
     bild = f"{ind}![{b.attr.get('titel', '')}]({pfad}){breite}"
     fassungen = set((b.attr.get("fassungen") or "schueler loesung lehrkraft").split())
     huelle = {frozenset({"lehrkraft"}): "lehrkraft", frozenset({"loesung", "lehrkraft"}): "loesung"}.get(frozenset(fassungen))
-    if huelle:
+    if huelle and huelle not in offene_kaesten(text[:m.start()]):
         aussen = zaun + ":"
         block, bild = f"{ind}{aussen} {huelle}\n{block}", f"{bild}\n{ind}{aussen}"
     return f"{text[:m.start()]}{block}\n\n{bild}{danach}"
