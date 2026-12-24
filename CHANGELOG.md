@@ -1,5 +1,12 @@
 # Änderungen am Kern
 
+## 0.14.0 (24.12.2026)
+- Nummerierte Schritte stehen untereinander, nie nebeneinander im Fließtext: „(1) … (2) …“, „① … ② …“ und „Schritt 1: … Schritt 2: …“ in
+  einem Absatz bekommen je Schritt eine eigene Zeile (alle Fassungen, auch Word). Verweise im Satz („verschiebt (1) nach rechts“) bleiben.
+- Listen in Wissenssicherung und Merkkasten linksbündig.
+- Formelsatz: Index sitzt auch hinter „(OH)“ und „[…]“ auf der Zeile; Bindungsstriche (H₂C=CH₂) und Ladungszahlen in Klammern („2 · (3+)“)
+  ohne die Abstände von Rechenzeichen.
+
 ## 0.13.2 (24.12.2026)
 - `bildauftrag.py fertig`: keine zweite Hülle `::: lehrkraft` bzw. `::: loesung`, wenn das Todo schon in einem solchen Kasten steht.
 - `bildauftrag.py auftrag`: „Avoid this.“ steht in der Prüfliste beim Satz, auf den es sich bezieht, nicht als eigener Punkt.
