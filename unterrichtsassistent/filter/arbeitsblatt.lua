@@ -388,6 +388,99 @@ local function freiflaeche(el)
     { style = (#geruest > 0 and 'min-height:%smm' or 'height:%smm'):format(hoehe) }))
 end
 
+-- Nummerierte Schritte stehen untereinander, nie nebeneinander im Fließtext (Lehrkraft 24.12.2026): „(1) … (2) …“, „① … ② …“ und
+-- „Schritt 1: … Schritt 2: …“ in einem Absatz bekommen je Schritt eine eigene Zeile. Als Schritt zählt eine Nummer nur am Satz- oder
+-- Gliedanfang und nur in lückenloser Folge ab 1; Verweise im Satz („verschiebt (1) nach rechts“) und Gewichte („Preis (1)“) bleiben.
+-- „1. … 2. …“ im Fließtext wird nicht umgesetzt (Verwechslung mit „1. Schale“): Dort gehört eine Liste ins Blatt.
+local KREISZAHL = { ['\u{2460}'] = 1, ['\u{2461}'] = 2, ['\u{2462}'] = 3, ['\u{2463}'] = 4, ['\u{2464}'] = 5, ['\u{2465}'] = 6,
+                    ['\u{2466}'] = 7, ['\u{2467}'] = 8, ['\u{2468}'] = 9 }
+local function schritt_nummer(inls, i)
+  local x = inls[i]
+  local art = ''
+  if x.t == 'Strong' and #x.content > 0 then inls, i, x, art = x.content, 1, x.content[1], 'fett ' end
+  if x.t ~= 'Str' then return nil end
+  if KREISZAHL[x.text] then return art .. 'kreis', KREISZAHL[x.text] end
+  local n = x.text:match('^%((%d)%)$')
+  if n then return art .. 'klammer', tonumber(n) end
+  if x.text == 'Schritt' then
+    local r = inls[i + 2]
+    n = r and r.t == 'Str' and r.text:match('^(%d)[:%.]$')
+    local danach = inls[i + 4]
+    if not n and r and r.t == 'Str' and ((danach and danach.t == 'Str' and danach.text:match('^%(')) or (art ~= '' and not inls[i + 3])) then
+      n = r.text:match('^(%d)$')                          -- „Schritt 2 (Minuspol mal 2): …“
+    end
+    if n then return art .. 'wort', tonumber(n) end
+    -- „Schritt 3 und 4:“ zählt als ein Glied und führt die Folge bis zur zweiten Nummer weiter
+    local u, z = inls[i + 4], inls[i + 6]
+    n = r and r.t == 'Str' and r.text:match('^(%d)$')
+    local m = n and u and u.t == 'Str' and u.text == 'und' and z and z.t == 'Str' and z.text:match('^(%d):$')
+    if m then return art .. 'wort', tonumber(n), tonumber(m) end
+  end
+end
+local function ist_abstand(x) return x.t == 'Space' or x.t == 'SoftBreak' or x.t == 'LineBreak' end
+local function gliedende(inls, i)      -- steht vor inls[i] der Absatzanfang oder ein Satz- oder Gliedende?
+  local j = i - 1
+  while j > 0 and ist_abstand(inls[j]) do j = j - 1 end
+  if j == 0 then return true end
+  if j == i - 1 then return false end
+  local x = inls[j]
+  while (x.t == 'Strong' or x.t == 'Emph' or x.t == 'Span') and #x.content > 0 do x = x.content[#x.content] end
+  if x.t == 'Math' then return true end
+  return x.t == 'Str' and (x.text:find('[%.,;:!%?%)]$') ~= nil or x.text:find('“$') ~= nil or x.text:find('–$') ~= nil)
+end
+-- Vorspann und Schritte eines Absatzes; nil, wenn keine Folge darin steht. „Schritt n:“ darf am Absatzanfang auch später beginnen (4, 5).
+local function schritte_teilen(inls)
+  local start, folge, naechste = {}, nil, 1
+  for i = 1, #inls do
+    local art, n, bis = schritt_nummer(inls, i)
+    if art and i == 1 and art:find('wort') then naechste = n end
+    if art and n == naechste and (folge == nil or art == folge) and gliedende(inls, i) then
+      start[#start + 1] = i
+      folge, naechste = art, (bis or n) + 1
+    end
+  end
+  if #start < 2 then return nil end
+  local aus = pandoc.Inlines({})
+  for i = 1, start[1] - 1 do aus:insert(inls[i]) end
+  while #aus > 0 and ist_abstand(aus[#aus]) do aus:remove(#aus) end
+  local schritte = {}
+  for k = 1, #start do
+    local z = pandoc.Inlines({})
+    for i = start[k], (start[k + 1] or #inls + 1) - 1 do z:insert(inls[i]) end
+    while #z > 0 and ist_abstand(z[#z]) do z:remove(#z) end
+    schritte[k] = z
+  end
+  return aus, schritte
+end
+local function Schritte_untereinander(el)
+  local aus, schritte = schritte_teilen(el.content)
+  if not aus then return nil end
+  local kurz = #pandoc.utils.stringify(aus) <= 3           -- „a) ① …“: Der erste Schritt bleibt hinter dem Buchstaben.
+  for k, z in ipairs(schritte) do
+    if k == 1 and #aus > 0 and kurz then
+      aus:insert(pandoc.Space())
+      aus:extend(z)
+    elseif is_docx() then
+      if #aus > 0 then aus:insert(pandoc.LineBreak()) end
+      aus:extend(z)
+    else
+      -- Leerzeichen dazwischen, damit der Text beim Kopieren und in Suchen lesbar bleibt
+      if #aus > 0 then aus:insert(pandoc.Space()) end
+      aus:insert(pandoc.Span(z, pandoc.Attr('', { 'schrittzeile' })))
+    end
+  end
+  el.content = aus
+  return el
+end
+local function Schrittlisten(l)          -- Listenpunkte ohne Absatz (Plain); Tabellenzellen bleiben unberührt
+  for _, punkt in ipairs(l.content) do
+    for i, b in ipairs(punkt) do
+      if b.t == 'Plain' then punkt[i] = Schritte_untereinander(b) or b end
+    end
+  end
+  return l
+end
+
 -- Absätze, die mit **Schritt n:** beginnen, als Schritt markieren
 local function ist_schritt(b)
   if (b.t ~= 'Para' and b.t ~= 'Plain') or not b.content[1] or b.content[1].t ~= 'Strong' then return false end
@@ -398,7 +491,18 @@ local function beispiel(el)
   local titel = el.attributes.titel
   local kopf = 'Beispiel' .. ((titel and titel ~= '') and (': ' .. titel) or '')
   local inhalt = pandoc.Blocks({})
+  -- mehrere fette Schritte in einem Absatz: je Schritt ein eigener Absatz (mit eigenem Balken)
+  local bloecke = pandoc.Blocks({})
   for _, b in ipairs(el.content) do
+    local vorspann, schritte
+    if ist_schritt(b) then vorspann, schritte = schritte_teilen(b.content) end
+    if schritte and #vorspann == 0 then
+      for _, z in ipairs(schritte) do bloecke:insert(pandoc.Para(z)) end
+    else
+      bloecke:insert(b)
+    end
+  end
+  for _, b in ipairs(bloecke) do
     if ist_schritt(b) and not is_docx() then
       inhalt:insert(pandoc.Div({ b }, pandoc.Attr('', { 'schritt' })))
     else
@@ -995,9 +1099,21 @@ end
 -- Index hinter einer Klammer (Mg(NO3)2) wie im Schriftsatz an die Klammer setzen: MathML nimmt sonst die ganze Gruppe „(NO3)“ als
 -- Basis und rückt die Zahl unter den Index in der Klammer. Nur Summenformeln (\text und Index in der Klammer), nur HTML.
 local function klammerindex(tex)
-  return (tex:gsub('(%b())_', function(k)
-    if not (k:find('\\text', 1, true) and k:find('_', 1, true)) then return nil end
-    return '\\text{(}' .. k:sub(2, -2) .. '\\text{)}{}_'
+  local function flach(auf, zu)
+    return function(k)
+      if not k:find('\\text', 1, true) then return nil end
+      return '\\text{' .. auf .. '}' .. k:sub(2, -2) .. '\\text{' .. zu .. '}{}_'
+    end
+  end
+  -- „MgCl₂“: Die Unterlänge des g zöge den Index nach unten.
+  tex = tex:gsub('(\\text{%a*[gpqy]%a*})_', '%1{}_')
+  tex = tex:gsub('(%b())_', flach('(', ')')):gsub('(%b[])_', flach('[', ']'))
+  -- „ΔH(MgCl₂)“: Auch ohne Index dahinter zieht die mitwachsende Klammer den inneren Index nach unten.
+  if tex:find('\\left', 1, true) then return tex end
+  return (tex:gsub('%b()', function(k)
+    if k:sub(1, 2) == '(}' then return nil end              -- schon als Text gesetzt
+    if not (k:find('\\text', 1, true) and k:find('_', 1, true)) or k:find('frac', 1, true) then return nil end
+    return '\\text{(}' .. k:sub(2, -2) .. '\\text{)}'
   end))
 end
 
@@ -1049,7 +1165,11 @@ end
 local function Math(el)
   if not FORMAT:match('html') then return nil end
   -- Dezimalkomma ohne Lücke: 1{,}4 setzt MathML sonst als Aufzählung „1, 4“
-  local text = klammerindex(el.text):gsub('(%d){,}(%d)', '%1\\text{,}%2')
+  -- Ladungszahl in Klammern („2 · (3+)“) und Bindungsstriche aus der Formel ohne den Abstand eines Rechenzeichens
+  local text = klammerindex(el.text):gsub('%((%d)([+%-])%)', function(z, v)
+    return '\\text{(' .. z .. (v == '+' and '+' or '\u{2212}') .. ')}'
+  end)
+  text = text:gsub('{=}', '\\text{=}'):gsub('{%-}', '\\text{\u{2013}}'):gsub('{\\equiv}', '\\text{\u{2261}}'):gsub('(%d){,}(%d)', '%1\\text{,}%2')
   if text ~= el.text then el.text = text end
   local geteilt = formel_teilen(el)
   return geteilt or el
@@ -1360,6 +1480,7 @@ return {
   { Span = Span, Div = Div, Figure = Figure, Math = Math },
   { Para = Tabellenunterschrift },
   { Inlines = Textpfeile },
+  { Para = Schritte_untereinander, BulletList = Schrittlisten, OrderedList = Schrittlisten },
   { Inlines = Feste_Abstaende },
   { Inlines = Formeln_zusammenhalten },
   { Pandoc = ue_aufteilen },

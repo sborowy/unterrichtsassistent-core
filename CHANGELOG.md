@@ -1,5 +1,12 @@
 # Änderungen am Kern
 
+## 0.14.0 (24.12.2026)
+- Nummerierte Schritte stehen untereinander, nie nebeneinander im Fließtext: „(1) … (2) …“, „① … ② …“ und „Schritt 1: … Schritt 2: …“ in
+  einem Absatz bekommen je Schritt eine eigene Zeile (alle Fassungen, auch Word). Verweise im Satz („verschiebt (1) nach rechts“) bleiben.
+- Listen in Wissenssicherung und Merkkasten linksbündig.
+- Formelsatz: Index sitzt auch hinter „(OH)“ und „[…]“ auf der Zeile; Bindungsstriche (H₂C=CH₂) und Ladungszahlen in Klammern („2 · (3+)“)
+  ohne die Abstände von Rechenzeichen.
+
 ## 0.13.1 (24.12.2026)
 - `deploy/webserver-einrichten.sh`: Das Abholen löscht frühere Stände von `site` sofort (Reflog, `git gc --prune=now`), statt sie wochenlang
   aufzuheben, und bricht bei weniger als 1 GB freiem Platz mit einer Meldung ab (`MIN_MB`). Auf einer bestehenden VM das Skript einmal erneut starten.

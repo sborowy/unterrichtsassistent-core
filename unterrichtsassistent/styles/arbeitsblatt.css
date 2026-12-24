@@ -369,6 +369,12 @@ ol .beispiel { margin-left: -7.5mm; }
 .wissenssicherung .wissenssicherungkopf p { margin: 0; text-align: left; }   /* Kopfleiste flach und linksbündig wie beim Beispiel */
 .wissenssicherung strong { color: var(--akzent); }
 .wissenssicherung > *:last-child { margin-bottom: 6pt; }
+.wissenssicherung ol, .wissenssicherung ul, .merkkasten ol, .merkkasten ul { text-align: left; }   /* Schritte und Punkte linksbündig */
+.wissenssicherung ol > li, .merkkasten ol > li { margin-top: 1pt; }
+.wissenssicherung:has(> ol, > ul) p, .merkkasten:has(> ol, > ul) p { text-align: left; }
+/* Nummerierte Schritte eines Absatzes, je einer pro Zeile (filter/arbeitsblatt.lua, Schritte_untereinander) */
+.schrittzeile { display: block; text-align: left; padding-left: 5.5mm; text-indent: -5.5mm; }
+.schrittzeile > * { text-indent: 0; }
 ol .wissenssicherung { margin-left: -7.5mm; }
 
 /* Gemeinsam bearbeitete Aufgaben: Nummern G1, G2 … */
