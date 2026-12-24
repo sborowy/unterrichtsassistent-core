@@ -7,6 +7,10 @@
 - Formelsatz: Index sitzt auch hinter „(OH)“ und „[…]“ auf der Zeile; Bindungsstriche (H₂C=CH₂) und Ladungszahlen in Klammern („2 · (3+)“)
   ohne die Abstände von Rechenzeichen.
 
+## 0.13.2 (24.12.2026)
+- `bildauftrag.py fertig`: keine zweite Hülle `::: lehrkraft` bzw. `::: loesung`, wenn das Todo schon in einem solchen Kasten steht.
+- `bildauftrag.py auftrag`: „Avoid this.“ steht in der Prüfliste beim Satz, auf den es sich bezieht, nicht als eigener Punkt.
+
 ## 0.13.1 (24.12.2026)
 - `deploy/webserver-einrichten.sh`: Das Abholen löscht frühere Stände von `site` sofort (Reflog, `git gc --prune=now`), statt sie wochenlang
   aufzuheben, und bricht bei weniger als 1 GB freiem Platz mit einer Meldung ab (`MIN_MB`). Auf einer bestehenden VM das Skript einmal erneut starten.
