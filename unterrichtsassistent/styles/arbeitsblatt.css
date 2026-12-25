@@ -375,6 +375,8 @@ ol .beispiel { margin-left: -7.5mm; }
 /* Nummerierte Schritte eines Absatzes, je einer pro Zeile (filter/arbeitsblatt.lua, Schritte_untereinander) */
 .schrittzeile { display: block; text-align: left; padding-left: 5.5mm; text-indent: -5.5mm; }
 .schrittzeile > * { text-indent: 0; }
+/* Aufträge im hinweis= einer Freifläche, je einer pro Zeile (auftragsabsatz) */
+.auftragszeile { display: block; padding-left: 2.6mm; text-indent: -2.6mm; }
 ol .wissenssicherung { margin-left: -7.5mm; }
 
 /* Gemeinsam bearbeitete Aufgaben: Nummern G1, G2 … */
