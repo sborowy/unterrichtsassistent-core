@@ -348,6 +348,56 @@ local function kopfdiv(text, klasse)
   return pandoc.Div(pandoc.Para(pandoc.Inlines(text)), pandoc.Attr('', { klasse }))
 end
 
+local KREISZAHL = { ['\u{2460}'] = 1, ['\u{2461}'] = 2, ['\u{2462}'] = 3, ['\u{2463}'] = 4, ['\u{2464}'] = 5, ['\u{2465}'] = 6,
+                    ['\u{2466}'] = 7, ['\u{2467}'] = 8, ['\u{2468}'] = 9 }
+-- Aufträge einer Freifläche (hinweis="Zeichne … Schreibe … Zähle …"): jeder Satz und jede Nummer ①, ② … auf einer eigenen Zeile
+-- (Lehrkraft 24.12.2026: Schritte nie nebeneinander). Kein Schnitt in Klammern, in „…“ und nach Abkürzungen („z. B.“, „Std.“) oder Zahlen.
+local KEIN_SATZENDE = { ['Std.'] = true, ['Nr.'] = true, ['Abb.'] = true, ['Tab.'] = true, ['bzw.'] = true, ['ca.'] = true,
+                        ['usw.'] = true, ['vgl.'] = true, ['max.'] = true, ['min.'] = true, ['evtl.'] = true }
+local function auftraege(text)
+  local zeilen, zeile, tiefe = {}, {}, 0
+  local function fertig()
+    if #zeile > 0 then zeilen[#zeilen + 1] = table.concat(zeile, ' ') end
+    zeile = {}
+  end
+  local vorher
+  for wort in text:gmatch('%S+') do
+    local gross = wort:find('^%u') or wort:find('^Ä') or wort:find('^Ö') or wort:find('^Ü') or wort:find('^„')
+    local ende = vorher and vorher:find('[%.!%?][“%)]*$') and not KEIN_SATZENDE[vorher]
+                 and not vorher:find('^%(?%a%.$') and not vorher:find('^%d+%.$')
+    -- ① … nur am Satz- oder Gliedende („Spalten: ① …“), nicht im Satz („Berechne ① und ②“)
+    local nummer = false
+    for z in pairs(KREISZAHL) do nummer = nummer or wort:sub(1, #z) == z end
+    if tiefe <= 0 and vorher and ((gross and ende) or (nummer and (ende or vorher:find('[:;,]$')))) then
+      fertig()
+    end
+    zeile[#zeile + 1] = wort
+    local function zahl(z) return select(2, wort:gsub(z, '')) end
+    tiefe = tiefe + zahl('%(') - zahl('%)') + zahl('„') - zahl('“')
+    vorher = wort
+  end
+  fertig()
+  return zeilen
+end
+local function auftragsabsatz(text, docx)
+  local zeilen = auftraege(text)
+  if #zeilen < 2 then return pandoc.Inlines(text) end
+  local aus = pandoc.Inlines({})
+  for k, z in ipairs(zeilen) do
+    local nummer = false
+    for kz in pairs(KREISZAHL) do nummer = nummer or z:sub(1, #kz) == kz end
+    if not nummer then z = '\u{2022}\u{00A0}' .. z end
+    if docx then
+      if k > 1 then aus:insert(pandoc.LineBreak()) end
+      aus:extend(pandoc.Inlines(z))
+    else
+      if k > 1 then aus:insert(pandoc.Space()) end
+      aus:insert(pandoc.Span(pandoc.Inlines(z), pandoc.Attr('', { 'auftragszeile' })))
+    end
+  end
+  return aus
+end
+
 local function freiflaeche(el)
   local titel = el.attributes.titel or ''
   local hoehe = tonumber(el.attributes.hoehe or '60') or 60
@@ -365,7 +415,7 @@ local function freiflaeche(el)
       inhalt = inhalt_l
     else
       if hinweis and hinweis ~= '' then
-        inhalt:insert(pandoc.Para({ pandoc.Emph(pandoc.Inlines(hinweis)) }))
+        inhalt:insert(pandoc.Para({ pandoc.Emph(auftragsabsatz(hinweis, true)) }))
       end
       inhalt:extend(geruest)
     end
@@ -378,7 +428,7 @@ local function freiflaeche(el)
     return pandoc.Div(blocks, pandoc.Attr(el.identifier, { 'freiflaeche', 'gefuellt' }))
   end
   if hinweis and hinweis ~= '' then
-    blocks:insert(pandoc.Div(pandoc.Para(pandoc.Inlines(hinweis)), pandoc.Attr('', { 'freiflaechehinweis' })))
+    blocks:insert(pandoc.Div(pandoc.Para(auftragsabsatz(hinweis, false)), pandoc.Attr('', { 'freiflaechehinweis' })))
   end
   if #geruest > 0 then
     blocks:insert(pandoc.Div(geruest, pandoc.Attr('', { 'freiflaechegeruest' })))
@@ -392,8 +442,6 @@ end
 -- „Schritt 1: … Schritt 2: …“ in einem Absatz bekommen je Schritt eine eigene Zeile. Als Schritt zählt eine Nummer nur am Satz- oder
 -- Gliedanfang und nur in lückenloser Folge ab 1; Verweise im Satz („verschiebt (1) nach rechts“) und Gewichte („Preis (1)“) bleiben.
 -- „1. … 2. …“ im Fließtext wird nicht umgesetzt (Verwechslung mit „1. Schale“): Dort gehört eine Liste ins Blatt.
-local KREISZAHL = { ['\u{2460}'] = 1, ['\u{2461}'] = 2, ['\u{2462}'] = 3, ['\u{2463}'] = 4, ['\u{2464}'] = 5, ['\u{2465}'] = 6,
-                    ['\u{2466}'] = 7, ['\u{2467}'] = 8, ['\u{2468}'] = 9 }
 local function schritt_nummer(inls, i)
   local x = inls[i]
   local art = ''
@@ -418,8 +466,9 @@ local function schritt_nummer(inls, i)
   end
 end
 local function ist_abstand(x) return x.t == 'Space' or x.t == 'SoftBreak' or x.t == 'LineBreak' end
-local function gliedende(inls, i)      -- steht vor inls[i] der Absatzanfang oder ein Satz- oder Gliedende?
+local function gliedende(inls, i)      -- steht vor inls[i] der Absatzanfang, ein Zeilenumbruch oder ein Satz- oder Gliedende?
   local j = i - 1
+  if j > 0 and inls[j].t == 'LineBreak' then return true end
   while j > 0 and ist_abstand(inls[j]) do j = j - 1 end
   if j == 0 then return true end
   if j == i - 1 then return false end

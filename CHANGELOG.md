@@ -1,5 +1,10 @@
 # Änderungen am Kern
 
+## 0.15.0 (24.12.2026)
+- Freifläche: Aufträge im `hinweis=` stehen untereinander, je Satz eine Zeile mit Punkt davor; „① … ② …“ am Satz- oder Gliedende ebenso.
+  Nummern im Satz („Berechne ① und ②“) bleiben.
+- Nummerierte Schritte werden auch nach einem harten Zeilenumbruch erkannt (gleicher Einzug für alle Schritte).
+
 ## 0.14.0 (24.12.2026)
 - Nummerierte Schritte stehen untereinander, nie nebeneinander im Fließtext: „(1) … (2) …“, „① … ② …“ und „Schritt 1: … Schritt 2: …“ in
   einem Absatz bekommen je Schritt eine eigene Zeile (alle Fassungen, auch Word). Verweise im Satz („verschiebt (1) nach rechts“) bleiben.
