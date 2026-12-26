@@ -11,8 +11,10 @@ Ursachen aus dem Schülertest (2766 Befunde) statt Nachbesserung einzelner Blät
   streichen oder begründen.**
 - Tabellen zum Ausfüllen: Zeilen mit `[Antwort]{.loesung}` bekommen ihre Höhe aus der Antwort und der Spaltenbreite (kurze Antworten 8 mm).
   Nicht gewählte Breiten („|---|---|“ über 72 Zeichen) und solche, in denen die Antworten viel höher würden, rechnet der Filter neu.
-- PDF: Karofelder werden am Seitenende höchstens um die Hälfte (mindestens 4 Zeilen) verlängert. Ist die letzte Seite fast leer, werden
-  berechnete Felder und Tabellenzeilen um höchstens 15 % gekürzt, wenn dadurch eine Seite wegfällt.
+- PDF: Karofelder werden am Seitenende höchstens um die Hälfte (mindestens 4 Zeilen) verlängert. Ist die letzte Seite weniger als
+  halb gefüllt, werden berechnete Felder und Tabellenzeilen um höchstens 20 % gekürzt (aufgerundet), wenn dadurch eine Seite wegfällt.
+- PDF: Auf einer Seite bleibt höchstens ein Viertel frei, sonst rückt der Inhalt der folgenden auf (Felder teilen, Kästen umbrechen, Abstände bis ein Viertel enger). Neu
+  `tools/pruefe_leerraum.py`: nennt die Seiten, auf denen etwas Unteilbares (Abbildung, Freifläche) doch eine Lücke lässt.
 - Umbruch: kein einzelnes Wort auf der letzten Zeile, Titel, Tabellenköpfe, Tipps und Merksätze gleichmäßig umbrochen, keine Silbentrennung in
   Merksätzen, Beispielen, Tabellenköpfen und fetten Wörtern unter 15 Zeichen; mindestens drei Zeilen eines Absatzes je Seite; Text bleibt bei Liste,
   Tabelle, Lückentext, Beispiel, Freifläche und Bild (auch mit Bildbeschreibung dazwischen).

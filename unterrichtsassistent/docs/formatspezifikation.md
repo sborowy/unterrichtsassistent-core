@@ -166,8 +166,13 @@ Die Doppelbindung hat eine hohe [Elektronendichte]{.luecke}.
   verlängert, höchstens um die Hälfte des Feldes (mindestens 4 Zeilen). Gilt nur für Karofelder, nie für Freiflächen (Diagramm, Mechanismus, Tabelle), auch wenn eine
   Aufgabe davor mit einer Freifläche endet. Die Seitenumbrüche werden mit Chromiums Mehrspalten-Layout
   (Spalte = Seite) vorab ermittelt; die Verlängerung gilt nur, wenn das PDF danach dieselbe Seitenzahl hat.
-  **Fast leere letzte Seite:** Steht dort weniger als ein Viertel, werden berechnete Felder um höchstens 15 % gekürzt, wenn dadurch
-  eine Seite wegfällt.
+  **Leerraum begrenzen (Lehrkraft 26.12.2026, Versuch; nur Felder mit berechneter Höhe):**
+  1. Ist die letzte Seite (oder die Seite vor einem begründeten Umbruch) weniger als halb gefüllt, werden Karofelder und Tabellenzeilen um 5,
+     10, 15 oder höchstens 20 % kürzer, auf ganze Karozeilen aufgerundet und nie unter 3 Zeilen, wenn dadurch eine Seite wegfällt.
+  2. Höchstens ein Viertel einer Seite bleibt frei, sonst rückt der Inhalt der folgenden auf: Das erste Karofeld dort wird geteilt
+     (mindestens 3 Zeilen je Teil), ein zusammengehaltener Kasten oder eine Aufgabe darf umbrechen, die Felder davor werden bis zu
+     20 % kürzer, oder die Abstände zwischen den Blöcken der Seite werden bis zu einem Viertel enger. Das gilt nicht für die letzte Seite und nicht vor `.neueseite grund="…"`. Abbildungen, Freiflächen und Tabellenzeilen
+     werden nie geteilt; bleibt dort eine Lücke, nennt sie `python3 tools/pruefe_leerraum.py ORDNER` (fertige PDF).
   Test: `tests/karo/test_karo.py`.
 
 ## Abweichungen der HTML-Umsetzung

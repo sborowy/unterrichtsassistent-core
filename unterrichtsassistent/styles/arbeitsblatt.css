@@ -432,7 +432,7 @@ h1.titel, h2, h3, h4, th, th p, figcaption, caption, .tipptext p, .hinweis p, .f
 .wissenssicherung p, .merkkasten p, .beispiel p, .beispiel li, th, th p { hyphens: manual; }
 strong { hyphenate-limit-chars: 15 6 6; }   /* Operatoren nie trennen; lange Fachwörter doch, sonst reißt der Blocksatz auf */
 td strong { hyphens: auto; }   /* schmale Spalten: lange Wörter dürfen nicht überlaufen */
-p { orphans: 3; widows: 3; }
+p, li, td { orphans: 3; widows: 3; }
 p:has(+ ul), p:has(+ ol), p:has(+ .schreibtabelle), p:has(+ .lueckentext), p:has(+ .bildgitter), p:has(+ .beispiel),
 p:has(+ .abbildung-beschreibung) { break-after: avoid; }   /* unsichtbare Bildbeschreibung: Das Bild folgt direkt danach */
 thead { display: table-header-group; }
