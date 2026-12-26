@@ -7,6 +7,7 @@ Eine Lernlandkarte ist ein Bild (SVG), das ein Skript des Fach-Repos unter tools
       bild: blaetter/<stufe>/<uv>/img/lernlandkarte/<name>.svg
       blaetter: 2            # Druck: so viele Blätter A3 hochkant nebeneinander (Standard 1)
       seite: <ordner>        # Seite für Lernende auf dem Webserver: https://<domain>/<ordner>/ (Wörter aus a-z, 0-9 mit -)
+      nur_intern: true       # optional: Seite für Lernende nur auf der internen Website (z. B. bis alle Zustimmungen vorliegen)
       verweise:              # optional: Stationen ohne Arbeitsblatt, die auf eine Adresse zeigen (z. B. freigegebenes Video)
         Video: https://…
       unterwegs:             # optional, nur online: bewegte Bilder an der Strecke (Mitte in mm)
@@ -32,12 +33,17 @@ Fach-Repo site/lernlandkarte/<motiv>.svg liegen (SVG mit SMIL-Animation, dieselb
 Fassungen stehen in der Seite, `.standbild` und `.bewegtbild`; ohne JavaScript, im Druck, bei „Bewegung reduzieren“ und nach
 dem Knopf „Animationen aus“ ist das Standbild zu sehen. Motive ohne Datei bleiben stehen.
 
+Anordnung je Gerät (`gliedere()`, nur auf der Seite für Lernende): Das Bild wird in Halte am Faden zerlegt (Station, Kasten, Schild,
+Nebenroute, Bild, Ziel). site/templates/_landkarte.js ordnet sie im Browser nach der Breite neu an, zwei Spalten auf dem Handy, mehr
+auf Tablet und Laptop; auf breiten Bildschirmen steht das Plakat. Ohne JavaScript und im Druck steht immer das Plakat.
+
 Aufruf:  python3 tools/lernlandkarte.py            Liste aller UVs: mit Karte (Seite, Stationen) und ohne Karte
          python3 tools/lernlandkarte.py --pruefe   Fehler in den Angaben (Exit 1): Bild fehlt, Station ohne Blatt, Ordner doppelt
 """
 from __future__ import annotations
 
 import html
+import json
 import math
 import re
 import shutil
@@ -112,7 +118,7 @@ def baue(stufen, out: Path, intern: bool = False) -> int:
             druck = quelle.stem + "_druck.html"
             (ziel / druck).write_text(druckseite(quelle.name, uv.titel, breite, hoehe, blaetter), encoding="utf-8")
             uv.lernlandkarte = {"bild": f"lernlandkarte/{quelle.name}", "druck": f"lernlandkarte/{druck}", "blaetter": blaetter,
-                                "breite": breite, "hoehe": hoehe, "teilen": adresse(angabe.get("seite")),
+                                "breite": breite, "hoehe": hoehe, "teilen": "" if angabe.get("nur_intern") else adresse(angabe.get("seite")),
                                 "klickbar": f"lernende/{angabe['seite']}/index.html" if intern and angabe.get("seite") else ""}
             n += 1
     return n
@@ -164,6 +170,12 @@ def _motiv(name: str) -> list[ET.Element] | None:
     return [e for e in ET.fromstring(datei.read_text(encoding="utf-8")) if e.tag != f"{{{SVG_NS}}}title"]
 
 
+def _feld(name: str) -> list[float]:
+    """Feld eines Bilds an der Strecke um seinen Ursprung (x, y, Breite, Höhe) aus der viewBox der Datei."""
+    m = re.search(r'viewBox="([^"]+)"', (ROOT / BEWEGT / f"{name}.svg").read_text(encoding="utf-8"))
+    return [float(x) for x in m.group(1).split()]
+
+
 def _g(klasse: str = "", **attr) -> ET.Element:
     g = ET.Element(f"{{{SVG_NS}}}g", {k.replace("_", "-"): str(v) for k, v in attr.items()})
     if klasse:
@@ -204,18 +216,18 @@ def _reise(wurzel: ET.Element, reise: list[dict]) -> ET.Element | None:
     orte, von, abschnitte = _schildorte(wurzel, punkte), 0.0, []
     for e in reise:
         bis = orte.get(str(e.get("bis")), 1.0) if e.get("bis") else 1.0
-        abschnitte.append((str(e["motiv"]), von, bis))
+        abschnitte.append((str(e["motiv"]), von, bis, str(e.get("bis") or "")))
         von = bis
     laenge = sum(math.dist(a, b) for a, b in zip(punkte, punkte[1:]))
     dauer, n = round(laenge / REISE_TEMPO, 1), max(1, round(laenge / REISE_ABSTAND))
-    gruppe = _g("bewegtbild", aria_hidden="true", pointer_events="none")
+    gruppe = _g("bewegtbild", aria_hidden="true", pointer_events="none", data_reise="1")
     for i in range(n):
         beginn = f"{-dauer * i / n:.2f}s"
         wanderer = _g()
         ET.SubElement(wanderer, f"{{{SVG_NS}}}animateMotion", {"path": d, "dur": f"{dauer}s", "begin": beginn,
                                                                   "repeatCount": "indefinite", "calcMode": "paced"})
-        for motiv, a, b in abschnitte:
-            g = _g(opacity=0)
+        for motiv, a, b, schild in abschnitte:
+            g = _g(opacity=0, data_bis=schild)
             stufen = [(0.0, 0)] if a > 0 else []
             stufen += [(a, 1)] + ([(b, 0)] if b < 1 else [])
             ET.SubElement(g, f"{{{SVG_NS}}}animate", {
@@ -252,11 +264,156 @@ def animiere(svg: str, angabe: dict | None = None) -> tuple[str, bool]:
         bewegt = True
     for e in angabe.get("unterwegs") or []:
         g = _g("bewegtbild", aria_hidden="true", pointer_events="none",
-               transform=f"translate({e['x']} {e['y']}) scale({e.get('skala', 1)})")
+               transform=f"translate({e['x']} {e['y']}) scale({e.get('skala', 1)})", data_unterwegs=e["motiv"])
         g.extend(_motiv(str(e["motiv"])) or [])
         wurzel.append(g)
         bewegt = True
     return ET.tostring(wurzel, encoding="unicode"), bewegt
+
+
+def _zahl(e: ET.Element, *namen) -> list[float]:
+    return [float(e.get(n) or 0) for n in namen]
+
+
+def _text(e: ET.Element) -> str:
+    return "".join(e.itertext()).strip()
+
+
+def gliedere(svg: str) -> tuple[str, dict]:
+    """Karte für die Seite für Lernende: Jeder bewegliche Teil steht in einer Gruppe `data-lk="<nr>"`, alles, was nur zum Plakat
+    gehört, in `class="lk-plakat"`; die Halte in der Reihenfolge des Fadens stehen als JSON in `data-landkarte` am Wurzelelement.
+    Liefert (SVG, Angaben). Das Plakat sieht unverändert aus; ohne Faden, Etappen oder Stationen bleibt das Bild, wie es ist."""
+    ET.register_namespace("", SVG_NS)
+    w = ET.fromstring(svg)
+    kinder, punkte = list(w), _faden(w)[1]
+    name = {id(k): k.tag.split("}")[1] for k in kinder}
+    baender = [k for k in kinder if k.get("data-etappe")]
+    if len(punkte) < 2 or not baender or not any(k.get("data-station") for k in kinder):
+        return svg, {}
+    weg = [0.0]
+    for a, b in zip(punkte, punkte[1:]):
+        weg.append(weg[-1] + math.dist(a, b))
+
+    def treffer(x, y, b, h):                       # Weglänge, bei der der Faden durch das Rechteck läuft (Mitte), sonst None
+        drin = [weg[i] for i, (px, py) in enumerate(punkte) if x <= px <= x + b and y <= py <= y + h]
+        return (drin[0] + drin[-1]) / 2 if drin else None
+
+    def nah(x, y):
+        return weg[min(range(len(punkte)), key=lambda i: math.dist(punkte[i], (x, y)))]
+
+    def band(y):
+        return max((i for i, k in enumerate(baender) if float(k.get("y")) <= y), default=0)
+
+    teile, gruppen = [], {}                         # Nummer → Maße; Nummer → Elemente
+
+    def teil(elemente, masse_):
+        teile.append([round(z, 2) for z in masse_] if masse_ else None)
+        gruppen[len(teile) - 1] = elemente
+        return len(teile) - 1
+
+    texte = [k for k in kinder if name[id(k)] == "text"]
+    etappen = []
+    for k in baender:                               # zwei Texte je Band: „ETAPPE 1“ und Titel
+        x, y, b, h = _zahl(k, "x", "y", "width", "height")
+        zeile = [_text(e) for e in kinder[kinder.index(k) + 1:kinder.index(k) + 3] if name[id(e)] == "text"]
+        etappen.append({"name": zeile[0] if zeile else k.get("data-etappe"), "titel": zeile[1] if len(zeile) > 1 else "", "farbe": k.get("fill")})
+    halte = []                                      # (Weglänge, Halt)
+    stationen_ = []
+    for k in kinder:
+        if k.get("data-station"):
+            rect = k.find(f"{{{SVG_NS}}}rect")
+            stationen_.append((k, _zahl(rect, "x", "y", "width", "height")))
+    vergeben = set()
+    for k in kinder:                                # Kästen: gestrichelter Rahmen mit Titel
+        if name[id(k)] != "rect" or not k.get("stroke-dasharray"):
+            continue
+        x, y, b, h = _zahl(k, "x", "y", "width", "height")
+        drin = [(e, m) for e, m in stationen_ if x <= m[0] and m[0] + m[2] <= x + b and y <= m[1] and m[1] + m[3] <= y + h]
+        titel = kinder[kinder.index(k) + 1]
+        ort = treffer(x, y, b, h)
+        halte.append((ort if ort is not None else nah(x + b / 2, y + h / 2),
+                      {"t": "kasten", "e": band(y + h / 2), "titel": _text(titel), "farbe": k.get("stroke"), "hell": k.get("fill"),
+                       "spalten": len({round(m[0]) for _, m in drin}), "teile": [teil([e], m) for e, m in drin]}))
+        vergeben |= {id(e) for e, _ in drin}
+    neben = []
+    for e, m in stationen_:
+        if id(e) in vergeben:
+            continue
+        ort = treffer(*m)
+        if ort is None:
+            neben.append((e, m))
+        else:
+            halte.append((ort, {"t": "station", "e": band(m[1] + m[3] / 2), "teile": [teil([e], m)]}))
+    if neben:                                       # Abstecher: Stationen abseits des Fadens, Titel kursiv
+        route = next((k for k in kinder if k.get("data-nebenroute")), None)
+        ziffern = [float(z) for z in re.findall(r"-?\d+(?:\.\d+)?", route.get("d"))[:2]] if route is not None else neben[0][1][:2]
+        titel = next((_text(k) for k in texte if k.get("font-style") == "italic"), "")
+        neben.sort(key=lambda q: math.dist(ziffern, (q[1][0] + q[1][2] / 2, q[1][1] + q[1][3] / 2)))
+        halte.append((nah(*ziffern), {"t": "neben", "e": band(neben[0][1][1] + 30), "titel": titel, "farbe": route.get("stroke") if route is not None else "#2F6FB5",
+                                      "teile": [teil([e], m) for e, m in neben]}))
+    start = next((k for k in kinder if k.get("data-bild") and k.get("data-bild") != "ende"), None)
+    schilder = []
+    for k in kinder:
+        if not k.get("data-schild"):
+            continue
+        m = _zahl(k.find(f"{{{SVG_NS}}}rect"), "x", "y", "width", "height")
+        ort = treffer(*m)
+        halt = {"t": "schild", "e": band(m[1] + m[3] / 2), "name": k.get("data-schild"), "teile": [teil([k], m)]}
+        if ort is None and start is not None:       # Schild unter dem Startbild
+            halt.update(t="start", bild=teil([start], None))
+            start = None
+            ort = -1.0
+        schilder.append((m, halt))
+        halte.append((ort if ort is not None else nah(m[0], m[1]), halt))
+    if start is not None:
+        halte.append((-1.0, {"t": "start", "e": 0, "teile": [], "bild": teil([start], None)}))
+    for k in kinder:                                # bewegte Bilder an der Strecke: über einem Schild gehören sie zu ihm
+        if not k.get("data-unterwegs"):
+            continue
+        cx, cy, z = (float(q) for q in re.findall(r"-?\d+(?:\.\d+)?", k.get("transform"))[:3])
+        fx, fy, fb, fh = _feld(k.get("data-unterwegs"))
+        nr = teil([k], [cx + z * fx, cy + z * fy, z * fb, z * fh])
+        halt = next((h for m, h in schilder if h["t"] == "schild" and "wegbild" not in h and m[0] <= cx <= m[0] + m[2] and 0 < m[1] - cy < 60), None)
+        if halt:
+            halt["wegbild"] = nr
+        else:
+            halte.append((nah(cx, cy), {"t": "bild", "e": band(cy), "teile": [], "wegbild": nr}))
+    letzte = max(i for i, k in enumerate(kinder) if k.get("data-station"))
+    fuss = next((k for k in reversed(texte) if "Lernlandkarte zu" in _text(k)), None)
+    ziel = [k for k in kinder[letzte + 1:] if k is not fuss and k.get("class") != "bewegtbild"]
+    if ziel:
+        halte.append((weg[-1] + 1, {"t": "ziel", "e": len(etappen) - 1, "teile": [teil(ziel, None)]}))
+    halte.sort(key=lambda q: q[0])
+    stufe = 0
+    for _, h in halte:                              # Etappen laufen nie zurück
+        stufe = h["e"] = max(stufe, h["e"])
+    rahmen = next((k for k in kinder if name[id(k)] == "rect" and k.get("opacity") == "0.9"), None)
+    legende = {}
+    if rahmen is not None:
+        x, y, b, h = _zahl(rahmen, "x", "y", "width", "height")
+        drin = [k for k in texte if x <= float(k.get("x")) <= x + b and y <= float(k.get("y")) <= y + h]
+        arten = [(float(k.get("x")), k.get("stroke")) for k in kinder if name[id(k)] == "rect" and k.get("width") == k.get("height") == "7"]
+        legende = {"faden": _text(drin[0]), "schild": _text(drin[1]),
+                   "arten": [[_text(k), max((a for a in arten if a[0] <= float(k.get("x"))), default=(0, ""))[1]] for k in drin[2:]]}
+    breite, hoehe = masse(svg)
+    daten = {"breite": breite, "hoehe": hoehe, "etappen": etappen, "halte": [h for _, h in halte], "teile": teile, "legende": legende,
+             "fuss": _text(fuss) if fuss is not None else "", "tempo": REISE_TEMPO, "abstand": REISE_ABSTAND}
+    nummer = {id(e): n for n, el in gruppen.items() for e in el}
+    for k in kinder:
+        w.remove(k)
+    offen = None
+    for k in kinder:                                # Reihenfolge und damit Überdeckung wie im Plakat
+        n = nummer.get(id(k))
+        if n is None and (k.get("data-reise") or name[id(k)] in ("title", "desc")):
+            w.append(k)
+            offen = None
+            continue
+        if offen is None or offen[0] != n:
+            offen = (n, _g("lk-plakat") if n is None else _g(data_lk=n))
+            w.append(offen[1])
+        offen[1].append(k)
+    w.set("data-landkarte", json.dumps(daten, ensure_ascii=False, separators=(",", ":")))
+    return ET.tostring(w, encoding="unicode"), daten
 
 
 def _pruefe_bewegung(name: str, svg: str, a: dict) -> list[str]:
@@ -319,6 +476,8 @@ def pruefe(stufen) -> list[str]:
                 fehler.append(f"{name}: verweise „{kennung}“ ist keine Station der Karte")
         fehler += _pruefe_bewegung(name, svg, a)
         seite = a.get("seite")
+        if not isinstance(a.get("nur_intern", False), bool):
+            fehler.append(f"{name}: nur_intern: true oder false")
         if seite:
             if not re.fullmatch(ORDNER_RE, str(seite)) or len(str(seite)) < 5:
                 fehler.append(f"{name}: seite „{seite}“: Wörter aus a-z, 0-9 mit - (z. B. q2-vom-erdoel-zur-plastiktuete)")
@@ -328,13 +487,13 @@ def pruefe(stufen) -> list[str]:
     return fehler
 
 
-def seiten(stufen) -> list[dict]:
+def seiten(stufen, intern: bool = False) -> list[dict]:
     """Seiten für Lernende im Format der Klausurseiten (tools/klausurseiten.py): je UV mit `lernlandkarte.seite` eine Seite mit
     der Karte, den Blättern des UV nach Stunden (ohne Stundenangabe) und den Verweisen."""
     aus = []
     for k in karten(stufen):
         st, uv, a = k["stufe"], k["uv"], k["angabe"]
-        if not a or not a.get("seite"):
+        if not a or not a.get("seite") or (a.get("nur_intern") and not intern):
             continue
         gruppen, gesehen = [], set()
         for std in uv.stunden:
@@ -351,7 +510,7 @@ def seiten(stufen) -> list[dict]:
             "ordner": str(a["seite"]), "art": "lernlandkarte", "titel": f"Lernlandkarte: {uv.titel}",
             "untertitel": f"{st.name} · UV {uv.nr}",
             "einleitung": (leit + " " if leit else "") + "Die Karte zeigt den roten Faden: Jede Station ist ein Arbeitsblatt.",
-            "lernlandkarte": str(a["bild"]), "druckblaetter": int(a.get("blaetter", 1)), "teilen": adresse(a["seite"]),
+            "lernlandkarte": str(a["bild"]), "druckblaetter": int(a.get("blaetter", 1)), "teilen": "" if a.get("nur_intern") else adresse(a["seite"]),
             "bewegung": {k: a[k] for k in ("unterwegs", "reise") if a.get(k)},
             "verweise": {str(n): str(u) for n, u in (a.get("verweise") or {}).items()},
             "stationen": [{"kurz": t[:24], "titel": t, "text": text, "farbe": list(FARBEN[i % len(FARBEN)]),
@@ -376,7 +535,7 @@ def main(argv: list[str]) -> int:
         kopf = f"{k['stufe'].name}, UV {uv.nr}: {uv.titel}"
         if a:
             n = len(stationen((ROOT / str(a['bild'])).read_text(encoding='utf-8'))) if (ROOT / str(a.get('bild', ''))).is_file() else 0
-            print(f"mit Karte   {kopf} – {n} Stationen, {adresse(a.get('seite')) or 'ohne Seite für Lernende'}")
+            print(f"mit Karte   {kopf} – {n} Stationen, {'nur interne Website' if a.get('seite') and a.get('nur_intern') else adresse(a.get('seite')) or 'ohne Seite für Lernende'}")
         else:
             print(f"ohne Karte  {kopf}" + ("" if uv.blaetter else " (noch ohne Material)"))
     return 0

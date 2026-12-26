@@ -1250,6 +1250,7 @@ lernlandkarte:
   bild: blaetter/<stufe>/<uv>/img/lernlandkarte/<name>.svg
   blaetter: 2          # Druck: so viele Blätter A3 hochkant nebeneinander (Standard 1)
   seite: <ordner>      # Seite für Lernende: https://<domain>/<ordner>/ (Wörter aus a-z, 0-9 mit -, mindestens 5 Zeichen)
+  nur_intern: true     # optional: Seite nur auf der internen Website, nicht auf der Domain und ohne Link zum Teilen
   verweise:            # optional: Station ohne Arbeitsblatt → Adresse (z. B. ein freigegebenes Video)
     Video: https://…
   unterwegs:           # optional, nur online: bewegte Bilder an der Strecke, x und y = Mitte in mm auf der Karte
@@ -1272,5 +1273,9 @@ lernlandkarte:
   Vorsatz), steht diese Fassung zusätzlich in der Seite. Das gezeichnete Bild bleibt als Standbild: im Druck, ohne JavaScript, bei
   „Bewegung reduzieren“ und nach „Animationen aus“. Für `reise:` ist der Faden ein Pfad mit `data-faden="1"` (nur M und L) in
   Laufrichtung, Schilder sind Gruppen `data-schild="NAME"` mit einem `<rect>`.
+- **Anordnung je Gerät** (nur Seite für Lernende): `gliedere()` in `werkzeuge/lernlandkarte.py` liest die Halte aus dem Plakat, in der
+  Reihenfolge des Fadens: Stationen (`data-station`), Schilder (`data-schild`), Kästen, Nebenroute, Startbild, Ziel; die Etappen sind
+  Rechtecke mit `data-etappe`. `site/templates/_landkarte.js` ordnet sie im Browser nach der Breite an, mehrspaltig hin und her. Ab
+  2,6 px je mm Kartenbreite (bei 594 mm etwa 1550 px) und im Druck steht das Plakat. Für neue Karten ist nichts weiter anzugeben.
 - **Übersicht und Prüfung:** `python3 tools/lernlandkarte.py` listet alle UVs mit und ohne Karte; `--pruefe` meldet fehlende Bilder,
   Stationen ohne Blatt und doppelte Ordner (läuft auch beim Bau der Klausurseiten).

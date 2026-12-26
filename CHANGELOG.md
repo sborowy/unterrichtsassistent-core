@@ -1,6 +1,6 @@
 # Änderungen am Kern
 
-## 0.17.0 (noch nicht veröffentlicht)
+## 0.19.0 (noch nicht veröffentlicht)
 Ursachen aus dem Schülertest (2766 Befunde) statt Nachbesserung einzelner Blätter:
 - Schreibfelder: `::: karo` ohne `zeilen=` bekommt seine Höhe aus der Lösung derselben Aufgabe (3 Karozeilen je getippter Zeile, mindestens 3
   Zeilen; Brüche, Listen und Tabellen zählen mit). `zeilen=` bleibt für Zeichnungen und Felder ohne Lösung. `tools/pruefe_schreibraum.py`
@@ -25,6 +25,18 @@ Ursachen aus dem Schülertest (2766 Befunde) statt Nachbesserung einzelner Blät
 - Neu `tools/pruefe_rechnungen.py` (rechnet Zahlenketten mit Einheiten nach), `tools/pruefe_schuelertext.py` (Lehrkraft- und Werkzeugsprache
   im gebauten Schülertext) und `tools/pruefe_begriffe.py` (Hinweisliste: Fachbegriff vor seiner Einführung; Endungen aus
   `fachdaten/<fach>/begriffe.yaml`). Im Fach-Repo einmal `python3 -m unterrichtsassistent einrichten`.
+
+## 0.18.0 (26.12.2026)
+- Wanderer auf dem Faden: dasselbe Motiv darf in `reise:` in mehreren Abschnitten stehen.
+- Lernlandkarten passen sich auf der Seite für Lernende dem Gerät an: `lernlandkarte.gliedere()` zerlegt das Plakat in Stationen, Schilder,
+  Kästen und Etappen, `site/templates/_landkarte.js` ordnet sie im Browser nach der Breite in 2, 3, 4 … Spalten am Faden entlang an
+  (Kästen, Nebenroute, Wanderer und bewegte Bilder eingeschlossen). Ist genug Platz, dass die Schrift lesbar bleibt, steht dort das Plakat;
+  ebenso im Druck und ohne JavaScript. Kein seitliches Scrollen mehr. Druckversion und UV-Seite bleiben, wie sie sind. Karten ohne
+  Etappen (`data-etappe`) oder Faden (`data-faden`) zeigen das Plakat.
+
+## 0.17.0 (26.12.2026)
+- Lernlandkarten: neues Feld `nur_intern: true`. Die Seite für Lernende entsteht dann nur auf der internen Website („Für Lernende“), nicht mit
+  den Klausurseiten auf der Domain, und zeigt keinen Link zum Teilen (z. B. bis alle Zustimmungen vorliegen). Ohne das Feld ändert sich nichts.
 
 ## 0.16.0 (26.12.2026)
 - Lernlandkarten bewegen sich auf der Seite für Lernende (`lernlandkarte.animiere()`): Zu jedem Bild mit `data-motiv` kann im Fach-Repo eine
