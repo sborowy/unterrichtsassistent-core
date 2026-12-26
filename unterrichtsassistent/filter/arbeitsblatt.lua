@@ -1770,6 +1770,9 @@ end
 local function karozeilen(blocks, breite)
   local z = 0
   for _, b in ipairs(blocks) do
+    -- „**Erwartungshorizont …“ nach der Musterantwort richtet sich an die Prüfenden: niemand schreibt ihn ins Feld
+    if z > 0 and b.t == 'Para' and b.content[1] and b.content[1].t == 'Strong'
+      and pandoc.utils.stringify(b.content[1]):match('^Erwartungshorizont') then break end
     if b.t == 'Para' or b.t == 'Plain' then
       z = z + karozeilen_text(b.content, breite)
     elseif b.t == 'BulletList' or b.t == 'OrderedList' then

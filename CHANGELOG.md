@@ -3,7 +3,7 @@
 ## 0.19.0 (noch nicht veröffentlicht)
 Ursachen aus dem Schülertest (2766 Befunde) statt Nachbesserung einzelner Blätter:
 - Schreibfelder: `::: karo` ohne `zeilen=` bekommt seine Höhe aus der Lösung derselben Aufgabe (3 Karozeilen je getippter Zeile, mindestens 3
-  Zeilen; Brüche, Listen und Tabellen zählen mit). `zeilen=` bleibt für Zeichnungen und Felder ohne Lösung. `tools/pruefe_schreibraum.py`
+  Zeilen; Brüche, Listen und Tabellen zählen mit, ein „**Erwartungshorizont**“ hinter der Musterantwort nicht). `zeilen=` bleibt für Zeichnungen und Felder ohne Lösung. `tools/pruefe_schreibraum.py`
   meldet von Hand geschätzte Höhen als Fehler (Ausnahme: `grund="…"` am Feld). **Fach-Repos müssen `zeilen=` dort streichen.**
 - Selbsteinschätzung (Ampel) und individuelle Übung stehen in einem Kasten nebeneinander; Verweise auf das eigene Blatt ohne dessen Bezeichnung.
 - Weniger halbleere Seiten: berechnete Tabellen (ab 4 Zeilen) und Aufgaben mit mehreren Schreibfeldern dürfen über die Seite laufen.
