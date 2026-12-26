@@ -68,6 +68,7 @@ KURZ_MAX = 8            # bis so viele Kompetenzen zwei Fragen je Kompetenz, dar
 RE_CHECK = re.compile(r"^(:{3,})\s*\{[^}\n]*\.kompetenzcheck[^\n]*\}\s*\n(.*?)^\1\s*$", re.S | re.M)
 RE_PUNKT = re.compile(r"^[-*] \[ \] (.*(?:\n {2,}\S.*)*)", re.M)
 RE_VERWEIS = re.compile(r"^(?P<blatt>.+?), (?P<art>Aufgabe|Schritt|Teil) (?P<g>G?)(?P<von>\d+)(?:[–-]G?(?P<bis>\d+))?$")
+RE_AMPELTEXT = re.compile(r"^(?!\s*(?:hinweis|aenderung):).*(?:\bAmpel\b|Selbsteinschätzung[^\"]{0,20} (?:an|ankreuzen)\b)")
 
 
 def datei(pfad: Path, root: Path = ROOT) -> Path:
@@ -140,6 +141,11 @@ def pruefe_blatt(pfad: Path, root: Path = ROOT) -> tuple[list[str], dict]:
     fehler, zahl = [], {"punkte": len(soll), "fragen": 0, "ohne_fragen": 0, "ohne_aufgabe": 0}
     if d and d.get("blatt") != rel:
         fehler.append(f"blatt: „{d.get('blatt')}“ ist nicht {rel}")
+    if soll and len(soll) <= KURZ_MAX and individuelle_uebung.konfig(root)["selbsteinschaetzung"] == "online":
+        # Die Ampel ist nicht gedruckt: Kein Auftrag und kein Verlaufsplan darf dazu auffordern, sie anzukreuzen
+        for nr, z in enumerate(Path(pfad).read_text(encoding="utf-8").split("\n"), 1):
+            if RE_AMPELTEXT.search(z):
+                fehler.append(f"Zeile {nr}: „Ampel“ bzw. „Selbsteinschätzung ankreuzen“ (nicht gedruckt; schreibe „Kurztest (QR-Code)“)")
     texte = [glatt(p["text"]) for p in soll]
     eintraege = {}
     for e in d.get("punkte") or []:
