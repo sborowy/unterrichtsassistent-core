@@ -205,6 +205,7 @@ th { background: var(--fuell-kopf); font-weight: bold; }
 /* 4.14 Karoraster: echtes 5-mm-Raster als Vektorgrafik (SVG vom Filter erzeugt) */
 .karo { width: fit-content; max-width: 175mm; margin: 4pt 0; break-inside: avoid; line-height: 0; }
 .karo svg { display: block; }
+li li > .karo { margin-left: -15mm; }   /* Feld zu a), b): bündig mit den Feldern der ganzen Aufgaben, sonst ragt es rechts über den Satzspiegel */
 ol .karo { margin-left: -7.5mm; }
 /* Tabellen und Abbildungen in einer Aufgabe: volle Satzspiegelbreite wie im docx */
 ol table, ol figure { margin-left: -7.5mm; width: 175mm; }

@@ -806,6 +806,8 @@ local function verweis_zeile(inl)
   end
 end
 
+local SELBSTCHECK_MAX = 8   -- bis so viele Punkte ist die Checkliste die Selbsteinschätzung eines Blatts, darüber der Kompetenzcheck eines UV
+
 -- Verweise eines Punkts nur auf das eigene Blatt („→ AB 14, Aufgabe G1; AB 14, Aufgabe 2“ in AB 14): ohne die Bezeichnung des
 -- Blatts („→ Aufgabe G1, Aufgabe 2“). Zeigt einer auf ein anderes Blatt, bleibt alles stehen. Rückgabe: true, wenn gekürzt.
 local function verweis_kuerzen(inl)
@@ -845,6 +847,8 @@ function ampel_tabelle(blocks, ampel)
     end
     return { pandoc.Plain(pandoc.Inlines('\u{2610}')) }
   end
+  local summe = 0
+  for _, b in ipairs(blocks) do if b.t == 'BulletList' then summe = summe + #b.content end end
   local aus = pandoc.Blocks({})
   for _, b in ipairs(blocks) do
     local ist_check = b.t == 'BulletList'
@@ -870,7 +874,9 @@ function ampel_tabelle(blocks, ampel)
         local inl = pandoc.Inlines(item[1].content)
         inl:remove(1)
         if inl[1] and inl[1].t == 'Space' then inl:remove(1) end
-        if not verweis_kuerzen(inl) then verweis_zeile(inl) end   -- kurz: direkt hinter dem Satz
+        -- Selbsteinschätzung eines Blatts: gekürzter Verweis direkt hinter dem Satz. Kompetenzcheck eines UV (lange Liste): jeder
+        -- Verweis in eigener Zeile, damit alle Punkte gleich aussehen.
+        if not verweis_kuerzen(inl) or summe > SELBSTCHECK_MAX then verweis_zeile(inl) end
         local z = { { pandoc.Plain(inl) } }
         for _ = 1, #stufen do z[#z + 1] = kaestchen() end
         zeilen[#zeilen + 1] = z
@@ -1549,7 +1555,6 @@ end
 -- Selbsteinschätzung und individuelle Übung in einem Kasten (Lehrkraft 26.12.2026): links die Ampel-Tabelle, rechts eine schmale
 -- Spalte mit Aufgaben, QR-Code und Kurzlink. Nur HTML/PDF mit QR-Code, nur wenn die Selbsteinschätzung direkt davor steht und
 -- höchstens SELBSTCHECK_MAX Punkte hat (der Kasten bleibt auf einer Seite); sonst der Kasten über die ganze Breite.
-local SELBSTCHECK_MAX = 8
 local function selbstcheck(davor, aufgaben)
   if not FORMAT:match('html') or not (ue.link and ue.link ~= '' and ue.qr and ue.qr ~= '') then return nil end
   if not (davor and davor.t == 'Div' and davor.classes:includes('kompetenzcheck') and davor.classes:includes('ampel')) then return nil end
