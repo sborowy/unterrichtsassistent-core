@@ -112,7 +112,7 @@ local UE_TITEL = 'Individuelle Übung'
 local blatt_teil = 'haupt'
 local karte = false            -- schreibraum: karte (Meta)
 local ue = { text = nil, zusatz = 'Ü-Blatt', todo = nil, link = nil, qr = nil, verweise = {},
-             titel = '', bezug = '' }
+             titel = '', bezug = '', eigenes = nil }
 -- AR-Modelle (::: {.ar-modell modell=…}): Link und QR-Code je Modell aus dem Metadatum ar_modelle (tools/ar_modelle.py)
 local ar_modelle = {}
 
@@ -273,6 +273,7 @@ local function Meta(m)
     end
   end
   ue.titel = m.titel and pandoc.utils.stringify(m.titel) or ''
+  ue.eigenes = m.ab and pandoc.utils.stringify(m.ab):gsub('\u{00A0}', ' ') or nil   -- „AB 14“, für Verweise auf das eigene Blatt
   ue.bezug = k ~= '' and k or (m.ab and pandoc.utils.stringify(m.ab) or '')
   if blatt_teil == 'uebung' then
     if m.titel then m.titel = pandoc.MetaInlines(pandoc.Inlines(UE_TITEL .. ': ' .. ue.titel)) end
@@ -804,6 +805,34 @@ local function verweis_zeile(inl)
   end
 end
 
+-- Verweise eines Punkts nur auf das eigene Blatt („→ AB 14, Aufgabe G1; AB 14, Aufgabe 2“ in AB 14): ohne die Bezeichnung des
+-- Blatts („→ Aufgabe G1, Aufgabe 2“). Zeigt einer auf ein anderes Blatt, bleibt alles stehen. Rückgabe: true, wenn gekürzt.
+local function verweis_kuerzen(inl)
+  if not ue.eigenes or ue.eigenes == '' then return false end
+  local start
+  for k, x in ipairs(inl) do
+    if x.t == 'Str' and x.text:sub(1, 3) == '\u{2192}' then start = k break end
+  end
+  if not start then return false end
+  local rest = pandoc.Inlines({})
+  for k = start, #inl do
+    local t = inl[k].t
+    if t ~= 'Str' and t ~= 'Space' and t ~= 'SoftBreak' then return false end
+    rest:insert(inl[k])
+  end
+  local text = pandoc.utils.stringify(rest):gsub('\u{00A0}', ' '):gsub('^\u{2192}%s*', '')
+  local teile, vorn = {}, ue.eigenes .. ', '
+  for teil in text:gmatch('[^;]+') do
+    teil = teil:match('^%s*(.-)%s*$')
+    if teil:sub(1, #vorn) ~= vorn then return false end
+    teile[#teile + 1] = teil:sub(#vorn + 1)
+  end
+  if #teile == 0 then return false end
+  while #inl >= start do inl:remove(#inl) end
+  inl:extend(pandoc.Inlines('\u{2192} ' .. table.concat(teile, ', ')))
+  return true
+end
+
 -- Kompetenzcheck mit ampel="sicher, unsicher, noch nicht": jede Checkliste (`- [ ] Ich kann …`)
 -- wird eine Tabelle mit dem Text links und je einem Kästchen pro Stufe (Kopfzeile = Stufen).
 function ampel_tabelle(blocks, ampel)
@@ -840,7 +869,7 @@ function ampel_tabelle(blocks, ampel)
         local inl = pandoc.Inlines(item[1].content)
         inl:remove(1)
         if inl[1] and inl[1].t == 'Space' then inl:remove(1) end
-        verweis_zeile(inl)
+        if not verweis_kuerzen(inl) then verweis_zeile(inl) end   -- kurz: direkt hinter dem Satz
         local z = { { pandoc.Plain(inl) } }
         for _ = 1, #stufen do z[#z + 1] = kaestchen() end
         zeilen[#zeilen + 1] = z
@@ -1029,6 +1058,7 @@ local function Div(el)
     el.attributes.titel, el.attributes.satz, el.attributes.ampel = nil, nil, nil
     if ampel and ampel ~= '' then
       el.content = ampel_tabelle(el.content, ampel)
+      el.classes:insert('ampel')
     else
       for _, b in ipairs(el.content) do
         if b.t == 'BulletList' then
@@ -1515,6 +1545,28 @@ local function ue_kasten(inhalt, mit_qr)
   return pandoc.Blocks({ pandoc.Div(inhalt, pandoc.Attr('', klassen)) })
 end
 
+-- Selbsteinschätzung und individuelle Übung in einem Kasten (Lehrkraft 26.12.2026): links die Ampel-Tabelle, rechts eine schmale
+-- Spalte mit Aufgaben, QR-Code und Kurzlink. Nur HTML/PDF mit QR-Code, nur wenn die Selbsteinschätzung direkt davor steht und
+-- höchstens SELBSTCHECK_MAX Punkte hat (der Kasten bleibt auf einer Seite); sonst der Kasten über die ganze Breite.
+local SELBSTCHECK_MAX = 8
+local function selbstcheck(davor, aufgaben)
+  if not FORMAT:match('html') or not (ue.link and ue.link ~= '' and ue.qr and ue.qr ~= '') then return nil end
+  if not (davor and davor.t == 'Div' and davor.classes:includes('kompetenzcheck') and davor.classes:includes('ampel')) then return nil end
+  local punkte = 0
+  davor:walk({ Table = function(t) for _, k in ipairs(t.bodies) do punkte = punkte + #k.body end end })
+  if punkte > SELBSTCHECK_MAX then return nil end
+  local anzeige, code = ue.link:gsub('^https?://', ''):match('^(.*/)([^/]*)$')
+  local link = anzeige and pandoc.Inlines({ pandoc.Str(anzeige), pandoc.RawInline('html', '<wbr>'), pandoc.Str(code) })
+    or pandoc.Inlines(ue.link)
+  local spalte = pandoc.Blocks({
+    kopfdiv(UE_TITEL, 'uebungkopf'),
+    pandoc.Para(pandoc.Inlines('freiwillig: ' .. aufgaben)),
+    pandoc.Para({ pandoc.Image({}, ue.qr, '', pandoc.Attr('', {}, { width = '15mm' })) }),
+    pandoc.Para({ pandoc.Link(link, ue.link) }),
+  })
+  return pandoc.Div({ davor, pandoc.Div(spalte, pandoc.Attr('', { 'uebungskasten', 'schmal' })) }, pandoc.Attr('', { 'selbstcheck' }))
+end
+
 local UE_STANDARD_TEXT = 'Die Blätter für die individuelle Übung liegen im Kursverlauf.'
 
 local function ue_aufteilen(doc)
@@ -1561,7 +1613,8 @@ local function ue_aufteilen(doc)
             inhalt:insert(pandoc.Para({ pandoc.Image({}, ue.qr, '', pandoc.Attr('', {}, { width = '15mm' })) }))
           end
         end
-        aus:extend(ue_kasten(inhalt, mit_qr))
+        local zusammen = selbstcheck(aus[#aus], nummern_text(nr))
+        if zusammen then aus[#aus] = zusammen else aus:extend(ue_kasten(inhalt, mit_qr)) end
         if ue.todo then
           local todo = meta_inlines(ue.todo, '')
           if #todo > 0 then

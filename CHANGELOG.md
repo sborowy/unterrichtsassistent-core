@@ -5,6 +5,7 @@ Ursachen aus dem Schülertest (2766 Befunde) statt Nachbesserung einzelner Blät
 - Schreibfelder: `::: karo` ohne `zeilen=` bekommt seine Höhe aus der Lösung derselben Aufgabe (3 Karozeilen je getippter Zeile, mindestens 3
   Zeilen; Brüche, Listen und Tabellen zählen mit). `zeilen=` bleibt für Zeichnungen und Felder ohne Lösung. `tools/pruefe_schreibraum.py`
   meldet von Hand geschätzte Höhen als Fehler (Ausnahme: `grund="…"` am Feld). **Fach-Repos müssen `zeilen=` dort streichen.**
+- Selbsteinschätzung (Ampel) und individuelle Übung stehen in einem Kasten nebeneinander; Verweise auf das eigene Blatt ohne dessen Bezeichnung.
 - Tabellen zum Ausfüllen: Zeilen mit `[Antwort]{.loesung}` bekommen ihre Höhe aus der Antwort und der Spaltenbreite (kurze Antworten 8 mm).
   Nicht gewählte Breiten („|---|---|“ über 72 Zeichen) und solche, in denen die Antworten viel höher würden, rechnet der Filter neu.
 - PDF: Karofelder werden am Seitenende höchstens um die Hälfte (mindestens 4 Zeilen) verlängert. Ist die letzte Seite fast leer, werden

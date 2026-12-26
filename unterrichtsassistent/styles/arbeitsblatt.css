@@ -229,6 +229,15 @@ figcaption strong { font-weight: bold; } /* 4.15: „Abbildung n:“ fett (Filte
 .uebungskasten.qr > p { align-self: start; }
 .uebungskasten.qr a { font-size: inherit; white-space: nowrap; }
 .uebungskasten.qr > p:has(> img:only-child) { align-self: center; grid-row: 1 / span 2; line-height: 0; }
+/* Selbsteinschätzung (Ampel) und individuelle Übung in einem Kasten: rechts eine schmale Spalte mit QR-Code und Kurzlink */
+.selbstcheck { display: grid; grid-template-columns: 1fr 28mm; column-gap: 1.5mm; margin: 8pt 0 0; break-inside: avoid; }
+.selbstcheck > .kompetenzcheck { margin: 0; }
+.selbstcheck > .kompetenzcheck table { margin-bottom: 0; }
+.uebungskasten.schmal { display: flex; flex-direction: column; justify-content: center; margin: 0; padding: 1.5pt 1mm;
+                        font-size: 9pt; line-height: 1.15; }
+.uebungskasten.schmal p { margin: 0; text-align: center; }
+.uebungskasten.schmal p:has(> img:only-child) { margin: 1mm 0; line-height: 0; }
+.uebungskasten.schmal a { font-size: 7.5pt; }
 .quellenangabe { font-size: 8pt; color: var(--rand-text); }
 /* Klausur aus dem Aufgabenpool (tools/klausur_bauen.py): Material M1, M2 … nicht über Seiten trennen */
 .klausurmaterial { break-inside: avoid; }

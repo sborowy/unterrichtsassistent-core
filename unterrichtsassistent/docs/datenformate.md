@@ -315,6 +315,9 @@ Regeln für Autoren und den Umbau: `docs/material-agent.md`, „Individuelle Üb
   `tools/pruefe_verweise.py` (`ist_ue_kopf`, `ist_ue_div`) und `filter/arbeitsblatt.lua`.
 - **Filter** (`blatt_teil=haupt`, Standard): Die Teile entfallen; an der Stelle des ersten steht der Kasten „Individuelle Übung
   (freiwillig)“ mit den Aufgabennummern („Aufgaben 5 bis 7 stehen auf einem eigenen Blatt …“) und dem Verweis aus der Konfiguration.
+  Steht die Selbsteinschätzung (`::: {.kompetenzcheck ampel=…}`, höchstens 8 Punkte) direkt davor und gibt es Link und QR-Code, setzt
+  der Filter beides in einen Kasten (`.selbstcheck`, nur HTML/PDF): links die Tabelle, rechts schmal Aufgaben, QR-Code und Kurzlink.
+  Zeigen alle Verweise eines Punkts auf das eigene Blatt, entfällt dort „AB 03“ („→ Aufgabe G1, Aufgabe 2“).
   Fassung Lehrkraft: dazu ein Kasten „Für dich als Lehrkraft“ mit dem ToDo. `blatt_teil=uebung`: nur die Teile, davor ein Kasten mit
   Bezug („Freiwillige Übung zum Arbeitsblatt QGK-UV01-AB03 „…“ …“); Titel „Individuelle Übung: <Titel>“, Kennung und `ab` mit „-Ü“
   (Randfeld „QGK-/UV01-/AB03-Ü L“); die automatisch erkannte Überschrift „Individuelle Übung“ entfällt (steht im Titel).
