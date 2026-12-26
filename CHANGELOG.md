@@ -10,7 +10,7 @@ Ursachen aus dem Schülertest (2766 Befunde) statt Nachbesserung einzelner Blät
 - PDF: Karofelder werden am Seitenende höchstens um die Hälfte (mindestens 4 Zeilen) verlängert. Ist die letzte Seite fast leer, werden
   berechnete Felder und Tabellenzeilen um höchstens 15 % gekürzt, wenn dadurch eine Seite wegfällt.
 - Umbruch: kein einzelnes Wort auf der letzten Zeile, Titel, Tabellenköpfe, Tipps und Merksätze gleichmäßig umbrochen, keine Silbentrennung in
-  Merksätzen, Beispielen, Tabellenköpfen und fetten Wörtern; mindestens drei Zeilen eines Absatzes je Seite; Text bleibt bei Liste,
+  Merksätzen, Beispielen, Tabellenköpfen und fetten Wörtern unter 15 Zeichen; mindestens drei Zeilen eines Absatzes je Seite; Text bleibt bei Liste,
   Tabelle, Lückentext, Beispiel, Freifläche und Bild (auch mit Bildbeschreibung dazwischen).
 - Ketten aus drei oder mehr Arbeitsanweisungen („Stelle … . Miss … . Notiere …“) und Fälle „A: … B: …“ stehen untereinander.
 - Titel und Aufträge: `~tief~`, `*kursiv*` und Unicode-Ziffern (CO₂, Zn²⁺) wie im Text gesetzt; Aufträge der Freifläche 9,5 pt, nicht kursiv.

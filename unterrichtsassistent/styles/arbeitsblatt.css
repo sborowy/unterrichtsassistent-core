@@ -414,12 +414,13 @@ ol .lehrkraft { margin-left: -7.5mm; }
 
 /* Zeilen- und Seitenumbruch (Schülertest 23.–26.12.2026, Ursache „Umbruch“): Regeln statt Umformulieren einzelner Sätze.
    - kein einzelnes Wort auf der letzten Zeile (pretty); kurze, freistehende Texte gleichmäßig auf ihre Zeilen verteilt (balance)
-   - keine Silbentrennung in Merksätzen, Beispielen, Tabellenköpfen und fett gesetzten Wörtern (Operatoren, Fachwörter)
+   - keine Silbentrennung in Merksätzen, Beispielen, Tabellenköpfen und fetten Wörtern unter 15 Zeichen (Operatoren)
    - kein Absatz mit nur ein oder zwei Zeilen auf einer Seite; Überschrift, Vorspann und Liste bzw. Tabelle bleiben beisammen */
 p, li, td { text-wrap: pretty; }
 h1.titel, h2, h3, h4, th, th p, figcaption, caption, .tipptext p, .hinweis p, .freiflaechekopf, .freiflaechehinweis p, .beispielkopf,
 .aufgabenkopf p, .merkkasten p, .wissenssicherung p { text-wrap: balance; }
-.wissenssicherung p, .merkkasten p, .beispiel p, .beispiel li, th, th p, strong { hyphens: manual; }
+.wissenssicherung p, .merkkasten p, .beispiel p, .beispiel li, th, th p { hyphens: manual; }
+strong { hyphenate-limit-chars: 15 6 6; }   /* Operatoren nie trennen; lange Fachwörter doch, sonst reißt der Blocksatz auf */
 td strong { hyphens: auto; }   /* schmale Spalten: lange Wörter dürfen nicht überlaufen */
 p { orphans: 3; widows: 3; }
 p:has(+ ul), p:has(+ ol), p:has(+ .schreibtabelle), p:has(+ .lueckentext), p:has(+ .bildgitter), p:has(+ .beispiel),
