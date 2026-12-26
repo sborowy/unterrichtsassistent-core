@@ -361,4 +361,55 @@
     knopf.addEventListener("click", () => { if (!menue.hidden) knoepfe.forEach((k) => ladeDatei(k.dataset.pdf, k.dataset.name)); });
   }
 
+  // ------------------------------------------------------------ Kurzlink kopieren (Lehrkraft 26.12.2026)
+  // Kopiert „Kennung: Titel“ als formatierten Link (text/html, wie Strg+K in Word, Outlook oder Teams) und als reinen Text mit
+  // Adresse für Programme ohne Formatierung. navigator.clipboard gibt es nur über https; die VM läuft über http, dort (und wenn
+  // der Browser ablehnt) kopiert der ältere Weg eine unsichtbare Markierung. Klappt beides nicht, zeigt ein Dialog die Adresse.
+  const linkKnopf = $("#v-link-knopf");
+  if (linkKnopf && location.protocol === "file:") linkKnopf.hidden = true;     // ohne Webserver keine gültige Adresse
+  else if (linkKnopf) {
+    const text = linkKnopf.dataset.text, url = new URL(linkKnopf.dataset.url, location.href).href.replace(/\/$/, "");
+    const a = document.createElement("a");
+    a.href = url; a.textContent = text;
+    const alsHtml = a.outerHTML, alsText = text + " – " + url;
+    function kopiereMarkierung() {
+      const halter = document.createElement("div");
+      halter.style.cssText = "position:fixed;left:0;top:0;opacity:0;pointer-events:none;font:16px sans-serif;user-select:text;-webkit-user-select:text";
+      halter.append(a);
+      document.body.append(halter);
+      const auswahl = getSelection(), bereich = document.createRange();
+      bereich.selectNodeContents(halter);
+      auswahl.removeAllRanges(); auswahl.addRange(bereich);
+      const setze = (ev) => {
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        ev.clipboardData.setData("text/html", alsHtml); ev.clipboardData.setData("text/plain", alsText);
+      };
+      document.addEventListener("copy", setze, true);
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { /* ok bleibt false */ }
+      document.removeEventListener("copy", setze, true);
+      auswahl.removeAllRanges(); halter.remove();
+      return ok;
+    }
+    async function kopiere() {
+      if (window.isSecureContext && navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({
+            "text/html": new Blob([alsHtml], { type: "text/html" }), "text/plain": new Blob([alsText], { type: "text/plain" }) })]);
+          return true;
+        } catch (e) { /* älterer Weg */ }
+      }
+      return kopiereMarkierung();
+    }
+    const anzeige = $(".v-link-text", linkKnopf), normal = anzeige.innerHTML;
+    let zurueck = null;
+    linkKnopf.addEventListener("click", async () => {
+      if (!await kopiere()) { window.prompt("Kurzlink zum Kopieren:", url); return; }
+      anzeige.textContent = "Kopiert";
+      linkKnopf.classList.add("v-kopiert");
+      clearTimeout(zurueck);
+      zurueck = setTimeout(() => { anzeige.innerHTML = normal; linkKnopf.classList.remove("v-kopiert"); }, 2000);
+    });
+  }
+
 })();

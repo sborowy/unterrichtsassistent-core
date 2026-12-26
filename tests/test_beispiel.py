@@ -27,6 +27,7 @@ PRUEFUNGEN = [
     ["tools/pruefe_verweise.py"],
     ["tools/pruefe_schreibraum.py"],
     ["tools/kurzlinks.py", "--pruefen"],
+    ["tools/pdf_kurzlinks.py", "--pruefen"],
     ["tools/pruefe_pool.py"],
     ["tools/medien_todos.py", "--pruefe"],
     ["tools/abbildungen_inventar.py", "--pruefe"],
@@ -76,7 +77,14 @@ def main() -> int:
             for f in ("AB01_Beispiel.pdf", "AB01_Beispiel_Loesung.pdf", "AB01_Beispiel_Loesung.docx"):
                 if not (fach / "export" / f).is_file():
                     fehler.append(f"export.sh: {f} fehlt")
+            (fach / "veroeffentlichung").mkdir(exist_ok=True)
+            lauf([sys.executable, "tools/pdf_kurzlinks.py", "--vergeben"], fach)       # Kurzlink je PDF, Schaltfläche im Viewer
+            lauf([sys.executable, "tools/pdf_kurzlinks.py", "--pruefen"], fach)
             lauf([sys.executable, "tools/website.py"], fach, timeout=1800)
+            viewer = (fach / "export" / "site" / "dok" / "AB01_Beispiel.html").read_text(encoding="utf-8")
+            code = viewer.partition('data-url="../')[2][:4]
+            if not code or not (fach / "export" / "site" / code / "index.html").is_file():
+                fehler.append(f"pdf_kurzlinks: Schaltfläche oder Weiterleitung fehlt (Code „{code}“)")
             for f in ("index.html", "material/AB01_Beispiel.pdf", "material-index.json"):
                 if not (fach / "export" / "site" / f).is_file():
                     fehler.append(f"website.py: export/site/{f} fehlt")

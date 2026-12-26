@@ -93,12 +93,14 @@ def code_von(pfad: Path, root: Path = ROOT) -> str | None:
 
 
 def vergeben(root: Path = ROOT) -> list[str]:
+    import pdf_kurzlinks
     e = lade(root)
     vorhanden = {p for p in e.values() if p}
+    pdf = set(pdf_kurzlinks.codes(root))       # Codes der PDF-Kurzlinks liegen in denselben Ordnern der Domain
     neu = []
     for rel in blaetter_mit_uebung(root):
         if rel not in vorhanden:
-            c = code_fuer(rel, set(e))
+            c = code_fuer(rel, set(e) | pdf)
             e[c] = rel
             neu.append(f"{c} {rel}")
     if neu or not (root / DATEI).is_file():

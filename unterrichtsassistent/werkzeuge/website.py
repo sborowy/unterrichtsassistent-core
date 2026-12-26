@@ -59,6 +59,7 @@ import lernszenario
 import material_index
 import medien_todos
 import oeffentlich as oeff
+import pdf_kurzlinks
 import stundenstatus
 import verlaufsplan
 
@@ -752,6 +753,7 @@ def baue_interne_teile(env, stufen, out: Path, mit_klausuren: bool, mit_material
     html = env.get_template("pruefungen.html").render(stufen=stufen, seite="pruefungen", zips={},
                                                       pruefungen=pruefungen_uebersicht(stufen, klausur_links))
     (out / "seiten" / "pruefungen.html").write_text(html, encoding="utf-8")
+    print(f"OK: {pdf_kurzlinks.seiten(out, out)} Kurzlinks für PDFs (<code>/)")
     teile = lernende.baue(stufen, out, mit_material)
     (out / "seiten" / "lernende.html").write_text(
         env.get_template("lernende.html").render(stufen=stufen, seite="lernende", zips={}, lernende=teile), encoding="utf-8")
