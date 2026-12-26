@@ -322,6 +322,20 @@ end
 
 -- docx: einzellige Tabelle mit Rahmen als OpenXML; der Inhalt (Pandoc-Blöcke) steht zwischen
 -- Anfang und Ende in der Zelle. stil: rahmen ('dashed'|'single'), farbe, fuell, kopffarbe, hoehe_mm
+-- titel= und hinweis= sind reiner Text; für Formelzeichen gelten darin ~tief~ und *kursiv* („p*K*~S~-Wert“).
+local function auszeichnen(text)
+  local aus, i = pandoc.Inlines({}), 1
+  while i <= #text do
+    local a, e, art, innen = text:find('([~%*])([^%s~%*]+)%1', i)
+    if not a then break end
+    if a > i then aus:extend(pandoc.Inlines(text:sub(i, a - 1))) end
+    aus:insert(art == '~' and pandoc.Subscript(innen) or pandoc.Emph(innen))
+    i = e + 1
+  end
+  if i <= #text then aus:extend(pandoc.Inlines(text:sub(i))) end
+  return aus
+end
+
 local function docx_kasten(kopf, inhalt, stil)
   local twips = 9921 -- 175 mm
   local rand = ('w:val="%s" w:sz="8" w:space="0" w:color="%s"'):format(stil.rahmen or 'single', stil.farbe or 'A6A6A6')
@@ -335,7 +349,7 @@ local function docx_kasten(kopf, inhalt, stil)
     :format(twips, rand, rand, rand, rand, twips, hoehe, twips, fuell)
   if kopf and kopf ~= '' then
     anfang = anfang .. ('<w:p><w:r><w:rPr><w:b/><w:color w:val="%s"/></w:rPr><w:t xml:space="preserve">%s</w:t></w:r></w:p>')
-      :format(stil.kopffarbe or '002060', xml_esc(kopf))
+      :format(stil.kopffarbe or '002060', xml_esc((kopf:gsub('([~%*])([^%s~%*]+)%1', '%2'))))
   end
   local blocks = pandoc.Blocks({ pandoc.RawBlock('openxml', anfang) })
   blocks:extend(inhalt)
@@ -345,7 +359,7 @@ local function docx_kasten(kopf, inhalt, stil)
 end
 
 local function kopfdiv(text, klasse)
-  return pandoc.Div(pandoc.Para(pandoc.Inlines(text)), pandoc.Attr('', { klasse }))
+  return pandoc.Div(pandoc.Para(auszeichnen(text)), pandoc.Attr('', { klasse }))
 end
 
 local KREISZAHL = { ['\u{2460}'] = 1, ['\u{2461}'] = 2, ['\u{2462}'] = 3, ['\u{2463}'] = 4, ['\u{2464}'] = 5, ['\u{2465}'] = 6,
@@ -381,7 +395,7 @@ local function auftraege(text)
 end
 local function auftragsabsatz(text, docx)
   local zeilen = auftraege(text)
-  if #zeilen < 2 then return pandoc.Inlines(text) end
+  if #zeilen < 2 then return auszeichnen(text) end
   local aus = pandoc.Inlines({})
   for k, z in ipairs(zeilen) do
     local nummer = false
@@ -389,10 +403,10 @@ local function auftragsabsatz(text, docx)
     if not nummer then z = '\u{2022}\u{00A0}' .. z end
     if docx then
       if k > 1 then aus:insert(pandoc.LineBreak()) end
-      aus:extend(pandoc.Inlines(z))
+      aus:extend(auszeichnen(z))
     else
       if k > 1 then aus:insert(pandoc.Space()) end
-      aus:insert(pandoc.Span(pandoc.Inlines(z), pandoc.Attr('', { 'auftragszeile' })))
+      aus:insert(pandoc.Span(auszeichnen(z), pandoc.Attr('', { 'auftragszeile' })))
     end
   end
   return aus

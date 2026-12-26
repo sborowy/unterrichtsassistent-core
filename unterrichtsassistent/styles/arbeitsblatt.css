@@ -315,8 +315,7 @@ math mi[mathvariant="normal"] { font-style: normal; }
 .freiflaechekopf { background: var(--fuell-kopf); border-bottom: 0.5pt dashed var(--rahmen-tabelle);
                    padding: 2pt 1.9mm; font-size: 10pt; font-weight: bold; color: var(--akzent); }
 .freiflaechekopf p { margin: 0; text-align: left; }
-.freiflaechehinweis p { margin: 2pt 1.9mm 0; font-size: 8.5pt; font-style: italic;
-                        color: var(--rand-text); text-align: left; }
+.freiflaechehinweis p { margin: 2pt 1.9mm 0; font-size: 9.5pt; text-align: left; }
 .freiflaecheinhalt { padding: 2pt 1.9mm 4pt; color: var(--blau); font-size: 10pt; }
 .freiflaecheinhalt p { text-align: left; }
 /* Farbige Hervorhebung zweier Beispiele nebeneinander (z. B. zwei Säuren): [Text]{.farbe-a} grün, [Text]{.farbe-b} orange.
@@ -325,7 +324,7 @@ math mi[mathvariant="normal"] { font-style: normal; }
 .farbe-b { color: #B34700; font-weight: bold; }
 .freiflaecheinhalt figure, .freiflaecheinhalt p:has(> img:only-child) { margin: 4pt 0; }
 /* Einleitende Zeile direkt vor einer Tabelle bzw. ein Lückentext vor seinem Wortspeicher bleibt mit ihr zusammen */
-p:has(+ table), p:has(+ .karo), .lueckentext:has(+ .wortspeicher) { break-after: avoid; }
+p:has(+ table), p:has(+ .karo), p:has(+ .freiflaeche), .lueckentext:has(+ .wortspeicher) { break-after: avoid; }
 /* Einleitender Absatz bleibt bei seinem Bild (Abbildung, Bildgitter, Wirkungsdiagramm) */
 p:not(.bildgitter > p):has(+ p > img:only-child), p:has(+ figure) { break-after: avoid; }
 
