@@ -13,8 +13,9 @@ Eine Markdown-Quelle ergibt drei Fassungen (docs/datenformate.md, Abschnitt „F
 - ::: leitfrage  Kasten mit der Problemfrage. Mit `leitfrage_schueler: leer` in fach.yaml ist er in der Schülerfassung leer
   (Kopf „Unsere Problemfrage“, Platz zum Schreiben), die Lösungsfassung zeigt die Frage als Vorschlag; Ausnahme je Kasten:
   ::: {.leitfrage gedruckt=ja}; hoehe=12 (mm, Standard 16) macht den leeren Kasten niedriger, wenn das Blatt sonst eine Seite länger wird.
-- ::: {.karo zeilen=4} :::  (Karoraster) erscheint nur in der Schülerfassung (breite=140: schmaler, z. B. neben QR-Code);
-  Höhe = zeilen × 5 mm. Vor einem Seitenumbruch verlängert tools/html2pdf.cjs ein Karofeld am Aufgabenende
+- ::: karo :::  (Karoraster) erscheint nur in der Schülerfassung (breite=140: schmaler, z. B. neben QR-Code); die Höhe berechnet
+  der Filter aus der Lösung derselben Aufgabe (schreibfelder). {.karo zeilen=4}: feste Höhe 4 × 5 mm für Zeichnungen und Felder
+  ohne Lösung. Vor einem Seitenumbruch verlängert tools/html2pdf.cjs ein Karofeld am Aufgabenende
   bis zum Seitenende (nur PDF, nur Karofelder).
 - ::: {.begleit karte="blaetter/…/AB02_….md"}  Begleitblatt zu einer Karte zum mehrfachen Gebrauch (schreibraum: karte im Kopf
   der Karte): wird durch die Aufgaben des Hauptblatts der Karte ersetzt (ohne Tipps und individuelle Übung), mit Karofeldern;
@@ -323,6 +324,36 @@ end
 -- docx: einzellige Tabelle mit Rahmen als OpenXML; der Inhalt (Pandoc-Blöcke) steht zwischen
 -- Anfang und Ende in der Zelle. stil: rahmen ('dashed'|'single'), farbe, fuell, kopffarbe, hoehe_mm
 -- titel= und hinweis= sind reiner Text; für Formelzeichen gelten darin ~tief~ und *kursiv* („p*K*~S~-Wert“).
+-- Unicode-Ziffern „CO₂“, „Zn²⁺“ werden wie im Text gesetzt (die fertigen Zeichen der Schrift sind winzig und stehen anders).
+local TIEF = { ['₀'] = '0', ['₁'] = '1', ['₂'] = '2', ['₃'] = '3', ['₄'] = '4', ['₅'] = '5', ['₆'] = '6', ['₇'] = '7', ['₈'] = '8', ['₉'] = '9' }
+local HOCH = { ['⁰'] = '0', ['¹'] = '1', ['²'] = '2', ['³'] = '3', ['⁴'] = '4', ['⁵'] = '5', ['⁶'] = '6', ['⁷'] = '7', ['⁸'] = '8', ['⁹'] = '9',
+               ['⁺'] = '+', ['⁻'] = '−' }
+local function zeichenlauf(text, tafel, mache, aus)      -- Text mit Folgen aus tafel; mache setzt eine Folge, aus nimmt den Rest auf
+  local rest, folge = '', ''
+  local function zu()
+    if folge ~= '' then
+      if rest ~= '' then aus(rest) end
+      mache(folge)
+      rest, folge = '', ''
+    end
+  end
+  for _, c in utf8.codes(text) do
+    local z = utf8.char(c)
+    if tafel[z] then folge = folge .. tafel[z] else zu(); rest = rest .. z end
+  end
+  zu()
+  if rest ~= '' then aus(rest) end
+end
+local function indexziffern(inls)
+  return inls:walk({ Str = function(x)
+    if not x.text:find('[\xC2\xE2]') then return nil end
+    local aus = pandoc.Inlines({})
+    zeichenlauf(x.text, TIEF, function(f) aus:insert(pandoc.Subscript(f)) end, function(t)
+      zeichenlauf(t, HOCH, function(f) aus:insert(pandoc.Superscript(f)) end, function(u) aus:insert(pandoc.Str(u)) end)
+    end)
+    return aus
+  end })
+end
 local function auszeichnen(text)
   local aus, i = pandoc.Inlines({}), 1
   while i <= #text do
@@ -333,7 +364,7 @@ local function auszeichnen(text)
     i = e + 1
   end
   if i <= #text then aus:extend(pandoc.Inlines(text:sub(i))) end
-  return aus
+  return indexziffern(aus)
 end
 
 local function docx_kasten(kopf, inhalt, stil)
@@ -455,12 +486,19 @@ end
 -- Nummerierte Schritte stehen untereinander, nie nebeneinander im Fließtext (Lehrkraft 24.12.2026): „(1) … (2) …“, „① … ② …“ und
 -- „Schritt 1: … Schritt 2: …“ in einem Absatz bekommen je Schritt eine eigene Zeile. Als Schritt zählt eine Nummer nur am Satz- oder
 -- Gliedanfang und nur in lückenloser Folge ab 1; Verweise im Satz („verschiebt (1) nach rechts“) und Gewichte („Preis (1)“) bleiben.
+-- Ebenso Fälle, Quellen und Angebote „A: … B: … C: …“ (Schülertest 26.12.2026).
 -- „1. … 2. …“ im Fließtext wird nicht umgesetzt (Verwechslung mit „1. Schale“): Dort gehört eine Liste ins Blatt.
 local function schritt_nummer(inls, i)
   local x = inls[i]
   local art = ''
+  if (x.t == 'Strong' or x.t == 'Emph') and #x.content > 0 then
+    -- Fälle „**A:** … **B:** …“, „*Stapel A:* … *Stapel B:* …“: Kennbuchstabe am Ende der Hervorhebung
+    local b = pandoc.utils.stringify(x):match('^%a*%s?([A-H]):$')
+    if b then return 'fall', b:byte() - 64 end
+  end
   if x.t == 'Strong' and #x.content > 0 then inls, i, x, art = x.content, 1, x.content[1], 'fett ' end
   if x.t ~= 'Str' then return nil end
+  if art == '' and x.text:match('^[A-H]:$') then return 'fall', x.text:byte() - 64 end
   if KREISZAHL[x.text] then return art .. 'kreis', KREISZAHL[x.text] end
   local n = x.text:match('^%((%d)%)$')
   if n then return art .. 'klammer', tonumber(n) end
@@ -534,6 +572,73 @@ local function Schritte_untereinander(el)
   end
   el.content = aus
   return el
+end
+-- Drei oder mehr Arbeitsanweisungen als Satzkette („Stelle … . Miss … . Notiere …“) stehen untereinander, je Anweisung eine Zeile
+-- (Schülertest 23.–26.12.2026: Lernende führen die erste aus und übersehen den Rest). Sätze ohne Anweisung bleiben bei der Anweisung
+-- davor. Gilt in der ganzen Schülersicht, nicht in Lösung, Lehrkraft-Kasten und Beispiel.
+local BEFEHL = {}
+for w in ([[
+  Bau Befestig Begründ Beobacht Berechn Beschreib Beschrift Beurteil Bestimm Bewert Deut Drück Entscheid
+  Entzünd Erhitz Erklär Erläuter Ermittl Ergänz Erstell Fass Formulier Füll Gieß Halt Häng Kennzeichn Kreuz
+  Lass Leg Leit Les Lös Markier Mess Misch Nehm Nenn Notier Nutz Ordn Prüf Rechn Reib Rühr Schalt Schließ
+  Schneid Schreib Schüttel Setz Skizzier Spül Stell Tauch Tausch Teil Trag Trockn Tropf Tupf Verbind
+  Vergleich Verschließ Verwend Wähl Wart Wieg Wiederhol Zähl Zeichn Zieh Zünd
+]]):gmatch('%S+') do
+  for _, e in ipairs({ '', 'e', 't', 'et' }) do BEFEHL[w .. e] = true end
+end
+for w in ('Gib Gebt Lies Miss Nimm Nehmt Messt Lest'):gmatch('%S+') do BEFEHL[w] = true end
+local OHNE_AUFTRAG = { 'loesung', 'erwartungshorizont', 'lehrkraft', 'beispiel', 'tipp', 'karo', 'wissenssicherung', 'merkkasten',
+                       'abbildung-todo', 'abbildung-beschreibung', 'medien-todo' }
+local AUFTRAGSKETTE = 3
+local function anweisungskette(el)
+  local inls = el.content
+  if schritte_teilen(inls) then return nil end
+  local starts, folge, laengste = {}, 0, 0
+  for i, x in ipairs(inls) do
+    if x.t == 'LineBreak' then return nil end                        -- schon von Hand gegliedert
+    local vor = inls[i - 2]
+    while vor and (vor.t == 'Strong' or vor.t == 'Emph') and #vor.content > 0 do vor = vor.content[#vor.content] end
+    local satzanfang = i == 1 or (ist_abstand(inls[i - 1]) and vor and
+                                  ((vor.t == 'Str' and vor.text:gsub('“', ''):find('[%.!%?:]%)?$') ~= nil) or false))
+    if satzanfang then
+      local wort = pandoc.utils.stringify(x):match('^[%aÄÖÜäöüß\128-\255]+')
+      if wort and BEFEHL[wort] then
+        starts[#starts + 1] = i
+        folge = folge + 1
+        laengste = math.max(laengste, folge)
+      else
+        folge = 0
+      end
+    end
+  end
+  if laengste < AUFTRAGSKETTE then return nil end
+  local aus = pandoc.Inlines({})
+  for i = 1, starts[1] - 1 do aus:insert(inls[i]) end
+  for k = 1, #starts do
+    local z = pandoc.Inlines({ pandoc.Str('\u{2022}\u{00A0}') })
+    for i = starts[k], (starts[k + 1] or #inls + 1) - 1 do z:insert(inls[i]) end
+    while ist_abstand(z[#z]) do z:remove(#z) end
+    if is_docx() then
+      if #aus > 0 then aus:insert(pandoc.LineBreak()) end
+      aus:extend(z)
+    else
+      if #aus > 0 and not ist_abstand(aus[#aus]) then aus:insert(pandoc.Space()) end
+      aus:insert(pandoc.Span(z, pandoc.Attr('', { 'auftragszeile' })))
+    end
+  end
+  el.content = aus
+  return el
+end
+local function Auftraege_untereinander(doc)
+  return doc:walk({
+    traverse = 'topdown',
+    Div = function(d)
+      for _, k in ipairs(OHNE_AUFTRAG) do if d.classes:includes(k) then return d, false end end
+    end,
+    Table = function(t) return t, false end,
+    Para = anweisungskette,
+    Plain = anweisungskette,
+  })
 end
 local function Schrittlisten(l)          -- Listenpunkte ohne Absatz (Plain); Tabellenzellen bleiben unberührt
   for _, punkt in ipairs(l.content) do
@@ -958,12 +1063,13 @@ local function Div(el)
   if c:includes('karo') then
     if loesung then return {} end
     if karte and blatt_teil == 'haupt' then return {} end   -- Karte: Karofelder stehen auf dem Begleitblatt
-    local z = tonumber(el.attributes.zeilen or '3') or 3
+    local z = tonumber(el.attributes.zeilen or '3') or 3   -- ohne zeilen=: berechnet (schreibfelder)
     -- breite=<mm> (Vielfaches von 5, höchstens 175), z. B. 140 für ein Karofeld neben einem QR-Code
     local b = tonumber(el.attributes.breite or '175') or 175
     b = math.max(5, math.min(175, math.floor(b / 5) * 5))
     el.attributes.zeilen = nil
     el.attributes.breite = nil
+    el.attributes.grund = nil
     if FORMAT:match('html') then
       el.content = { pandoc.RawBlock('html', karo_svg(z, b)) }
     end
@@ -1533,10 +1639,109 @@ local function begleit_einbinden(doc)
   end })
 end
 
+-- ---------------------------------------------------------------- Schreibfelder aus der Lösung berechnen
+-- Regel (Lehrkraft 19.11.2026): etwa 3 Karozeilen (15 mm) je getippter Zeile der Lösung, lieber eine Seite mehr als zu enge
+-- Felder. Ein Karofeld ohne zeilen= bekommt seine Höhe aus der Lösung (bzw. dem Erwartungshorizont), die ihm in derselben
+-- Aufgabe folgt. zeilen= steht nur, wo der Text das nicht hergibt (Zeichnung, Feld ohne Lösung); tools/pruefe_schreibraum.py prüft das.
+local KARO_JE_ZEILE = 3        -- Karozeilen je getippter Zeile
+local ZEICHEN_JE_ZEILE = 95    -- getippte Zeichen je Zeile auf 175 mm
+local KARO_MIN = 3             -- kleinstes Feld
+local KEINE_ANTWORT = { lehrkraft = true, tipp = true, karo = true, schueler = true, ['abbildung-todo'] = true,
+                        ['abbildung-beschreibung'] = true, ['medien-todo'] = true }
+
+-- Länge eines Absatzes, wie die Lernenden ihn schreiben (TeX-Befehle zählen nicht), und ob ein Bruch vorkommt
+local function schreiblaenge(inls)
+  local n, bruch = 0, false
+  pandoc.Span(inls):walk({
+    Math = function(m)
+      local t = m.text
+      if t:find('\\d?frac') then bruch = true end
+      t = t:gsub('\\%a+', ''):gsub('[{}%^_%$\\%s]', '')
+      n = n + (utf8.len(t) or #t)
+    end,
+    Str = function(x) n = n + (utf8.len(x.text) or #x.text) end,
+    Space = function() n = n + 1 end,
+    SoftBreak = function() n = n + 1 end,
+  })
+  return n, bruch
+end
+
+local function karozeilen_text(inls, breite)
+  local summe, teil = 0, pandoc.Inlines({})
+  local function zu()
+    local n, bruch = schreiblaenge(teil)
+    if n > 0 then
+      summe = summe + math.max(bruch and 3 or 2, math.ceil(KARO_JE_ZEILE * n / (ZEICHEN_JE_ZEILE * breite)))
+    end
+    teil = pandoc.Inlines({})
+  end
+  for _, i in ipairs(inls) do
+    if i.t == 'LineBreak' then zu() else teil:insert(i) end
+  end
+  zu()
+  return summe
+end
+
+-- Karozeilen, die eine Lösung handschriftlich braucht; breite: Anteil der Satzspiegelbreite (Tabellenspalten)
+local function karozeilen(blocks, breite)
+  local z = 0
+  for _, b in ipairs(blocks) do
+    if b.t == 'Para' or b.t == 'Plain' then
+      z = z + karozeilen_text(b.content, breite)
+    elseif b.t == 'BulletList' or b.t == 'OrderedList' then
+      for _, punkt in ipairs(b.content) do z = z + karozeilen(punkt, breite) end
+    elseif b.t == 'LineBlock' then
+      for _, zeile in ipairs(b.content) do z = z + karozeilen_text(zeile, breite) end
+    elseif b.t == 'Table' then
+      local reihen = pandoc.List({})
+      reihen:extend(b.head.rows)
+      for _, k in ipairs(b.bodies) do reihen:extend(k.body) end
+      for _, r in ipairs(reihen) do
+        local hoch = 0
+        for _, zelle in ipairs(r.cells) do hoch = math.max(hoch, karozeilen(zelle.contents, breite / #b.colspecs)) end
+        z = z + hoch
+      end
+    elseif b.t == 'BlockQuote' then
+      z = z + karozeilen(b.content, breite)
+    elseif b.t == 'Div' then
+      local zaehlt = true
+      for _, k in ipairs(b.classes) do if KEINE_ANTWORT[k] then zaehlt = false end end
+      if zaehlt then z = z + karozeilen(b.content, breite) end
+    end
+  end
+  return z
+end
+
+local function ist_karo(b) return b.t == 'Div' and b.classes:includes('karo') end
+
+local function schreibfelder(blocks)
+  for i, b in ipairs(blocks) do
+    if ist_karo(b) and not b.attributes.zeilen then
+      local z = 0
+      for j = i + 1, #blocks do
+        local n = blocks[j]
+        if ist_karo(n) then break end
+        if n.t == 'Div' and (n.classes:includes('loesung') or n.classes:includes('erwartungshorizont')) then
+          z = karozeilen(n.content, (tonumber(b.attributes.breite) or 175) / 175)
+          break
+        end
+      end
+      if z == 0 then
+        io.stderr:write('WARNUNG arbeitsblatt.lua: Karofeld ohne zeilen= und ohne Lösung mit Text in derselben Aufgabe\n')
+      end
+      b.attributes.zeilen = tostring(math.max(KARO_MIN, z))
+      b.attributes['data-berechnet'] = '1'
+    end
+  end
+  return blocks
+end
+
 -- Meta zuerst (Lösungsschalter), dann Begleitblatt einbinden, Teile der individuellen Übung markieren, Spans/Divs, zuletzt Haupt- bzw. Ü-Blatt.
 return {
   { Meta = Meta },
   { Pandoc = begleit_einbinden },
+  { Blocks = schreibfelder },
+  { Pandoc = Auftraege_untereinander },
   { Pandoc = ue_markieren },
   { Pandoc = function(doc) zaehle_punkte(doc) end },
   { Div = Testkopf },

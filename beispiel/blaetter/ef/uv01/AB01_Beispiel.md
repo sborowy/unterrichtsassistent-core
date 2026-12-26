@@ -11,7 +11,7 @@ Ein kleines Arbeitsblatt des Beispielfachs: Es zeigt nur, dass Export und Websit
 ::: aufgaben
 1. Nenne zwei Beispiele für einen Begriff aus dem Unterricht.
 
-   ::: {.karo zeilen=3}
+   ::: karo
    :::
 
    ::: loesung

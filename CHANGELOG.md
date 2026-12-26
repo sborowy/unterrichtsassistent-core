@@ -1,5 +1,23 @@
 # Änderungen am Kern
 
+## 0.17.0 (noch nicht veröffentlicht)
+Ursachen aus dem Schülertest (2766 Befunde) statt Nachbesserung einzelner Blätter:
+- Schreibfelder: `::: karo` ohne `zeilen=` bekommt seine Höhe aus der Lösung derselben Aufgabe (3 Karozeilen je getippter Zeile, mindestens 3
+  Zeilen; Brüche, Listen und Tabellen zählen mit). `zeilen=` bleibt für Zeichnungen und Felder ohne Lösung. `tools/pruefe_schreibraum.py`
+  meldet von Hand geschätzte Höhen als Fehler (Ausnahme: `grund="…"` am Feld). **Fach-Repos müssen `zeilen=` dort streichen.**
+- PDF: Karofelder werden am Seitenende höchstens um die Hälfte (mindestens 4 Zeilen) verlängert. Ist die letzte Seite fast leer, werden
+  berechnete Felder um höchstens 15 % gekürzt, wenn dadurch eine Seite wegfällt.
+- Umbruch: kein einzelnes Wort auf der letzten Zeile, Titel, Tabellenköpfe, Tipps und Merksätze gleichmäßig umbrochen, keine Silbentrennung in
+  Merksätzen, Beispielen, Tabellenköpfen und fetten Wörtern; mindestens drei Zeilen eines Absatzes je Seite; Text bleibt bei Liste,
+  Tabelle, Lückentext, Beispiel, Freifläche und Bild (auch mit Bildbeschreibung dazwischen).
+- Ketten aus drei oder mehr Arbeitsanweisungen („Stelle … . Miss … . Notiere …“) und Fälle „A: … B: …“ stehen untereinander.
+- Titel und Aufträge: `~tief~`, `*kursiv*` und Unicode-Ziffern (CO₂, Zn²⁺) wie im Text gesetzt; Aufträge der Freifläche 9,5 pt, nicht kursiv.
+- Neu `tools/pruefe_blattsatz.py`: Hinweise auf Messwertketten im Fließtext, doppelte Zählung „Schritt n“ und Sätze, die eine Lösung
+  vorwegnehmen.
+- Neu `tools/pruefe_rechnungen.py` (rechnet Zahlenketten mit Einheiten nach), `tools/pruefe_schuelertext.py` (Lehrkraft- und Werkzeugsprache
+  im gebauten Schülertext) und `tools/pruefe_begriffe.py` (Hinweisliste: Fachbegriff vor seiner Einführung; Endungen aus
+  `fachdaten/<fach>/begriffe.yaml`). Im Fach-Repo einmal `python3 -m unterrichtsassistent einrichten`.
+
 ## 0.16.0 (26.12.2026)
 - Lernlandkarten bewegen sich auf der Seite für Lernende (`lernlandkarte.animiere()`): Zu jedem Bild mit `data-motiv` kann im Fach-Repo eine
   animierte Fassung `site/lernlandkarte/<motiv>.svg` liegen. Neue Felder der UV-Datei `unterwegs:` (bewegte Bilder an der Strecke) und

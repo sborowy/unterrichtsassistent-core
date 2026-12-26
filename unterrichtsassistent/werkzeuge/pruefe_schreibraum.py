@@ -16,6 +16,10 @@ FEHLER (Exit 1):
     Auftrag, der in eine Tabelle, ein Gerüst, eine Abbildung bzw. auf Linien des Blatts schreiben lässt (TEXT_RAUM).
     Begründete Ausnahme im Punkt: `<!-- schreibraum: <Grund> -->` (z. B. „Korrektur in der Zeichnung von Aufgabe 1“).
     Punkte ohne Lösung zählen nicht (sie gehören zur Lösung des nächsten Punkts, z. B. „Zeichne …“ und „Beschrifte …“).
+  * Von Hand geschätzte Feldhöhe: `::: {.karo zeilen=n}` vor einer Lösung, die nur aus Text besteht. Ohne `zeilen=` berechnet
+    filter/arbeitsblatt.lua die Höhe aus der Lösung (3 Karozeilen je getippter Zeile, Lehrkraft 19.11.2026). `zeilen=` bleibt
+    erlaubt, wo die Lösung ein Bild oder eine Freifläche enthält, der Auftrag eine Zeichnung verlangt (ZEICHNUNG), keine Lösung
+    folgt, das Blatt ein Test ist (`::: testkopf`) oder `grund="…"` am Feld steht.
   * „ins Heft“, „im Heft“, „in dein Heft“ … in Text, den die Lernenden sehen (nicht in `::: loesung`, `::: lehrkraft`,
     `::: erwartungshorizont`). Erlaubt bleiben der Notbehelf „Schreibe ins Heft, wenn das Feld nicht reicht“, „ins Heft
     kleben“ und „im Heft nachschlagen“.
@@ -43,6 +47,8 @@ from pfade import KERN, ROOT  # noqa: E402,F401  KERN = Paket, ROOT = Fach-Repo
 RAUM_KLASSEN = {"karo", "freiflaeche", "luecke", "schueler"}
 TEXT_RAUM = re.compile(r"in (der |die |deine[mr]? |eure[rn]? )?Tabelle|in (das|dem) Gerüst|ins Gerüst|auf (die|den) Linien?"
                        r"|in (die|der) Abbildung|im Bild|in den Trennplan", re.I)
+ZEICHNUNG = re.compile(r"\b(zeichne|skizzier|konstruier|diagramm|strukturformel|lewis|halbstruktur|mechanismus|concept|mind)"
+                       r"|\btrag\w* .*(ein|auf)\b|\bstell\w* .*gra(ph|f)isch", re.I)
 RE_HEFT = re.compile(r"\b(ins|im|in (dein|euer|ihr)(em|en)?|in deinem|in eurem) Heft\b", re.I)
 HEFT_ERLAUBT = re.compile(r"wenn (das|dein) (Feld|Karofeld|Platz) nicht reicht|ins Heft kleben|kein Heft|nachschlagen", re.I)
 LOESUNG_KLASSEN = {"loesung", "erwartungshorizont"}
@@ -111,6 +117,48 @@ def hat_raum(item) -> bool:
     return "☐" in sichtbar or bool(TEXT_RAUM.search(sichtbar))
 
 
+def geschaetzte_felder(blocks, davor: str = "") -> list[tuple[str, str]]:
+    """Karofelder mit zeilen=, deren Höhe sich aus der folgenden Lösung berechnen ließe: [(Zeilen, Auftrag)]."""
+    erg: list[tuple[str, str]] = []
+    auftrag = davor
+    for i, b in enumerate(blocks):
+        t, c = b["t"], b.get("c")
+        if t in ("Para", "Plain"):
+            auftrag = text(b)
+        elif t == "OrderedList":
+            for item in c[1]:
+                erg += geschaetzte_felder(item, auftrag)
+            auftrag = text(b)
+        elif t == "Div":
+            klassen, attr = set(c[0][1]), dict(c[0][2])
+            if "karo" not in klassen:
+                if not klassen & VERBORGEN:
+                    erg += geschaetzte_felder(c[1], auftrag)
+                continue
+            if "zeilen" not in attr or attr.get("grund"):
+                continue
+            for n in blocks[i + 1:]:
+                if n["t"] != "Div":
+                    break
+                k = set(n["c"][0][1])
+                if k & LOESUNG_KLASSEN:
+                    if not hat_typ(n, "Image") and not hat_klasse(n, {"freiflaeche", "abbildung-todo"}) \
+                            and not ZEICHNUNG.search(auftrag):
+                        erg.append((attr["zeilen"], auftrag))
+                    break
+                if "karo" in k:
+                    break
+    return erg
+
+
+def hat_typ(node, typ: str) -> bool:
+    if isinstance(node, list):
+        return any(hat_typ(x, typ) for x in node)
+    if isinstance(node, dict):
+        return node.get("t") == typ or hat_typ(node.get("c"), typ)
+    return False
+
+
 def pruefe_blatt(pfad: Path, wurzel: Path = ROOT) -> list[str]:
     quelle = ab_nummern.quelltext(pfad, wurzel)
     rel = pfad.relative_to(wurzel).as_posix() if pfad.is_relative_to(wurzel) else str(pfad)
@@ -163,7 +211,12 @@ def pruefe_blatt(pfad: Path, wurzel: Path = ROOT) -> list[str]:
             elif t == "BlockQuote":
                 lauf(c)
 
-    lauf(json.loads(r.stdout)["blocks"])
+    blocks = json.loads(r.stdout)["blocks"]
+    lauf(blocks)
+    if not hat_klasse(blocks, {"testkopf"}):
+        for zeilen, auftrag in geschaetzte_felder(blocks):
+            fehler.append(f"{rel}: Feldhöhe von Hand geschätzt (zeilen={zeilen}) bei „{auftrag[:60].strip()} …“: zeilen= streichen, "
+                          "der Filter berechnet die Höhe aus der Lösung (Ausnahme: grund=\"…\" am Karofeld)")
     return fehler
 
 

@@ -297,6 +297,8 @@ math, math * { font-family: var(--schrift); }
 math msub + :not(mo), math msup + :not(mo), math msubsup + :not(mo) { margin-left: -0.2em; }   /* Operatoren (+, →) behalten ihren Abstand */
 math:has(> semantics > mrow > :is(msub, msup, msubsup):last-child), math:has(> semantics > :is(msub, msup, msubsup):first-child),
 math:has(> mrow > :is(msub, msup, msubsup):last-child), math:has(> :is(msub, msup, msubsup):last-child) { margin-right: -0.2em; }
+/* dasselbe, wenn die Formel (\ce{…}) als eigene Gruppe in einer größeren steht: „ΔH(MgCl₂)“ */
+math mrow:has(> :is(msub, msup, msubsup):last-child) + :not(mo) { margin-left: -0.2em; }
 math mi { text-transform: none; font-style: italic; }
 math mi[mathvariant="normal"] { font-style: normal; }
 
@@ -409,3 +411,18 @@ ol .lehrkraft { margin-left: -7.5mm; }
 /* ::: schreibtabelle um eine Tabelle zum Ausfüllen: hohe Zeilen zum Schreiben (Lehrkraft 10.12.2026: Schreibraum auf dem Blatt
    statt „Tabelle ins Heft übertragen“). Text oben in der Zelle. */
 .schreibtabelle td { height: 17mm; vertical-align: top; }
+
+/* Zeilen- und Seitenumbruch (Schülertest 23.–26.12.2026, Ursache „Umbruch“): Regeln statt Umformulieren einzelner Sätze.
+   - kein einzelnes Wort auf der letzten Zeile (pretty); kurze, freistehende Texte gleichmäßig auf ihre Zeilen verteilt (balance)
+   - keine Silbentrennung in Merksätzen, Beispielen, Tabellenköpfen und fett gesetzten Wörtern (Operatoren, Fachwörter)
+   - kein Absatz mit nur ein oder zwei Zeilen auf einer Seite; Überschrift, Vorspann und Liste bzw. Tabelle bleiben beisammen */
+p, li, td { text-wrap: pretty; }
+h1.titel, h2, h3, h4, th, th p, figcaption, caption, .tipptext p, .hinweis p, .freiflaechekopf, .freiflaechehinweis p, .beispielkopf,
+.aufgabenkopf p, .merkkasten p, .wissenssicherung p { text-wrap: balance; }
+.wissenssicherung p, .merkkasten p, .beispiel p, .beispiel li, th, th p, strong { hyphens: manual; }
+td strong { hyphens: auto; }   /* schmale Spalten: lange Wörter dürfen nicht überlaufen */
+p { orphans: 3; widows: 3; }
+p:has(+ ul), p:has(+ ol), p:has(+ .schreibtabelle), p:has(+ .lueckentext), p:has(+ .bildgitter), p:has(+ .beispiel),
+p:has(+ .abbildung-beschreibung) { break-after: avoid; }   /* unsichtbare Bildbeschreibung: Das Bild folgt direkt danach */
+thead { display: table-header-group; }
+tr { break-inside: avoid; }

@@ -35,7 +35,7 @@ Farben (002060, 0070C0, 404040, F2F2F2, FBFBFB), Schriften (Arial, Blokletters B
 | Zeilenumbruch verhindern | automatisch (ab 0.13.0): Zahl und Einheit, „AB 05“, „Aufgabe 2“, „z. B.“, „3 H₂“, „2 Atome“, Pfeil und „+“ mit dem Wort danach. Sonst `\ ` (Backslash, Leerzeichen) |
 | Kompetenzcheck | `::: kompetenzcheck` um eine Checkliste, jeder Punkt endet mit `→ AB 05, Aufgabe 3` (Syntax und Prüfung: `docs/datenformate.md` Abschnitt 6, `tools/pruefe_verweise.py`); Filter setzt Überschrift „Kompetenzcheck“ und Merksatz. Selbsteinschätzung (Lernleiter): `::: {.kompetenzcheck titel="Selbsteinschätzung" satz="…" ampel="sicher, unsicher, noch nicht"}`: eigene Überschrift und eigener Satz, die Checkliste wird eine Tabelle mit einem Kästchen je Stufe (Kopf grün, gelb, rot getönt); `|` im `satz` beginnt eine neue Zeile; der Verweis `→ AB …` steht in der Tabelle in einer eigenen Zeile unter dem „Ich kann …“; Verweise wie beim Kompetenzcheck |
 | 4.13 Zusatzaufgabe | Listenpunkt beginnt mit „Zusatz:“ (Text, kein eigener Baustein) oder `## Für Schnelle: …` |
-| 4.14 Karoraster | `::: {.karo zeilen=4}` (nur Schülerfassung); auch außerhalb von Aufgaben, z. B. unter „Beobachtung:“; `breite=140` (mm, Vielfaches von 5, Standard 175) für ein schmaleres Feld, z. B. im `::: qr`-Block links neben dem QR-Code |
+| 4.14 Karoraster | `::: karo` (nur Schülerfassung) vor der Lösung: Der Filter berechnet die Höhe aus der Lösung (3 Karozeilen je getippter Zeile, mindestens 3). `{.karo zeilen=4}` nur für Zeichnungen und Felder ohne Lösung, sonst Fehler in `tools/pruefe_schreibraum.py` (Ausnahme `grund="…"`); auch außerhalb von Aufgaben, z. B. unter „Beobachtung:“; `breite=140` (mm, Vielfaches von 5, Standard 175) für ein schmaleres Feld, z. B. im `::: qr`-Block links neben dem QR-Code |
 | 5 Lösung | `::: loesung` bzw. `[…]{.loesung}` (nur Lösungsfassung) |
 | Formeln, Größen | `$\ce{CH3-(CH2)7-COOH}$`, `$M(\ce{I2}) = \pu{254 g/mol}$`, Massenanteil `$\omega = \pu{10 %}$` |
 | Teilaufgaben | Liste `a)`, `b)` in einer Aufgabe (eingerückt) |
@@ -49,6 +49,7 @@ Farben (002060, 0070C0, 404040, F2F2F2, FBFBFB), Schriften (Arial, Blokletters B
 | Farbige Hervorhebung | `[Text]{.farbe-a}` (grün) und `[Text]{.farbe-b}` (orange), fett: zwei Beispiele in der Erarbeitung unterscheidbar machen (z. B. zwei Säuren mit ihrem Stoffmengenverhältnis); Schüler-, Lösungs- und Lehrkraftfassung; die Word-Fassung zeigt den Text ohne Farbe |
 | Erarbeitung: Lückentext | `[Wort]{.luecke}` (optional `breite=30mm`): Schülerfassung Schreiblinie passender Breite, Lösungsfassung Wort unterstrichen in 0070C0; Absätze in `::: lueckentext` bekommen mehr Zeilenabstand. (`[…]{.loesung}` entfernt den Text in der Schülerfassung ohne Linie, ist also kein Lückentext.) |
 | Erarbeitung: Beispiel | `::: {.beispiel titel="…"}` mit Absätzen `**Schritt 1: …** …`: Kasten mit dunkelblauer Kopfleiste „Beispiel: <titel>“, Schritte mit Marke links; in beiden Fassungen; wird nicht über Seiten getrennt (außer länger als eine Seite) |
+| Aufträge im Absatz | Drei oder mehr Arbeitsanweisungen hintereinander („Stelle … . Miss … . Notiere …“) und Fälle „A: … B: …“ setzt der Filter je in eine eigene Zeile (nicht in Lösung, Lehrkraft-Kasten, Beispiel) |
 | Schritte im Absatz | „(1) … (2) …“, „① … ② …“, „Schritt 1: … Schritt 2: …“: Der Filter setzt jeden Schritt in eine eigene Zeile (alle Fassungen); in `::: beispiel` je Schritt ein Absatz. „1. … 2. …“ immer als Liste schreiben |
 | Wissenssicherung (Lernleiter) | `::: wissenssicherung` um die Merksätze einer Karte (ersetzt `## Wissenssicherung` mit `::: merkkasten`): Kasten wie das Beispiel mit eingeschlossenem Titel „Wissenssicherung“ in der Kopfleiste, Rahmen und Kopfleiste gedecktes Violett (6F5F8F), Grund blass violett (F4F1F9), Schrift wie im Merkkasten (zentriert, Hervorhebung 002060); wird nicht über Seiten getrennt; in beiden Fassungen. Ein eingeschlossener `::: merkkasten` wird aufgelöst. Optional `titel="…"` ersetzt die Kopfzeile (z. B. „Wissenssicherung 2: …“). docx: einzellige Tabelle mit violettem Rahmen und Titelzeile |
 | Erarbeitung: gemeinsame Aufgaben | `:::: gemeinsam` mit nummerierter Liste: Kopf „Gemeinsam bearbeiten:“ (`kopf="…"`), Nummern G1, G2 … mit eigenem Zähler über das Blatt (`nummer=neu` beginnt bei G1); die Aufgabennummern 1, 2 … laufen ungestört weiter; Verweis `→ AB 05, Aufgabe G1` |
@@ -162,9 +163,11 @@ Die Doppelbindung hat eine hohe [Elektronendichte]{.luecke}.
   **Auffüllen bis zum Seitenende (nur PDF, `tools/html2pdf.cjs`):** Endet eine Aufgabe mit einem Karo-Schreibfeld
   (`.karo` als letztes Element) und beginnt die nächste Einheit wegen `break-inside: avoid` oder eines Umbruchs
   davor erst auf der folgenden Seite, wird das Feld um ganze 5-mm-Zeilen bis zum Seitenende (1,5 mm Reserve)
-  verlängert. Gilt nur für Karofelder, nie für Freiflächen (Diagramm, Mechanismus, Tabelle), auch wenn eine
+  verlängert, höchstens um die Hälfte des Feldes (mindestens 4 Zeilen). Gilt nur für Karofelder, nie für Freiflächen (Diagramm, Mechanismus, Tabelle), auch wenn eine
   Aufgabe davor mit einer Freifläche endet. Die Seitenumbrüche werden mit Chromiums Mehrspalten-Layout
   (Spalte = Seite) vorab ermittelt; die Verlängerung gilt nur, wenn das PDF danach dieselbe Seitenzahl hat.
+  **Fast leere letzte Seite:** Steht dort weniger als ein Viertel, werden berechnete Felder um höchstens 15 % gekürzt, wenn dadurch
+  eine Seite wegfällt.
   Test: `tests/karo/test_karo.py`.
 
 ## Abweichungen der HTML-Umsetzung
