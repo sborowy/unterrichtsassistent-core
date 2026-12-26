@@ -82,7 +82,7 @@ footer a{color:inherit}
 {%- endmacro %}
 <section class="band"><div class="wrap">
   <p class="zurueck"><a href="../index.html">Alle Lernlandkarten und Klausurseiten</a>{% if s.untertitel %} · {{ s.untertitel }}{% endif %}</p>
-  {% if karte %}<div class="titel"><h1>{{ s.titel }}</h1><span class="titel-knoepfe">{% if s.bewegt %}<button type="button" class="btn2" id="bewegung" hidden>Animationen aus</button>{% endif %}<a class="btn2" href="druck.html" target="_blank" rel="noopener">Druckversion</a><button type="button" class="btn2" id="teilen" data-url="{{ s.teilen }}" data-titel="{{ s.titel }}">Link teilen</button><span id="teilen-status" aria-live="polite"></span></span></div>
+  {% if karte %}<div class="titel"><h1>{{ s.titel }}</h1><span class="titel-knoepfe">{% if s.bewegt %}<button type="button" class="btn2" id="bewegung" hidden>Animationen aus</button>{% endif %}<a class="btn2" href="druck.html" target="_blank" rel="noopener">Druckversion</a>{% if s.teilen %}<button type="button" class="btn2" id="teilen" data-url="{{ s.teilen }}" data-titel="{{ s.titel }}">Link teilen</button><span id="teilen-status" aria-live="polite"></span>{% endif %}</span></div>
   {% else %}<h1>{{ s.titel }}</h1>{% endif %}
   <p class="lead">{{ s.einleitung|fett }}</p>
   {% if karte %}<div class="karte" id="karte"><div class="karte-bild">{{ karte }}</div></div>
