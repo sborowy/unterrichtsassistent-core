@@ -445,3 +445,6 @@ table:has(td[data-berechnet]):has(tbody > tr:nth-child(4)) { break-inside: auto;
 .aufgaben > ol > li:has(.karo ~ * .karo, li .karo, .karo ~ .karo), .gemeinsam > ol > li:has(.karo ~ * .karo, li .karo, .karo ~ .karo) { break-inside: auto; }
 ol:has(+ .karo), ul:has(+ .karo), .tipp:has(+ .karo) { break-inside: avoid; break-after: avoid; }
 p:has(+ .tipp) { break-after: avoid; }
+/* Darf die Aufgabe umbrechen, bleibt trotzdem jeder Absatz ihres Auftrags ganz und bei seinen Teilaufgaben; die Quelle bleibt bei ihrer Tabelle */
+.aufgaben li > p, .gemeinsam li > p { break-inside: avoid; }
+p:has(> .quellenangabe:only-child) { break-before: avoid; break-inside: avoid; }
