@@ -140,7 +140,8 @@ def bauen(daten: dict, freigabe: oeff.Freigabe, out: Path = OUT, mit_pdf: bool =
                     ziele.setdefault(e["ab"], {"titel": e["titel"], "pdf": f"pdf/{e['datei']}.pdf", "loesung": f"pdf/{e['datei']}_Loesung.pdf"})
             quelle = ROOT / str(s["lernlandkarte"])
             svg = quelle.read_text(encoding="utf-8")
-            karte = Markup(lernlandkarte.klickbar(svg, ziele))
+            bewegt_svg, s["bewegt"] = lernlandkarte.animiere(svg, s.get("bewegung"))
+            karte = Markup(lernlandkarte.klickbar(bewegt_svg, ziele))
             shutil.copyfile(quelle, ziel / quelle.name)
             (ziel / "druck.html").write_text(lernlandkarte.druckseite(quelle.name, s["titel"], *lernlandkarte.masse(svg),
                                                                       int(s.get("druckblaetter", 1))), encoding="utf-8")

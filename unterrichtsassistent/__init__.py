@@ -12,7 +12,7 @@ import runpy
 import sys
 from pathlib import Path
 
-__version__ = "0.15.0"
+__version__ = "0.16.0"
 KERN = Path(__file__).resolve().parent
 WERKZEUGE = KERN / "werkzeuge"
 
