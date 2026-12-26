@@ -428,6 +428,7 @@ ol .lehrkraft { margin-left: -7.5mm; }
 p, li, td { text-wrap: pretty; }
 h1.titel, h2, h3, h4, th, th p, figcaption, caption, .tipptext p, .hinweis p, .freiflaechekopf, .freiflaechehinweis p, .beispielkopf,
 .aufgabenkopf p, .merkkasten p, .wissenssicherung p { text-wrap: balance; }
+.aufgabenkopf p { text-align: left; }   /* sonst reißt der Blocksatz die erste von zwei Zeilen auf */
 .wissenssicherung p, .merkkasten p, .beispiel p, .beispiel li, th, th p { hyphens: manual; }
 strong { hyphenate-limit-chars: 15 6 6; }   /* Operatoren nie trennen; lange Fachwörter doch, sonst reißt der Blocksatz auf */
 td strong { hyphens: auto; }   /* schmale Spalten: lange Wörter dürfen nicht überlaufen */
@@ -436,3 +437,11 @@ p:has(+ ul), p:has(+ ol), p:has(+ .schreibtabelle), p:has(+ .lueckentext), p:has
 p:has(+ .abbildung-beschreibung) { break-after: avoid; }   /* unsichtbare Bildbeschreibung: Das Bild folgt direkt danach */
 thead { display: table-header-group; }
 tr { break-inside: avoid; }
+/* Keine halbleeren Seiten (Lehrkraft 26.12.2026, A/B-Vergleich): Tabellen zum Ausfüllen mit berechneter Höhe laufen zwischen zwei
+   Zeilen weiter (Kopfzeile wiederholt sich), und eine Aufgabe mit mehreren Schreibfeldern darf nach einem Feld umbrechen. Text und
+   Feld einer Teilaufgabe bleiben zusammen. */
+table:has(td[data-berechnet]):has(tbody > tr:nth-child(4)) { break-inside: auto; }
+.aufgaben > ol > li:has(td[data-berechnet]), .gemeinsam > ol > li:has(td[data-berechnet]) { break-inside: auto; }
+.aufgaben > ol > li:has(.karo ~ * .karo, li .karo, .karo ~ .karo), .gemeinsam > ol > li:has(.karo ~ * .karo, li .karo, .karo ~ .karo) { break-inside: auto; }
+ol:has(+ .karo), ul:has(+ .karo), .tipp:has(+ .karo) { break-inside: avoid; break-after: avoid; }
+p:has(+ .tipp) { break-after: avoid; }
