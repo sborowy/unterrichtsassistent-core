@@ -47,7 +47,7 @@ from pfade import KERN, ROOT  # noqa: E402,F401  KERN = Paket, ROOT = Fach-Repo
 RAUM_KLASSEN = {"karo", "freiflaeche", "luecke", "schueler"}
 TEXT_RAUM = re.compile(r"in (der |die |deine[mr]? |eure[rn]? )?Tabelle|in (das|dem) Gerüst|ins Gerüst|auf (die|den) Linien?"
                        r"|in (die|der) Abbildung|im Bild|in den Trennplan", re.I)
-ZEICHNUNG = re.compile(r"\b(zeichne|skizzier|konstruier|diagramm|strukturformel|lewis|halbstruktur|mechanismus|concept|mind)"
+ZEICHNUNG = re.compile(r"\b(zeichne|beschrifte|skizzier|konstruier|diagramm|strukturformel|lewis|halbstruktur|mechanismus|concept|mind)"
                        r"|\btrag\w* .*(ein|auf)\b|\bstell\w* .*gra(ph|f)isch", re.I)
 RE_HEFT = re.compile(r"\b(ins|im|in (dein|euer|ihr)(em|en)?|in deinem|in eurem) Heft\b", re.I)
 HEFT_ERLAUBT = re.compile(r"wenn (das|dein) (Feld|Karofeld|Platz) nicht reicht|ins Heft kleben|kein Heft|nachschlagen", re.I)
