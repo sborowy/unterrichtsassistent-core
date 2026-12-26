@@ -1,5 +1,13 @@
 # Änderungen am Kern
 
+## 0.18.0 (26.12.2026)
+- Wanderer auf dem Faden: dasselbe Motiv darf in `reise:` in mehreren Abschnitten stehen.
+- Lernlandkarten passen sich auf der Seite für Lernende dem Gerät an: `lernlandkarte.gliedere()` zerlegt das Plakat in Stationen, Schilder,
+  Kästen und Etappen, `site/templates/_landkarte.js` ordnet sie im Browser nach der Breite in 2, 3, 4 … Spalten am Faden entlang an
+  (Kästen, Nebenroute, Wanderer und bewegte Bilder eingeschlossen). Ist genug Platz, dass die Schrift lesbar bleibt, steht dort das Plakat;
+  ebenso im Druck und ohne JavaScript. Kein seitliches Scrollen mehr. Druckversion und UV-Seite bleiben, wie sie sind. Karten ohne
+  Etappen (`data-etappe`) oder Faden (`data-faden`) zeigen das Plakat.
+
 ## 0.17.0 (26.12.2026)
 - Lernlandkarten: neues Feld `nur_intern: true`. Die Seite für Lernende entsteht dann nur auf der internen Website („Für Lernende“), nicht mit
   den Klausurseiten auf der Domain, und zeigt keinen Link zum Teilen (z. B. bis alle Zustimmungen vorliegen). Ohne das Feld ändert sich nichts.

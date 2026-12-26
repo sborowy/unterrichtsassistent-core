@@ -132,7 +132,7 @@ def bauen(daten: dict, freigabe: oeff.Freigabe, out: Path = OUT, mit_pdf: bool =
                     shutil.copyfile(quelle, ziel / "pdf" / f"{name}.pdf")
         stationen_json = json.dumps([{"kurz": st["kurz"], "titel": st["titel"]} for st in s["stationen"]],
                                     ensure_ascii=False).replace("</", "<\\/")
-        karte = None
+        karte, angaben = None, {}
         if s.get("lernlandkarte"):     # klickbare Lernlandkarte statt des Linienplans, dazu Bild und Druckversion im Ordner
             ziele = {n: {"titel": n, "url": u} for n, u in (s.get("verweise") or {}).items()}
             for e in eintraege:
@@ -141,11 +141,13 @@ def bauen(daten: dict, freigabe: oeff.Freigabe, out: Path = OUT, mit_pdf: bool =
             quelle = ROOT / str(s["lernlandkarte"])
             svg = quelle.read_text(encoding="utf-8")
             bewegt_svg, s["bewegt"] = lernlandkarte.animiere(svg, s.get("bewegung"))
-            karte = Markup(lernlandkarte.klickbar(bewegt_svg, ziele))
+            gegliedert, angaben = lernlandkarte.gliedere(bewegt_svg)
+            karte = Markup(lernlandkarte.klickbar(gegliedert, ziele))
             shutil.copyfile(quelle, ziel / quelle.name)
             (ziel / "druck.html").write_text(lernlandkarte.druckseite(quelle.name, s["titel"], *lernlandkarte.masse(svg),
                                                                       int(s.get("druckblaetter", 1))), encoding="utf-8")
-        (ziel / "index.html").write_text(env.get_template("klausurseite.html").render(s=s, stationen_json=stationen_json, karte=karte),
+        (ziel / "index.html").write_text(env.get_template("klausurseite.html").render(s=s, stationen_json=stationen_json, karte=karte,
+                                                                                legende=angaben.get("legende"), fuss=angaben.get("fuss")),
                                          encoding="utf-8")
         seiten.append(s)
     # Startseite, Pflichtseiten, pdf.js
