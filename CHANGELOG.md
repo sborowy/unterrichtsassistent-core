@@ -1,5 +1,9 @@
 # Änderungen am Kern
 
+## 0.17.0 (26.12.2026)
+- Lernlandkarten: neues Feld `nur_intern: true`. Die Seite für Lernende entsteht dann nur auf der internen Website („Für Lernende“), nicht mit
+  den Klausurseiten auf der Domain, und zeigt keinen Link zum Teilen (z. B. bis alle Zustimmungen vorliegen). Ohne das Feld ändert sich nichts.
+
 ## 0.16.0 (26.12.2026)
 - Lernlandkarten bewegen sich auf der Seite für Lernende (`lernlandkarte.animiere()`): Zu jedem Bild mit `data-motiv` kann im Fach-Repo eine
   animierte Fassung `site/lernlandkarte/<motiv>.svg` liegen. Neue Felder der UV-Datei `unterwegs:` (bewegte Bilder an der Strecke) und

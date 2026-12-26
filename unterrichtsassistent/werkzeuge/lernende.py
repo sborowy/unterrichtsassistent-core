@@ -27,7 +27,7 @@ def _klausurseiten(stufen, out: Path, mit_material: bool) -> list[dict]:
     """Baut lernende/ und liefert die Seiten für die Übersicht (leer, wenn das Fach weder Klausurseiten noch Karten hat)."""
     import klausurseiten          # erst hier: klausurseiten importiert website
     daten = klausurseiten.lade() if klausurseiten.DATEN.is_file() else {}
-    karten = lernlandkarte.seiten(stufen)
+    karten = lernlandkarte.seiten(stufen, intern=True)
     if not (daten.get("seiten") or karten) or not oeff.FREIGABE.is_file():
         return []
     daten = {k: v for k, v in daten.items() if k != "startseite"}     # Startseite der Domain: verweist auf öffentliche Ordner

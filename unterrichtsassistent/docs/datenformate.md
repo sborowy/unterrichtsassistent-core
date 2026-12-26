@@ -1247,6 +1247,7 @@ lernlandkarte:
   bild: blaetter/<stufe>/<uv>/img/lernlandkarte/<name>.svg
   blaetter: 2          # Druck: so viele Blätter A3 hochkant nebeneinander (Standard 1)
   seite: <ordner>      # Seite für Lernende: https://<domain>/<ordner>/ (Wörter aus a-z, 0-9 mit -, mindestens 5 Zeichen)
+  nur_intern: true     # optional: Seite nur auf der internen Website, nicht auf der Domain und ohne Link zum Teilen
   verweise:            # optional: Station ohne Arbeitsblatt → Adresse (z. B. ein freigegebenes Video)
     Video: https://…
   unterwegs:           # optional, nur online: bewegte Bilder an der Strecke, x und y = Mitte in mm auf der Karte

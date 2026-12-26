@@ -91,7 +91,7 @@ def bauen(daten: dict, freigabe: oeff.Freigabe, out: Path = OUT, mit_pdf: bool =
     schlusspruefung=False nur für die interne Website; vor jedem Upload läuft sie immer."""
     stufen, blaetter = website.lade_daten()
     alle = {b.pfad.relative_to(ROOT).as_posix(): b for b in blaetter}
-    daten = dict(daten, seiten=list(daten.get("seiten") or []) + lernlandkarte.seiten(stufen))   # je UV mit Lernlandkarte eine Seite
+    daten = dict(daten, seiten=list(daten.get("seiten") or []) + lernlandkarte.seiten(stufen, intern=not schlusspruefung))   # je UV mit Lernlandkarte eine Seite; `nur_intern` nie öffentlich
     fehler = lernlandkarte.pruefe(stufen) + pruefe_daten(daten, alle)
     if fehler:
         return fehler

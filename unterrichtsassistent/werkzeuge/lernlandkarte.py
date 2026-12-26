@@ -7,6 +7,7 @@ Eine Lernlandkarte ist ein Bild (SVG), das ein Skript des Fach-Repos unter tools
       bild: blaetter/<stufe>/<uv>/img/lernlandkarte/<name>.svg
       blaetter: 2            # Druck: so viele Blätter A3 hochkant nebeneinander (Standard 1)
       seite: <ordner>        # Seite für Lernende auf dem Webserver: https://<domain>/<ordner>/ (Wörter aus a-z, 0-9 mit -)
+      nur_intern: true       # optional: Seite für Lernende nur auf der internen Website (z. B. bis alle Zustimmungen vorliegen)
       verweise:              # optional: Stationen ohne Arbeitsblatt, die auf eine Adresse zeigen (z. B. freigegebenes Video)
         Video: https://…
       unterwegs:             # optional, nur online: bewegte Bilder an der Strecke (Mitte in mm)
@@ -112,7 +113,7 @@ def baue(stufen, out: Path, intern: bool = False) -> int:
             druck = quelle.stem + "_druck.html"
             (ziel / druck).write_text(druckseite(quelle.name, uv.titel, breite, hoehe, blaetter), encoding="utf-8")
             uv.lernlandkarte = {"bild": f"lernlandkarte/{quelle.name}", "druck": f"lernlandkarte/{druck}", "blaetter": blaetter,
-                                "breite": breite, "hoehe": hoehe, "teilen": adresse(angabe.get("seite")),
+                                "breite": breite, "hoehe": hoehe, "teilen": "" if angabe.get("nur_intern") else adresse(angabe.get("seite")),
                                 "klickbar": f"lernende/{angabe['seite']}/index.html" if intern and angabe.get("seite") else ""}
             n += 1
     return n
@@ -319,6 +320,8 @@ def pruefe(stufen) -> list[str]:
                 fehler.append(f"{name}: verweise „{kennung}“ ist keine Station der Karte")
         fehler += _pruefe_bewegung(name, svg, a)
         seite = a.get("seite")
+        if not isinstance(a.get("nur_intern", False), bool):
+            fehler.append(f"{name}: nur_intern: true oder false")
         if seite:
             if not re.fullmatch(ORDNER_RE, str(seite)) or len(str(seite)) < 5:
                 fehler.append(f"{name}: seite „{seite}“: Wörter aus a-z, 0-9 mit - (z. B. q2-vom-erdoel-zur-plastiktuete)")
@@ -328,13 +331,13 @@ def pruefe(stufen) -> list[str]:
     return fehler
 
 
-def seiten(stufen) -> list[dict]:
+def seiten(stufen, intern: bool = False) -> list[dict]:
     """Seiten für Lernende im Format der Klausurseiten (tools/klausurseiten.py): je UV mit `lernlandkarte.seite` eine Seite mit
     der Karte, den Blättern des UV nach Stunden (ohne Stundenangabe) und den Verweisen."""
     aus = []
     for k in karten(stufen):
         st, uv, a = k["stufe"], k["uv"], k["angabe"]
-        if not a or not a.get("seite"):
+        if not a or not a.get("seite") or (a.get("nur_intern") and not intern):
             continue
         gruppen, gesehen = [], set()
         for std in uv.stunden:
@@ -351,7 +354,7 @@ def seiten(stufen) -> list[dict]:
             "ordner": str(a["seite"]), "art": "lernlandkarte", "titel": f"Lernlandkarte: {uv.titel}",
             "untertitel": f"{st.name} · UV {uv.nr}",
             "einleitung": (leit + " " if leit else "") + "Die Karte zeigt den roten Faden: Jede Station ist ein Arbeitsblatt.",
-            "lernlandkarte": str(a["bild"]), "druckblaetter": int(a.get("blaetter", 1)), "teilen": adresse(a["seite"]),
+            "lernlandkarte": str(a["bild"]), "druckblaetter": int(a.get("blaetter", 1)), "teilen": "" if a.get("nur_intern") else adresse(a["seite"]),
             "bewegung": {k: a[k] for k in ("unterwegs", "reise") if a.get(k)},
             "verweise": {str(n): str(u) for n, u in (a.get("verweise") or {}).items()},
             "stationen": [{"kurz": t[:24], "titel": t, "text": text, "farbe": list(FARBEN[i % len(FARBEN)]),
@@ -376,7 +379,7 @@ def main(argv: list[str]) -> int:
         kopf = f"{k['stufe'].name}, UV {uv.nr}: {uv.titel}"
         if a:
             n = len(stationen((ROOT / str(a['bild'])).read_text(encoding='utf-8'))) if (ROOT / str(a.get('bild', ''))).is_file() else 0
-            print(f"mit Karte   {kopf} – {n} Stationen, {adresse(a.get('seite')) or 'ohne Seite für Lernende'}")
+            print(f"mit Karte   {kopf} – {n} Stationen, {'nur interne Website' if a.get('seite') and a.get('nur_intern') else adresse(a.get('seite')) or 'ohne Seite für Lernende'}")
         else:
             print(f"ohne Karte  {kopf}" + ("" if uv.blaetter else " (noch ohne Material)"))
     return 0
