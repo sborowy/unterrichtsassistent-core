@@ -16,7 +16,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-syste
 .wrap{max-width:1240px;margin:0 auto}
 .zurueck{font-size:14px;color:var(--mut)}
 .zurueck a{color:inherit}
-h1{font-weight:800;font-size:clamp(30px,5vw,46px);line-height:1.08;letter-spacing:-.02em;margin:6px 0 10px}
+h1{hyphens:auto;overflow-wrap:break-word;font-weight:800;font-size:clamp(30px,5vw,46px);line-height:1.08;letter-spacing:-.02em;margin:6px 0 10px}
 .lead{font-size:17px;max-width:66ch;margin:0;color:var(--mut)}
 .lead b{color:var(--ink)}
 .fig{position:relative;height:230px;margin-top:22px}
@@ -47,8 +47,16 @@ h2{font-size:24px;line-height:1.15;margin:0 0 6px;letter-spacing:-.01em}
 footer{color:var(--mut);font-size:14px}
 footer p{margin:0 0 6px;max-width:80ch}
 footer a{color:inherit}
-.karte{margin-top:22px;overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--edge);border-radius:10px;background:#F6F3EC}
-.karte-bild{min-width:860px}
+.karte{margin-top:22px;margin-inline:calc(50% - min(50vw - 12px,850px));overflow:hidden;border:1px solid var(--edge);border-radius:10px;background:#F6F3EC}
+.karte[data-ansicht=fluss] .lk-plakat{display:none}
+.legende{display:none;flex-wrap:wrap;gap:6px 18px;margin:14px 0 0;padding:0;list-style:none;font-size:14px}
+.legende li{display:inline-flex;gap:8px;align-items:center}
+.legende i{flex:none;width:20px;height:14px;border-radius:4px;border:2px solid var(--f);border-top-width:7px;background:#fff}
+.legende i.faden{height:5px;border:0;background:#D7263D}
+.legende i.schild{border:1.5px solid #14233A;background:#F5C400}
+.legende:has(+ .karte[data-ansicht=fluss]){display:flex}
+.karte-fuss{display:none;font-size:12px;color:var(--mut);margin:4px 0 0}
+.karte[data-ansicht=fluss]~.karte-fuss{display:block}
 .karte svg{display:block;width:100%;height:auto}
 .karte .station{cursor:pointer}
 .karte .station:hover>rect:first-child,.karte .station:focus-visible>rect:first-child{stroke-width:2.6}
@@ -85,7 +93,9 @@ footer a{color:inherit}
   {% if karte %}<div class="titel"><h1>{{ s.titel }}</h1><span class="titel-knoepfe">{% if s.bewegt %}<button type="button" class="btn2" id="bewegung" hidden>Animationen aus</button>{% endif %}<a class="btn2" href="druck.html" target="_blank" rel="noopener">Druckversion</a>{% if s.teilen %}<button type="button" class="btn2" id="teilen" data-url="{{ s.teilen }}" data-titel="{{ s.titel }}">Link teilen</button><span id="teilen-status" aria-live="polite"></span>{% endif %}</span></div>
   {% else %}<h1>{{ s.titel }}</h1>{% endif %}
   <p class="lead">{{ s.einleitung|fett }}</p>
-  {% if karte %}<div class="karte" id="karte"><div class="karte-bild">{{ karte }}</div></div>
+  {% if karte %}{% if legende %}<ul class="legende"><li><i class="faden"></i>{{ legende.faden }}</li><li><i class="schild"></i>{{ legende.schild }}</li>{% for t, f in legende.arten %}<li><i style="--f:{{ f }}"></i>{{ t }}</li>{% endfor %}</ul>
+  {% endif %}<div class="karte" id="karte"><div class="karte-bild">{{ karte }}</div></div>
+  {% if fuss %}<p class="karte-fuss">{{ fuss }}</p>{% endif %}
   <p class="karte-hinweis">Tippe auf eine Station: Das Arbeitsblatt öffnet sich, oben wechselst du zur Lösung.</p>
   {% if s.nachbarn %}<p class="nachbarn"><b>Klausur vorbereiten:</b> {% for n in s.nachbarn %}<a class="btn2" href="../{{ n.ordner }}/index.html">{{ n.titel }}</a>{% endfor %}</p>{% endif %}
   {% else %}<div class="fig" id="netz" aria-label="Linienplan der Klausurthemen"></div>
@@ -209,7 +219,16 @@ document.querySelectorAll('.karte .station').forEach(g => {
   g.addEventListener('click', () => oeffneStation(g));
   g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); oeffneStation(g); } });
 });
-// Bewegte Bilder der Karte: Knopf schaltet um (gemerkt je Gerät), Vorgabe nach „Bewegung reduzieren“; Pause, solange die Karte nicht zu sehen ist
+{% if karte %}{% include "_landkarte.js" %}
+// Anordnung nach der Breite des Geräts; im Druck das Plakat
+const karteSvg = document.querySelector('.karte svg[data-landkarte]'), karteBild = document.querySelector('.karte-bild');
+const anordnung = karteSvg && landkarte(karteSvg, karteBild);
+const druckt = matchMedia('print');
+const ordneKarte = e => { if (anordnung) anordnung.ordne(document.getElementById('karte').classList.contains('bewegt'), druckt.matches || !!e && e.type === 'beforeprint'); };
+druckt.addEventListener('change', ordneKarte);
+addEventListener('beforeprint', ordneKarte);
+addEventListener('afterprint', ordneKarte);
+{% endif %}// Bewegte Bilder der Karte: Knopf schaltet um (gemerkt je Gerät), Vorgabe nach „Bewegung reduzieren“; Pause, solange die Karte nicht zu sehen ist
 const bewegung = document.getElementById('bewegung');
 if (bewegung) {
   const karte = document.getElementById('karte'), svg = karte.querySelector('svg'), SCHLUESSEL = 'lernlandkarte-animationen';
@@ -221,6 +240,7 @@ if (bewegung) {
   const zeige = () => {
     karte.classList.toggle('bewegt', laeuft);
     bewegung.textContent = laeuft ? 'Animationen aus' : 'Animationen an';
+    ordneKarte();
     if (laeuft && sichtbar && pv.hidden) svg.unpauseAnimations(); else svg.pauseAnimations();
   };
   bewegung.hidden = false;
@@ -230,7 +250,8 @@ if (bewegung) {
   new MutationObserver(zeige).observe(pv, {attributes: true, attributeFilter: ['hidden']});
   zeige();
 }
-const box = document.getElementById('netz');
+{% if karte %}if (karteBild) new ResizeObserver(() => ordneKarte()).observe(karteBild);
+{% endif %}const box = document.getElementById('netz');
 const draw = () => {
   if (!box) return;
   const W = box.clientWidth, H = box.clientHeight, schmal = W < 600;
