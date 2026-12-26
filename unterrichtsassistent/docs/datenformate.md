@@ -317,6 +317,8 @@ Regeln für Autoren und den Umbau: `docs/material-agent.md`, „Individuelle Üb
   (freiwillig)“ mit den Aufgabennummern („Aufgaben 5 bis 7 stehen auf einem eigenen Blatt …“) und dem Verweis aus der Konfiguration.
   Steht die Selbsteinschätzung (`::: {.kompetenzcheck ampel=…}`, höchstens 8 Punkte) direkt davor und gibt es Link und QR-Code, setzt
   der Filter beides in einen Kasten (`.selbstcheck`, nur HTML/PDF): links die Tabelle, rechts schmal Aufgaben, QR-Code und Kurzlink.
+  Mit `selbsteinschaetzung: online` (Konfiguration) steht dort statt der Tabelle nur der Kasten „Kurztest und individuelle Übung“ mit
+  QR-Code (Abschnitt 17), auch auf Blättern ohne individuelle Übung; Listen mit mehr als 8 Punkten bleiben zusätzlich gedruckt.
   Zeigen alle Verweise eines Punkts auf das eigene Blatt, entfällt dort „AB 03“ („→ Aufgabe G1, Aufgabe 2“).
   Fassung Lehrkraft: dazu ein Kasten „Für dich als Lehrkraft“ mit dem ToDo. `blatt_teil=uebung`: nur die Teile, davor ein Kasten mit
   Bezug („Freiwillige Übung zum Arbeitsblatt QGK-UV01-AB03 „…“ …“); Titel „Individuelle Übung: <Titel>“, Kennung und `ab` mit „-Ü“
@@ -332,6 +334,7 @@ Regeln für Autoren und den Umbau: `docs/material-agent.md`, „Individuelle Üb
   `link_muster` (Adresse des Ü-Blatts mit `{name}` = Exportname oder `{kurz}` = Kurzpfad aus `veroeffentlichung/kurzlinks.yaml`,
   nur mit `verweis: link`: Link und QR-Code im Kasten, QR wie `tools/qr.py`), `todo` (leer = kein ToDo). Seit 10.12.2026:
   `https://chemie.lehrkraft.nrw/{kurz}` (`tools/kurzlinks.py`: Codes vergeben und prüfen, Seiten mit Ü-Blatt und Lösung als PDF).
+  `selbsteinschaetzung: gedruckt | online` (Standard `gedruckt`): `online` ersetzt die gedruckte Ampel durch den QR-Code zur Kurztest-Seite.
 - **Kein eigenes Blatt in der Nummerierung:** Das Ü-Blatt hat keine Quelldatei, steht in keiner Stundendatei (`material:`), zählt in
   `tools/ab_nummern.py` nicht mit und gilt nie als Hausaufgabe (`tools/pruefe_ustd.py`: WARNUNG, wenn `hausaufgabe:` die individuelle
   Übung ohne „freiwillig“ nennt).
@@ -1279,3 +1282,52 @@ lernlandkarte:
   2,6 px je mm Kartenbreite (bei 594 mm etwa 1550 px) und im Druck steht das Plakat. Für neue Karten ist nichts weiter anzugeben.
 - **Übersicht und Prüfung:** `python3 tools/lernlandkarte.py` listet alle UVs mit und ohne Karte; `--pruefe` meldet fehlende Bilder,
   Stationen ohne Blatt und doppelte Ordner (läuft auch beim Bau der Klausurseiten).
+
+## 17. Kurztest und Übung nach Maß: `selbstcheck/<Pfad unter blaetter/>.yaml` (Modul `tools/selbstcheck.py`)
+
+Hinter dem QR-Code eines Blatts (`https://<domain>/<code>`, `tools/kurzlinks.py`) steht eine Seite im Stil der Lernlandkarte (Motiv und Farbe
+der Station aus der Karte des UV). Ein Kurztest schätzt jede Kompetenz des Blatts ein; wer mag, schätzt sich selbst ein oder ändert das
+Ergebnis. Danach setzt der Browser eine PDF mit den passenden Aufgaben und ihren Lösungen zusammen. Es läuft keine KI, und die Antworten
+werden weder gespeichert noch verschickt.
+
+- **Voraussetzung:** `selbsteinschaetzung: online` in `schule/schule.yaml` (`individuelle_uebung`), Kurzcode je Blatt (`tools/kurzlinks.py`).
+- **Einschätzung:** zwei Fragen je Kompetenz (beide richtig: sicher, eine: unsicher, keine: noch nicht); bei mehr als 8 Kompetenzen eine Frage.
+- **Ziehregel:** *sicher:* die letzte Aufgabe der Kompetenz ohne Tipps; ist alles sicher, alle Aufgaben ohne Tipps. *Unsicher:* alle Aufgaben der
+  Kompetenz, Tipps auf dem Kopf. *Noch nicht:* zuerst der Hinweis, was zu lesen ist, dann alle Aufgaben mit offenen Tipps. Zählt eine Aufgabe
+  zu mehreren Kompetenzen, gilt die unsicherste Stufe. Die Regel steht in `site/templates/selbstcheck.html` (`ziehe`), die Schwelle in `KURZ_MAX`.
+- **Aufgabenvorrat:** die individuelle Übung des Blatts, Zuordnung über die Verweise im Kompetenzcheck; dazu Zusatzaufgaben aus der YAML-Datei für
+  Kompetenzen ohne eigene Ü-Aufgabe. Sie zählen hinter der letzten Aufgabe des Blatts weiter. Bei **Zeichne** und **Skizziere** ist das
+  Karofeld mindestens 6 cm hoch (`{.karo mindestens=12}`: Mindesthöhe in Karozeilen, sonst berechnet).
+- **Datei:**
+
+```yaml
+blatt: blaetter/…/AB06_Titel.md
+punkte:
+- punkt: "Ich kann …"          # wortgleich wie im Blatt, ohne Verweis
+  fragen:
+  - frage: '…'
+    richtig: '…'
+    falsch: ['…', '…']         # zwei oder drei
+    warum: '…'                 # Begründung, erscheint nach dem Test
+  aufgaben:                    # nur, wenn kein Verweis auf eine Ü-Aufgabe zeigt
+  - |
+    **Berechne** …
+
+    ::: tipp
+    …
+    :::
+
+    ::: karo
+    :::
+
+    ::: loesung
+    …
+    :::
+```
+
+- **Prüfung:** `--pruefen` meldet fehlende Fragen und Aufgaben, unbekannte Kompetenzen, doppelte Antworten, zu lange Texte und richtige
+  Antworten, die durch ihre Länge auffallen. Der Bau bricht ab, wenn in der fertigen Übung nicht umgesetztes Markdown steht.
+- **Bau:** `--baue ZIEL [BLATT …]` schreibt `ZIEL/<code>/index.html` und `vorrat.pdf`. `vorrat.pdf` enthält alle Aufgaben ohne Tipps, mit Tipps
+  auf dem Kopf, mit offenen Tipps und die Lösungen auf sehr hohen Seiten; die Seite schneidet daraus A4-Seiten, darum sieht die Übung aus wie das
+  Ü-Blatt. Zwischenspeicher: `export/.cache/selbstcheck/`.
+- **Test:** `tests/selbstcheck/test_selbstcheck.py`.

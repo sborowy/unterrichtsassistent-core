@@ -26,6 +26,7 @@ Aufruf (Repo-Wurzel):
 from __future__ import annotations
 
 import argparse
+import copy
 import functools
 import hashlib
 import re
@@ -43,14 +44,24 @@ NUMMERNNAME = re.compile(r"^AB(\d{1,2})_(.*)\.md$")
 CACHE = ROOT / "export" / ".cache" / "quelle"
 
 
-def _kopf_text(pfad: Path) -> tuple[dict, str]:
-    text = pfad.read_text(encoding="utf-8")
-    m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+@functools.lru_cache(maxsize=4096)
+def _kopf_gelesen(quelle: str) -> dict:
     try:
-        kopf = yaml.safe_load(m.group(1)) if m else {}
+        kopf = yaml.safe_load(quelle)
     except yaml.YAMLError:
         kopf = {}
-    return (kopf if isinstance(kopf, dict) else {}), text
+    return kopf if isinstance(kopf, dict) else {}
+
+
+def kopf_aus(text: str) -> dict:
+    """YAML-Kopf eines Quelltexts als dict (leer, wenn er fehlt oder fehlerhaft ist). Gleiche Köpfe werden nur einmal gelesen."""
+    m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+    return copy.deepcopy(_kopf_gelesen(m.group(1))) if m else {}
+
+
+def _kopf_text(pfad: Path) -> tuple[dict, str]:
+    text = pfad.read_text(encoding="utf-8")
+    return kopf_aus(text), text
 
 
 def _rel(root: Path, pfad: Path) -> str:

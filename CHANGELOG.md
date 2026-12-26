@@ -18,6 +18,10 @@ Ursachen aus dem Schülertest (2766 Befunde) statt Nachbesserung einzelner Blät
 - Umbruch: kein einzelnes Wort auf der letzten Zeile, Titel, Tabellenköpfe, Tipps und Merksätze gleichmäßig umbrochen, keine Silbentrennung in
   Merksätzen, Beispielen, Tabellenköpfen und fetten Wörtern unter 15 Zeichen; mindestens drei Zeilen eines Absatzes je Seite; Text bleibt bei Liste,
   Tabelle, Lückentext, Beispiel, Freifläche und Bild (auch mit Bildbeschreibung dazwischen).
+- Neu: Kurztest und Übung nach Maß (`tools/selbstcheck.py`, Datenformate Abschnitt 17). Mit `selbsteinschaetzung: online` steht auf dem Blatt statt der
+  Ampel nur ein QR-Code; dahinter schätzt ein Kurztest im Stil der Lernlandkarte jede Kompetenz ein und stellt die passenden Aufgaben als PDF
+  zusammen. Fragen und Zusatzaufgaben liegen im Fach-Repo unter `selbstcheck/`. Standard bleibt `gedruckt`.
+- Schneller: YAML-Köpfe werden je Lauf nur einmal gelesen (Metadaten der Ü-Blätter).
 - Ketten aus drei oder mehr Arbeitsanweisungen („Stelle … . Miss … . Notiere …“) und Fälle „A: … B: …“ stehen untereinander.
 - Titel und Aufträge: `~tief~`, `*kursiv*` und Unicode-Ziffern (CO₂, Zn²⁺) wie im Text gesetzt; Aufträge der Freifläche 9,5 pt, nicht kursiv.
 - Neu `tools/pruefe_blattsatz.py`: Hinweise auf Messwertketten im Fließtext, doppelte Zählung „Schritt n“ und Sätze, die eine Lösung

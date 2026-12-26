@@ -259,6 +259,7 @@ local function Meta(m)
   ue.todo = m.uebung_todo
   ue.link = m.uebung_link and pandoc.utils.stringify(m.uebung_link) or nil
   ue.qr = m.uebung_qr and pandoc.utils.stringify(m.uebung_qr) or nil
+  ue.online = m.uebung_selbstcheck ~= nil and pandoc.utils.stringify(m.uebung_selbstcheck) == 'online'
   for _, e in ipairs(m.ar_modelle or {}) do
     local name, link, qr = pandoc.utils.stringify(e):match('^(.-)|(.-)|(.*)$')
     if name then ar_modelle[name] = { link = link, qr = qr } end
@@ -1534,8 +1535,8 @@ local function meta_inlines(v, standard)
 end
 
 -- Kasten der individuellen Übung (Stil wie ::: infokasten, mit Kopfzeile)
-local function ue_kasten(inhalt, mit_qr)
-  local kopf = UE_TITEL .. ' (freiwillig)'
+local function ue_kasten(inhalt, mit_qr, titel)
+  local kopf = titel or (UE_TITEL .. ' (freiwillig)')
   if is_docx() then
     return docx_kasten(kopf, inhalt, { rahmen = 'single', farbe = 'A6A6A6', fuell = 'F2F2F2', kopffarbe = '002060' })
   end
@@ -1567,6 +1568,29 @@ local function selbstcheck(davor, aufgaben)
   return pandoc.Div({ davor, pandoc.Div(spalte, pandoc.Attr('', { 'uebungskasten', 'schmal' })) }, pandoc.Attr('', { 'selbstcheck' }))
 end
 
+-- Selbstcheck online (Lehrkraft 26.12.2026, schule.yaml: individuelle_uebung.selbsteinschaetzung: online): Statt der Ampel-Tabelle
+-- steht auf dem Blatt nur der QR-Code zu Kurztest, Selbsteinschätzung und Übung (tools/selbstcheck.py). Lange Checklisten
+-- (Kompetenzcheck am Ende eines UV, mehr als SELBSTCHECK_MAX Punkte) bleiben zusätzlich gedruckt.
+local function ist_ampel(b)
+  if not (b.t == 'Div' and b.classes:includes('kompetenzcheck') and b.classes:includes('ampel')) then return false end
+  local punkte = 0
+  b:walk({ Table = function(t) for _, k in ipairs(t.bodies) do punkte = punkte + #k.body end end })
+  return punkte > 0, punkte <= SELBSTCHECK_MAX
+end
+
+-- ohne_ue: Blatt ohne individuelle Übung, der Kasten kommt an die Stelle der Tabelle (leerer ue-teil als Platzhalter)
+local function ohne_ampel(blocks, ohne_ue)
+  local da = false
+  local aus = pandoc.Blocks({})
+  for _, b in ipairs(blocks) do
+    local ampel, kurz = ist_ampel(b)
+    da = da or ampel
+    if not (ampel and kurz) then aus:insert(b) end
+    if ampel and ohne_ue then aus:insert(pandoc.Div({}, pandoc.Attr('', { 'ue-teil' }))) end
+  end
+  return aus, da
+end
+
 local UE_STANDARD_TEXT = 'Die Blätter für die individuelle Übung liegen im Kursverlauf.'
 
 local function ue_aufteilen(doc)
@@ -1594,8 +1618,10 @@ local function ue_aufteilen(doc)
     doc.blocks = aus
     return doc
   end
-  if #teile == 0 then return nil end
+  if #teile == 0 and not (ue.online and ue.link and ue.link ~= '') then return nil end
   local aus, gesetzt = pandoc.Blocks({}), false
+  local online = false
+  if ue.online and ue.link and ue.link ~= '' then doc.blocks, online = ohne_ampel(doc.blocks, #teile == 0) end
   for _, b in ipairs(doc.blocks) do
     if b.t == 'Div' and b.classes:includes('ue-teil') then
       if not gesetzt then
@@ -1603,7 +1629,11 @@ local function ue_aufteilen(doc)
         local mit_qr = ue.link and ue.link ~= ''
         local satz = pandoc.Inlines(nummern_text(nr) .. (#nr == 1 and ' steht' or ' stehen') .. ' auf einem eigenen Blatt'
           .. (mit_qr and '. ' or ', freiwillig für alle, die mehr üben oder sich vertiefen möchten. '))
-        satz:extend(meta_inlines(ue.text, UE_STANDARD_TEXT))
+        if online then
+          satz = pandoc.Inlines('Teste dich online: Was kannst du schon? Danach bekommst du passende Übungen als PDF:')
+        else
+          satz:extend(meta_inlines(ue.text, UE_STANDARD_TEXT))
+        end
         local inhalt = pandoc.Blocks({ pandoc.Para(satz) })
         if mit_qr then   -- flache Zeile: Text und Link links, kleiner QR-Code rechts
           satz:insert(pandoc.Space())
@@ -1613,8 +1643,8 @@ local function ue_aufteilen(doc)
             inhalt:insert(pandoc.Para({ pandoc.Image({}, ue.qr, '', pandoc.Attr('', {}, { width = '15mm' })) }))
           end
         end
-        local zusammen = selbstcheck(aus[#aus], nummern_text(nr))
-        if zusammen then aus[#aus] = zusammen else aus:extend(ue_kasten(inhalt, mit_qr)) end
+        local zusammen = not online and selbstcheck(aus[#aus], nummern_text(nr))
+        if zusammen then aus[#aus] = zusammen else aus:extend(ue_kasten(inhalt, mit_qr, online and 'Kurztest und individuelle Übung')) end
         if ue.todo then
           local todo = meta_inlines(ue.todo, '')
           if #todo > 0 then
@@ -1783,7 +1813,8 @@ local function schreibfelder(blocks)
       if z == 0 then
         io.stderr:write('WARNUNG arbeitsblatt.lua: Karofeld ohne zeilen= und ohne Lösung mit Text in derselben Aufgabe\n')
       end
-      b.attributes.zeilen = tostring(math.max(KARO_MIN, z))
+      b.attributes.zeilen = tostring(math.max(KARO_MIN, tonumber(b.attributes.mindestens) or 0, z))
+      b.attributes.mindestens = nil
       b.attributes['data-berechnet'] = '1'
     end
   end
