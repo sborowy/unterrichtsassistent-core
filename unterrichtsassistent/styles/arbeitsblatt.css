@@ -449,3 +449,5 @@ p:has(+ .tipp) { break-after: avoid; }
 /* Darf die Aufgabe umbrechen, bleibt trotzdem jeder Absatz ihres Auftrags ganz und bei seinen Teilaufgaben; die Quelle bleibt bei ihrer Tabelle */
 .aufgaben li > p, .gemeinsam li > p { break-inside: avoid; }
 p:has(> .quellenangabe:only-child) { break-before: avoid; break-inside: avoid; }
+.tabellenunterschrift { break-before: avoid; break-inside: avoid; }
+table:has(+ .tabellenunterschrift), table:has(+ p > .quellenangabe:only-child) { break-after: avoid; }
