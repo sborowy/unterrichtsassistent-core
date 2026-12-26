@@ -1672,7 +1672,7 @@ local function karozeilen_text(inls, breite)
   local function zu()
     local n, bruch = schreiblaenge(teil)
     if n > 0 then
-      summe = summe + math.max(bruch and 3 or 2, math.ceil(KARO_JE_ZEILE * n / (ZEICHEN_JE_ZEILE * breite)))
+      summe = summe + math.max(bruch and 4 or 2, math.ceil(KARO_JE_ZEILE * n / (ZEICHEN_JE_ZEILE * breite)))
     end
     teil = pandoc.Inlines({})
   end
