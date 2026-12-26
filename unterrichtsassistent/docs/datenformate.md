@@ -1249,6 +1249,11 @@ lernlandkarte:
   seite: <ordner>      # Seite für Lernende: https://<domain>/<ordner>/ (Wörter aus a-z, 0-9 mit -, mindestens 5 Zeichen)
   verweise:            # optional: Station ohne Arbeitsblatt → Adresse (z. B. ein freigegebenes Video)
     Video: https://…
+  unterwegs:           # optional, nur online: bewegte Bilder an der Strecke, x und y = Mitte in mm auf der Karte
+    - {motiv: destillation, x: 288, y: 90, skala: 0.84}
+  reise:               # optional, nur online: was auf dem Faden wandert; hinter dem Schild `bis:` wechselt die Gestalt
+    - {motiv: reise_erdoel, bis: ETHEN}
+    - {motiv: reise_ethen}
 ```
 
 - **Seite für Lernende** (mit `seite:`): `tools/klausurseiten.py` baut sie mit den Klausurseiten und lädt sie mit hoch. Sie zeigt
@@ -1258,5 +1263,11 @@ lernlandkarte:
 - **Website der Lehrkraft:** Karte oben auf der Seite „Allgemeine Hinweise“ des UV, neben der Überschrift „Druckversion“ und
   „Link zum Teilen kopieren“ und „Klickbare Karte“ (dieselbe Seite für Lernende, auf der internen Website unter `lernende/<seite>/`,
   `werkzeuge/lernende.py`).
+- **Bewegte Bilder** (nur Seite für Lernende): Ein Bild der Karte, das sich bewegen soll, ist eine Gruppe
+  `<g data-bild="AB 06" data-motiv="cracken" transform="…">` (nicht geschachtelt; gleiches Bild = gleicher Name in allen Karten). Liegt
+  im Fach-Repo `site/lernlandkarte/<motiv>.svg` (SVG mit SMIL-Animation, dieselben Koordinaten wie die Gruppe, Kennungen mit eigenem
+  Vorsatz), steht diese Fassung zusätzlich in der Seite. Das gezeichnete Bild bleibt als Standbild: im Druck, ohne JavaScript, bei
+  „Bewegung reduzieren“ und nach „Animationen aus“. Für `reise:` ist der Faden ein Pfad mit `data-faden="1"` (nur M und L) in
+  Laufrichtung, Schilder sind Gruppen `data-schild="NAME"` mit einem `<rect>`.
 - **Übersicht und Prüfung:** `python3 tools/lernlandkarte.py` listet alle UVs mit und ohne Karte; `--pruefe` meldet fehlende Bilder,
   Stationen ohne Blatt und doppelte Ordner (läuft auch beim Bau der Klausurseiten).

@@ -9,6 +9,11 @@ Eine Lernlandkarte ist ein Bild (SVG), das ein Skript des Fach-Repos unter tools
       seite: <ordner>        # Seite für Lernende auf dem Webserver: https://<domain>/<ordner>/ (Wörter aus a-z, 0-9 mit -)
       verweise:              # optional: Stationen ohne Arbeitsblatt, die auf eine Adresse zeigen (z. B. freigegebenes Video)
         Video: https://…
+      unterwegs:             # optional, nur online: bewegte Bilder an der Strecke (Mitte in mm)
+        - {motiv: destillation, x: 289, y: 84, skala: 1}
+      reise:                 # optional, nur online: was auf dem Faden wandert; wechselt hinter dem Schild `bis:` die Gestalt
+        - {motiv: reise_erdoel, bis: ETHEN}
+        - {motiv: reise_ethen}
 
 Daraus entstehen, deterministisch und ohne KI:
 - die Seite für Lernende (`seiten()`, gebaut und hochgeladen mit den Klausurseiten, tools/klausurseiten.py): Karte mit klickbaren
@@ -19,7 +24,13 @@ Daraus entstehen, deterministisch und ohne KI:
 
 Vereinbarung für das Bild: Maße in Millimetern (viewBox), Stationen höchstens 6 cm × 6 cm (mit Haftnotizen abdeckbar), keine
 Stundenangaben; jede Station ist eine Gruppe `<g data-station="AB 06">`, deren erstes `<rect>` die Kachel ist. Die Kennung ist
-die Blattnummer eines Blatts des UV oder ein Schlüssel unter `verweise:`.
+die Blattnummer eines Blatts des UV oder ein Schlüssel unter `verweise:`. Bilder, die sich online bewegen sollen, sind Gruppen
+`<g data-bild="AB 06" data-motiv="cracken" transform="…">`; der Faden ist ein Pfad `data-faden="1"` in Laufrichtung.
+
+Bewegung (`animiere()`, nur auf der Seite für Lernende; Druck und UV-Seite zeigen immer das Bild selbst): Zu einem Motiv kann im
+Fach-Repo site/lernlandkarte/<motiv>.svg liegen (SVG mit SMIL-Animation, dieselben Koordinaten wie die Gruppe im Bild). Beide
+Fassungen stehen in der Seite, `.standbild` und `.bewegtbild`; ohne JavaScript, im Druck, bei „Bewegung reduzieren“ und nach
+dem Knopf „Animationen aus“ ist das Standbild zu sehen. Motive ohne Datei bleiben stehen.
 
 Aufruf:  python3 tools/lernlandkarte.py            Liste aller UVs: mit Karte (Seite, Stationen) und ohne Karte
          python3 tools/lernlandkarte.py --pruefe   Fehler in den Angaben (Exit 1): Bild fehlt, Station ohne Blatt, Ordner doppelt
@@ -27,6 +38,7 @@ Aufruf:  python3 tools/lernlandkarte.py            Liste aller UVs: mit Karte (S
 from __future__ import annotations
 
 import html
+import math
 import re
 import shutil
 import sys
@@ -39,6 +51,10 @@ SVG_NS = "http://www.w3.org/2000/svg"
 ORDNER_RE = r"[a-z0-9]+(-[a-z0-9]+)+"
 FARBEN = (("#2F6FB5", "#6FA5E0"), ("#D97A00", "#F0A040"), ("#3D8B4F", "#6CC080"), ("#B23A1F", "#E8735A"), ("#6B4FA3", "#A78BDA"))
 A3 = (297, 420)        # mm, hochkant
+BEWEGT = "site/lernlandkarte"      # Fach-Repo: je Motiv eine animierte Fassung <motiv>.svg
+MOTIV_RE = r"[a-z0-9_]+"
+REISE_TEMPO = 20       # mm je Sekunde auf dem Faden
+REISE_ABSTAND = 550    # mm Faden je Wanderer (mehrere gleichzeitig, damit auch auf dem Handy einer zu sehen ist)
 
 
 def masse(svg: str) -> tuple[float, float]:
@@ -140,6 +156,131 @@ def klickbar(svg: str, ziele: dict[str, dict]) -> str:
     return ET.tostring(wurzel, encoding="unicode")
 
 
+def _motiv(name: str) -> list[ET.Element] | None:
+    """Inhalt der animierten Fassung eines Motivs (ohne <title>), None ohne Datei."""
+    datei = ROOT / BEWEGT / f"{name}.svg"
+    if not re.fullmatch(MOTIV_RE, name) or not datei.is_file():
+        return None
+    return [e for e in ET.fromstring(datei.read_text(encoding="utf-8")) if e.tag != f"{{{SVG_NS}}}title"]
+
+
+def _g(klasse: str = "", **attr) -> ET.Element:
+    g = ET.Element(f"{{{SVG_NS}}}g", {k.replace("_", "-"): str(v) for k, v in attr.items()})
+    if klasse:
+        g.set("class", klasse)
+    return g
+
+
+def _faden(wurzel: ET.Element) -> tuple[str, list[tuple[float, float]]]:
+    """Pfad des Fadens (`data-faden="1"`) und seine Eckpunkte (nur M und L)."""
+    d = next((p.get("d") or "" for p in wurzel.iter(f"{{{SVG_NS}}}path") if p.get("data-faden")), "")
+    if not d or re.search(r"[^MLe\d\s.,-]", d):
+        return d, []
+    z = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", d)]
+    return d, list(zip(z[::2], z[1::2]))
+
+
+def _schildorte(wurzel: ET.Element, punkte: list[tuple[float, float]]) -> dict[str, float]:
+    """Je Schild (`data-schild`) die Stelle des Fadens (0 … 1), an der er hinter dem Schild durchläuft."""
+    weg = [0.0]
+    for a, b in zip(punkte, punkte[1:]):
+        weg.append(weg[-1] + math.dist(a, b))
+    aus = {}
+    for g in wurzel.iter(f"{{{SVG_NS}}}g"):
+        r = g.find(f"{{{SVG_NS}}}rect")
+        if not g.get("data-schild") or r is None:
+            continue
+        mitte = (float(r.get("x")) + float(r.get("width")) / 2, float(r.get("y")) + float(r.get("height")) / 2)
+        i = min(range(len(punkte)), key=lambda k: math.dist(punkte[k], mitte))
+        aus[g.get("data-schild")] = weg[i] / weg[-1]
+    return aus
+
+
+def _reise(wurzel: ET.Element, reise: list[dict]) -> ET.Element | None:
+    """Wanderer auf dem Faden: Jeder trägt alle Gestalten, sichtbar ist die zum Abschnitt passende (`bis:` = Schild)."""
+    d, punkte = _faden(wurzel)
+    if not reise or len(punkte) < 2:
+        return None
+    orte, von, abschnitte = _schildorte(wurzel, punkte), 0.0, []
+    for e in reise:
+        bis = orte.get(str(e.get("bis")), 1.0) if e.get("bis") else 1.0
+        abschnitte.append((str(e["motiv"]), von, bis))
+        von = bis
+    laenge = sum(math.dist(a, b) for a, b in zip(punkte, punkte[1:]))
+    dauer, n = round(laenge / REISE_TEMPO, 1), max(1, round(laenge / REISE_ABSTAND))
+    gruppe = _g("bewegtbild", aria_hidden="true", pointer_events="none")
+    for i in range(n):
+        beginn = f"{-dauer * i / n:.2f}s"
+        wanderer = _g()
+        ET.SubElement(wanderer, f"{{{SVG_NS}}}animateMotion", {"path": d, "dur": f"{dauer}s", "begin": beginn,
+                                                                  "repeatCount": "indefinite", "calcMode": "paced"})
+        for motiv, a, b in abschnitte:
+            g = _g(opacity=0)
+            stufen = [(0.0, 0)] if a > 0 else []
+            stufen += [(a, 1)] + ([(b, 0)] if b < 1 else [])
+            ET.SubElement(g, f"{{{SVG_NS}}}animate", {
+                "attributeName": "opacity", "calcMode": "discrete", "dur": f"{dauer}s", "begin": beginn, "repeatCount": "indefinite",
+                "values": ";".join(str(w) for _, w in stufen), "keyTimes": ";".join(f"{t:.4f}" for t, _ in stufen)})
+            g.extend(_motiv(motiv) or [])
+            wanderer.append(g)
+        gruppe.append(wanderer)
+    return gruppe
+
+
+def animiere(svg: str, angabe: dict | None = None) -> tuple[str, bool]:
+    """Bewegte Fassung der Karte für die Seite für Lernende: (SVG, ob sich etwas bewegt). Das Bild bleibt als Standbild
+    enthalten; Bilder an der Strecke (`unterwegs`) und Wanderer (`reise`) kommen nur als Bewegtbild dazu."""
+    ET.register_namespace("", SVG_NS)
+    wurzel, bewegt = ET.fromstring(svg), False
+    for g in list(wurzel.iter(f"{{{SVG_NS}}}g")):
+        inhalt = _motiv(g.get("data-motiv") or "")
+        if inhalt is None:
+            continue
+        stand, neu = _g("standbild"), _g("bewegtbild")
+        stand.extend(list(g))
+        for kind in list(g):
+            g.remove(kind)
+        neu.extend(inhalt)
+        g.extend([stand, neu])
+        bewegt = True
+    angabe = angabe or {}
+    reise = _reise(wurzel, angabe.get("reise") or [])
+    if reise is not None:        # über dem Faden und seinen Pfeilen, unter Kästen, Stationen und Schildern
+        eltern = next(e for e in wurzel.iter() if any(k.get("data-faden") for k in e))
+        stelle = max(i for i, k in enumerate(eltern) if k.get("data-faden") or k.get("data-pfeil") is not None)
+        eltern.insert(stelle + 1, reise)
+        bewegt = True
+    for e in angabe.get("unterwegs") or []:
+        g = _g("bewegtbild", aria_hidden="true", pointer_events="none",
+               transform=f"translate({e['x']} {e['y']}) scale({e.get('skala', 1)})")
+        g.extend(_motiv(str(e["motiv"])) or [])
+        wurzel.append(g)
+        bewegt = True
+    return ET.tostring(wurzel, encoding="unicode"), bewegt
+
+
+def _pruefe_bewegung(name: str, svg: str, a: dict) -> list[str]:
+    fehler, (breite, hoehe) = [], masse(svg)
+    wurzel = ET.fromstring(svg)
+    schilder = set(re.findall(r'data-schild="([^"]+)"', svg))
+    for feld in ("unterwegs", "reise"):
+        for e in a.get(feld) or []:
+            try:
+                fehlt = _motiv(str(e["motiv"])) is None
+            except ET.ParseError as x:
+                fehler.append(f"{name}: {BEWEGT}/{e['motiv']}.svg: {x}")
+                continue
+            if fehlt:
+                fehler.append(f"{name}: {feld}: {BEWEGT}/{e['motiv']}.svg fehlt")
+            if feld == "unterwegs" and not (0 <= float(e.get("x", -1)) <= breite and 0 <= float(e.get("y", -1)) <= hoehe):
+                fehler.append(f"{name}: unterwegs {e['motiv']}: x und y (Mitte in mm) liegen nicht auf der Karte")
+            if feld == "reise" and e.get("bis") and e["bis"] not in schilder:
+                fehler.append(f"{name}: reise: Schild „{e['bis']}“ steht nicht auf der Karte")
+    if a.get("reise") and len(_faden(wurzel)[1]) < 2:
+        fehler.append(f"{name}: reise: Die Karte braucht einen Faden (Pfad data-faden=\"1\", nur M und L)")
+    return fehler
+
+
 def _ab(ab) -> str:
     ab = str(ab).strip()
     return ab if ab.upper().startswith("AB") else f"AB {ab}"
@@ -176,6 +317,7 @@ def pruefe(stufen) -> list[str]:
         for kennung in (a.get("verweise") or {}):
             if kennung not in im_bild:
                 fehler.append(f"{name}: verweise „{kennung}“ ist keine Station der Karte")
+        fehler += _pruefe_bewegung(name, svg, a)
         seite = a.get("seite")
         if seite:
             if not re.fullmatch(ORDNER_RE, str(seite)) or len(str(seite)) < 5:
@@ -210,6 +352,7 @@ def seiten(stufen) -> list[dict]:
             "untertitel": f"{st.name} · UV {uv.nr}",
             "einleitung": (leit + " " if leit else "") + "Die Karte zeigt den roten Faden: Jede Station ist ein Arbeitsblatt.",
             "lernlandkarte": str(a["bild"]), "druckblaetter": int(a.get("blaetter", 1)), "teilen": adresse(a["seite"]),
+            "bewegung": {k: a[k] for k in ("unterwegs", "reise") if a.get(k)},
             "verweise": {str(n): str(u) for n, u in (a.get("verweise") or {}).items()},
             "stationen": [{"kurz": t[:24], "titel": t, "text": text, "farbe": list(FARBEN[i % len(FARBEN)]),
                            "blaetter": [{"blatt": b.pfad.relative_to(ROOT).as_posix()} for b in bl]}

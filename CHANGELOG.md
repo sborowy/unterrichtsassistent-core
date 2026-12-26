@@ -1,5 +1,11 @@
 # Änderungen am Kern
 
+## 0.16.0 (26.12.2026)
+- Lernlandkarten bewegen sich auf der Seite für Lernende (`lernlandkarte.animiere()`): Zu jedem Bild mit `data-motiv` kann im Fach-Repo eine
+  animierte Fassung `site/lernlandkarte/<motiv>.svg` liegen. Neue Felder der UV-Datei `unterwegs:` (bewegte Bilder an der Strecke) und
+  `reise:` (was auf dem Faden wandert). Knopf „Animationen aus“, Standbild bei „Bewegung reduzieren“, ohne JavaScript und im Druck;
+  Pause, solange die Karte nicht zu sehen ist. Druckversion und UV-Seite zeigen weiter das gezeichnete Bild. Ohne solche Dateien ändert sich nichts.
+
 ## 0.15.0 (24.12.2026)
 - Freifläche: Aufträge im `hinweis=` stehen untereinander, je Satz eine Zeile mit Punkt davor; „① … ② …“ am Satz- oder Gliedende ebenso.
   Nummern im Satz („Berechne ① und ②“) bleiben.
