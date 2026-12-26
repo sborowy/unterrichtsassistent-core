@@ -12,7 +12,7 @@
 // um DEHNEN_MIN Zeilen: Ein Feld über die ganze Seite für einen Satz lässt eine viel zu lange Antwort erwarten.
 //
 // Fast leere letzte Seite vermeiden: Steht auf der letzten Seite weniger als LETZTE_SEITE_MIN ihrer Höhe, werden alle berechneten
-// Karofelder (data-berechnet, filter/arbeitsblatt.lua) um höchstens STAUCHEN kürzer gesetzt, nie unter 3 Zeilen; es gilt nur,
+// Karofelder und Tabellenzeilen (data-berechnet, filter/arbeitsblatt.lua) um höchstens STAUCHEN kürzer gesetzt, nie unter 3 Zeilen; es gilt nur,
 // wenn dadurch eine Seite wegfällt. Von Hand gesetzte Felder (zeilen=) bleiben unverändert.
 //
 // Kopf- und Fußzeile je Seite (Layout klausur_oberstufe, styles/klausur_oberstufe.html): Enthält das Dokument
@@ -117,6 +117,11 @@ function stauchen(anteil) {
     svg.setAttribute('viewBox', `-0.1 -0.1 ${w + 0.2} ${neu * 5 + 0.2}`);
     svg.setAttribute('height', (neu * 5 + 0.2).toFixed(1) + 'mm');
     geaendert = true;
+  }
+  // Zeilen von Tabellen zum Ausfüllen: ebenso, nie unter 8 mm
+  for (const z of document.querySelectorAll('td[data-berechnet]')) {
+    const alt = parseFloat(z.style.height), neu = Math.max(8, alt * (1 - anteil));
+    if (neu < alt) { z.style.height = neu.toFixed(1) + 'mm'; geaendert = true; }
   }
   return geaendert;
 }

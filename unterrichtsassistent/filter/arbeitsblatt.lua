@@ -20,7 +20,8 @@ Eine Markdown-Quelle ergibt drei Fassungen (docs/datenformate.md, Abschnitt „F
 - ::: {.begleit karte="blaetter/…/AB02_….md"}  Begleitblatt zu einer Karte zum mehrfachen Gebrauch (schreibraum: karte im Kopf
   der Karte): wird durch die Aufgaben des Hauptblatts der Karte ersetzt (ohne Tipps und individuelle Übung), mit Karofeldern;
   die Karte selbst zeigt keine Karofelder (Lehrkraft 10.12.2026).
-- ::: schreibtabelle  um eine Tabelle zum Ausfüllen: hohe Zeilen (17 mm) zum Schreiben, nur CSS (styles/arbeitsblatt.css).
+- ::: schreibtabelle  um eine Tabelle zum Ausfüllen ohne [Antwort]{.loesung} in den Zellen: hohe Zeilen (17 mm), nur CSS
+  (styles/arbeitsblatt.css). Mit Antworten in den Zellen berechnet der Filter Zeilenhöhe und Spaltenbreite (schreibzellen).
 - ::: aufgaben  erhält den Aufgabenkopf „Bearbeite folgende Aufgaben:“; die
   nummerierten Listen darin werden über das ganze Blatt fortlaufend nummeriert.
   ::: {.aufgaben kopf=nein}  setzt die Aufgaben nach einem Zwischenabschnitt ohne
@@ -1736,12 +1737,105 @@ local function schreibfelder(blocks)
   return blocks
 end
 
+-- Tabellen zum Ausfüllen: Zellen mit [Antwort]{.loesung} bekommen dieselbe Rechnung wie die Karofelder. Die Zeile wird so hoch, wie die
+-- längste Antwort in ihrer Spaltenbreite braucht; kurze Antworten (Zahl, Wort) 8 mm. Ohne Breitenangabe in der Quelle richtet sich die
+-- Spaltenbreite nach Text und Antwort, sonst würden gerade die leeren Spalten der Schülerfassung schmal.
+local KURZE_ANTWORT = 12       -- Zeichen
+local ZELLE_KURZ, ZELLE_RAND = 8, 2     -- mm; Rand: Innenabstand oben und unten
+local function mit_loesung(blocks)
+  local ja = false
+  pandoc.Div(blocks):walk({ Span = function(x) if x.classes:includes('loesung') then ja = true end end })
+  return ja
+end
+local function textlaenge(blocks)
+  local laengste, wort = 0, 0
+  for _, b in ipairs(blocks) do
+    if b.content and (b.t == 'Plain' or b.t == 'Para') then
+      laengste = math.max(laengste, (schreiblaenge(b.content)))
+      for w in pandoc.utils.stringify(b):gmatch('%S+') do wort = math.max(wort, utf8.len(w) or #w) end
+    end
+  end
+  return laengste, wort
+end
+local function schreibzellen(t)
+  if loesung or not FORMAT:match('html') then return nil end
+  local reihen, offen = pandoc.List({}), false
+  for _, k in ipairs(t.bodies) do reihen:extend(k.body) end
+  for _, r in ipairs(reihen) do for _, z in ipairs(r.cells) do offen = offen or mit_loesung(z.contents) end end
+  if not offen then return nil end
+  -- Zeilenhöhen (mm) bei gegebenen Spaltenbreiten; 0: keine Antwort in der Zeile
+  local function hoehen(breit)
+    local aus, summe = {}, 0
+    for k, r in ipairs(reihen) do
+      aus[k] = 0
+      for i, z in ipairs(r.cells) do
+        if mit_loesung(z.contents) then
+          local n = textlaenge(z.contents)
+          local mm = n <= KURZE_ANTWORT and ZELLE_KURZ
+            or math.max(2, karozeilen(z.contents, (z.col_span == 1 and #r.cells == #breit and breit[i]) or 1 / #r.cells)) * 5 + ZELLE_RAND
+          aus[k] = math.max(aus[k], mm)
+        end
+      end
+      summe = summe + aus[k]
+    end
+    return aus, summe
+  end
+  -- Spaltenbreiten nach Text und Antwort
+  local rechnung, gewicht, mindest, gesamt, frei = {}, {}, {}, 0, 1
+  for i = 1, #t.colspecs do gewicht[i], mindest[i] = 6, 0 end
+  local alle = pandoc.List({})
+  alle:extend(t.head.rows)
+  alle:extend(reihen)
+  for _, r in ipairs(alle) do
+    if #r.cells == #t.colspecs then
+      for i, z in ipairs(r.cells) do
+        local n, w = textlaenge(z.contents)
+        local antwort = mit_loesung(z.contents)
+        gewicht[i] = math.max(gewicht[i], antwort and math.min(90, math.max(12, 1.6 * n)) or math.min(60, n))
+        if not antwort then mindest[i] = math.max(mindest[i], (w + 3) / ZEICHEN_JE_ZEILE) end
+      end
+    end
+  end
+  for i = 1, #gewicht do gesamt = gesamt + gewicht[i]; frei = frei - mindest[i] end
+  for i = 1, #gewicht do rechnung[i] = frei > 0 and mindest[i] + frei * gewicht[i] / gesamt or gewicht[i] / gesamt end
+  local hoch, summe = hoehen(rechnung)
+  -- Breiten aus der Quelle gelten nur, wenn sie gewählt sind („|---|---|“ macht Pandoc bei Zeilen über 72 Zeichen zu gleich breiten
+  -- Spalten) und die Antworten darin nicht deutlich mehr Höhe brauchen als mit den berechneten.
+  local breit, gewaehlt = {}, false
+  for i, c in ipairs(t.colspecs) do
+    breit[i] = c[2]
+    if c[2] == nil then breit = nil; break end
+    gewaehlt = gewaehlt or math.abs(c[2] - t.colspecs[1][2]) >= 0.01
+  end
+  local hoch_quelle, summe_quelle
+  if breit and gewaehlt then hoch_quelle, summe_quelle = hoehen(breit) end
+  if summe_quelle and summe_quelle <= 1.2 * summe then
+    hoch = hoch_quelle
+  else
+    for i, c in ipairs(t.colspecs) do t.colspecs[i] = { c[1], rechnung[i] } end
+  end
+  local k = 0
+  for _, koerper in ipairs(t.bodies) do
+    for _, r in ipairs(koerper.body) do
+      k = k + 1
+      if hoch[k] > 0 then
+        for _, z in ipairs(r.cells) do
+          z.attr.attributes.style = ((z.attr.attributes.style or '') .. ';height:' .. hoch[k] .. 'mm'):gsub('^;', '')
+          z.attr.attributes['data-berechnet'] = '1'
+        end
+      end
+    end
+  end
+  return t
+end
+
 -- Meta zuerst (Lösungsschalter), dann Begleitblatt einbinden, Teile der individuellen Übung markieren, Spans/Divs, zuletzt Haupt- bzw. Ü-Blatt.
 return {
   { Meta = Meta },
   { Pandoc = begleit_einbinden },
   { Blocks = schreibfelder },
   { Pandoc = Auftraege_untereinander },
+  { Table = schreibzellen },
   { Pandoc = ue_markieren },
   { Pandoc = function(doc) zaehle_punkte(doc) end },
   { Div = Testkopf },
