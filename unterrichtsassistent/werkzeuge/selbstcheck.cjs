@@ -93,6 +93,10 @@ function bauen({ a, loesung, MM }) {
       if (n <= 6) iv.push([t && r.top - davor < 40 ? t[0] : r.top, r.bottom + 1]);
       else { iv.push([t && r.top - davor < 40 ? t[0] : r.top, r.top + 3 * h]); for (let i = 3; i < n - 3; i++) iv.push([r.top + i * h, r.top + (i + 1) * h]); iv.push([r.bottom - 3 * h, r.bottom + 1]); }
     }
+    if (karos.length) {      // Vorspann, Auftrag und Anfang des ersten Schreibfelds bleiben zusammen (bis 11 cm)
+      const o = el.getBoundingClientRect().top, r = karos[0].querySelector('svg').getBoundingClientRect(), u = Math.min(r.bottom + 1, r.top + 15 * MM);
+      if (u - o < 110 * MM) iv.push([o, u]);
+    }
     for (const t of el.querySelectorAll('.tipp')) {       // Tipp bleibt beim Auftrag davor
       const r = t.getBoundingClientRect(), d = [...zeilen.values()].filter(x => x[1] <= r.top + 2 && r.top - x[1] < 40).map(x => x[0]);
       if (r.height && d.length) iv.push([Math.max(...d), r.bottom]);
