@@ -101,10 +101,10 @@ math{white-space:nowrap}
 <ol class="weg" id="weg"></ol>
 <div class="fertig"><h2>Deine Übung</h2><p id="umfang2"></p>
 <button class="schild" id="machen">Übung als PDF erstellen</button>
-<div class="paar" id="uebung" hidden><button class="schild" id="oeffnen">Übung ansehen</button><button class="schild zweit" id="sichern">Übung sichern</button></div>
+<div class="paar" id="uebung" hidden><button class="schild" id="oeffnen">Übung ansehen</button><button class="schild zweit" id="sichern">Übung herunterladen</button></div>
 <p id="meldung" role="status"></p>
 <div class="loesung" id="loesung" hidden><h2>Lösung</h2><p id="l-text"></p><div class="uhr" id="l-uhr" aria-hidden="true"><i></i></div>
-<div class="paar"><button class="schild" id="l-oeffnen">Lösung ansehen</button><button class="schild zweit" id="l-sichern">Lösung sichern</button></div></div></div>
+<div class="paar"><button class="schild" id="l-oeffnen">Lösung ansehen</button><button class="schild zweit" id="l-sichern">Lösung herunterladen</button></div></div></div>
 <details id="kontrolle" hidden><summary>Fragen und richtige Antworten ansehen</summary><ol id="antworten"></ol></details>
 <button class="zurueck" id="neu">Von vorn beginnen</button>
 </section>
@@ -226,16 +226,16 @@ const ALLE=[...new Set(D.lage.bahnen[0].map(a=>a.nr).filter(n=>n!==null))];
 function sperre(){
  if(fertig&&!$('loesung').hidden){const r=rest(fertig.nrn);
   $('l-oeffnen').disabled=$('l-sichern').disabled=r>0;$('l-uhr').hidden=!r;$('l-uhr').firstElementChild.style.transform=`scaleX(${1-r/(D.sperre*60000||1)})`;
-  setze($('l-text'),r?`Probiere die Aufgaben zuerst selbst. Die Lösung öffnet sich in ${uhrzeit(r)} Minuten.`:'Vergleiche deine Ergebnisse. Markiere, was du noch einmal üben willst.')}
+  setze($('l-text'),r?`Probiere die Aufgaben zuerst selbst. Lösung verfügbar in ${uhrzeit(r)} Minuten.`:'Vergleiche deine Ergebnisse. Markiere, was du noch einmal üben willst.')}
  if($('alle-text')&&!$('start').hidden){const r=rest(ALLE);$('alle-loesung').disabled=r>0&&r<Infinity;
-  if(r<Infinity)setze($('alle-text'),r?`Lösung in ${uhrzeit(r)} Minuten.`:'')}
- if(!$('weiter-box').hidden&&!$('start').hidden){const r=rest(merk.nrn||[]);setze($('weiter-text'),r?`Lösung in ${uhrzeit(r)} Minuten`:'Die Lösung ist offen.')}}
+  if(r<Infinity)setze($('alle-text'),r?`Lösung verfügbar in ${uhrzeit(r)} Minuten.`:'')}
+ if(!$('weiter-box').hidden&&!$('start').hidden){const r=rest(merk.nrn||[]);setze($('weiter-text'),r?`Lösung verfügbar in ${uhrzeit(r)} Minuten`:'Lösung verfügbar')}}
 setInterval(sperre,1000);document.addEventListener('visibilitychange',sperre);
 const hole=async u=>{const a=await fetch(u);if(!a.ok)throw new Error(u+': '+a.status);return new Blob([await a.arrayBuffer()],{type:'application/pdf'})};
 $('alle')?.addEventListener('click',async e=>{e.preventDefault();const u=e.target.getAttribute('href');
  try{await zeigePdf(await hole(u),u,'Alle Aufgaben');beginne(ALLE);sperre()}catch(x){fehler(x,'alle-text')}});
 $('alle-loesung')?.addEventListener('click',async()=>{
- if(rest(ALLE))return setze($('alle-text'),`Öffne zuerst die Aufgaben. Die Lösung kommt ${D.sperre} Minuten später.`);
+ if(rest(ALLE))return setze($('alle-text'),`Öffne zuerst die Aufgaben. Die Lösung ist ${D.sperre} Minuten später verfügbar.`);
  try{await zeigePdf(await hole(D.alleLoesung),D.alleLoesung,'Lösung: alle Aufgaben')}catch(x){fehler(x,'alle-text')}});
 $('neu').onclick=()=>{stufe=P.map(()=>null);fest=null;fertig=null;start()};
 function start(){zeige('start');$('weiter-box').hidden=!merk.stufe;sperre();faden0()}
