@@ -20,6 +20,8 @@ FEHLER (Exit 1):
     filter/arbeitsblatt.lua die Höhe aus der Lösung (3 Karozeilen je getippter Zeile, Lehrkraft 19.11.2026). `zeilen=` bleibt
     erlaubt, wo die Lösung ein Bild oder eine Freifläche enthält, der Auftrag eine Zeichnung verlangt (ZEICHNUNG), keine Lösung
     folgt, das Blatt ein Test ist (`::: testkopf`) oder `grund="…"` am Feld steht.
+  * Von Hand gesetzter Seitenumbruch (`.neueseite`) ohne `grund="…"`: Er passt nur zu einer Fassung des Satzes und lässt später
+    halbleere Seiten. Erlaubt mit inhaltlichem Grund, z. B. `{.neueseite grund="verrät sonst die Antwort"}`.
   * „ins Heft“, „im Heft“, „in dein Heft“ … in Text, den die Lernenden sehen (nicht in `::: loesung`, `::: lehrkraft`,
     `::: erwartungshorizont`). Erlaubt bleiben der Notbehelf „Schreibe ins Heft, wenn das Feld nicht reicht“, „ins Heft
     kleben“ und „im Heft nachschlagen“.
@@ -213,11 +215,30 @@ def pruefe_blatt(pfad: Path, wurzel: Path = ROOT) -> list[str]:
 
     blocks = json.loads(r.stdout)["blocks"]
     lauf(blocks)
+    for wo in umbrueche_ohne_grund(blocks):
+        fehler.append(f"{rel}: Seitenumbruch von Hand (.neueseite) bei „{wo[:60].strip()}“: streichen, die Vorlage bricht selbst um "
+                      "(Ausnahme mit inhaltlichem Grund: {.neueseite grund=\"…\"})")
     if not hat_klasse(blocks, {"testkopf"}):
         for zeilen, auftrag in geschaetzte_felder(blocks):
             fehler.append(f"{rel}: Feldhöhe von Hand geschätzt (zeilen={zeilen}) bei „{auftrag[:60].strip()} …“: zeilen= streichen, "
                           "der Filter berechnet die Höhe aus der Lösung (Ausnahme: grund=\"…\" am Karofeld)")
     return fehler
+
+
+def umbrueche_ohne_grund(blocks: list) -> list[str]:
+    """Texte der Überschriften und Blöcke mit .neueseite ohne grund="…" (auch verschachtelt)."""
+    erg = []
+    for b in blocks:
+        if b["t"] == "Header":
+            attr, inhalt = b["c"][1], b
+        elif b["t"] == "Div":
+            attr, inhalt = b["c"][0], (b["c"][1] or [{"t": "Plain", "c": []}])[0]
+            erg += umbrueche_ohne_grund(b["c"][1])
+        else:
+            continue
+        if "neueseite" in attr[1] and not dict(attr[2]).get("grund"):
+            erg.append(text(inhalt) or "leerer Block")
+    return erg
 
 
 def pruefe_karten(wurzel: Path = ROOT) -> list[str]:
