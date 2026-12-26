@@ -20,7 +20,8 @@ Ursachen aus dem Schülertest (2766 Befunde) statt Nachbesserung einzelner Blät
   Tabelle, Lückentext, Beispiel, Freifläche und Bild (auch mit Bildbeschreibung dazwischen).
 - Neu: Kurztest und Übung nach Maß (`tools/selbstcheck.py`, Datenformate Abschnitt 17). Mit `selbsteinschaetzung: online` steht auf dem Blatt statt der
   Ampel nur ein QR-Code; dahinter schätzt ein Kurztest im Stil der Lernlandkarte jede Kompetenz ein und stellt die passenden Aufgaben als PDF
-  zusammen. Fragen und Zusatzaufgaben liegen im Fach-Repo unter `selbstcheck/`. Standard bleibt `gedruckt`.
+  zusammen. Die Lösung ist eine eigene PDF und öffnet sich erst nach einer Wartezeit (`loesung_nach`, Standard 10 Minuten); beides zeigt der
+  Dokument-Viewer der Website, auch auf den Kurzpfaden (`vorschau/`). Fragen und Zusatzaufgaben liegen im Fach-Repo unter `selbstcheck/`. Standard bleibt `gedruckt`.
 - Schneller: YAML-Köpfe werden je Lauf nur einmal gelesen (Metadaten der Ü-Blätter).
 - Ketten aus drei oder mehr Arbeitsanweisungen („Stelle … . Miss … . Notiere …“) und Fälle „A: … B: …“ stehen untereinander.
 - Titel und Aufträge: `~tief~`, `*kursiv*` und Unicode-Ziffern (CO₂, Zn²⁺) wie im Text gesetzt; Aufträge der Freifläche 9,5 pt, nicht kursiv.

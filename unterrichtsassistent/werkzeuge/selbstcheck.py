@@ -63,6 +63,7 @@ ZEICHENFELD = 12       # Karozeilen (6 cm), mindestens
 STUFEN = ("sicher", "unsicher", "noch nicht")
 CACHE = ROOT / "export" / ".cache" / "selbstcheck"
 VENDOR = "vendor/pdf-lib-1.17.1"
+PDFJS = "vendor/pdfjs-3.11.174"      # wie site/static/viewer.js
 KURZ_MAX = 8            # bis so viele Kompetenzen zwei Fragen je Kompetenz, darüber (Kompetenzcheck eines UV) eine
 RE_CHECK = re.compile(r"^(:{3,})\s*\{[^}\n]*\.kompetenzcheck[^\n]*\}\s*\n(.*?)^\1\s*$", re.S | re.M)
 RE_PUNKT = re.compile(r"^[-*] \[ \] (.*(?:\n {2,}\S.*)*)", re.M)
@@ -318,6 +319,28 @@ def _stand(pfad: Path, d: dict) -> str:
     return h.hexdigest()[:20]
 
 
+def tinte_daneben(o: Path) -> list[str]:
+    """Druck in vorrat.pdf, der zu keinem Stück aus vorrat.json gehört: Dann stimmen Maße und PDF nicht überein, und die Seite würde
+    Zeilen und Bilder zerschneiden. Deterministisch über ein Graustufenbild mit 2 Pixeln je mm."""
+    lage = json.loads((o / "vorrat.json").read_text(encoding="utf-8"))
+    bild = subprocess.run(["pdftoppm", "-r", "50.8", "-gray", str(o / "vorrat.pdf")], capture_output=True, check=True).stdout
+    aus, i = [], 0
+    for seite in range(len(lage["bahnen"]) + 1):
+        m = re.compile(rb"P5\s+(\d+)\s+(\d+)\s+255\s").match(bild, i)
+        b, h = int(m[1]), int(m[2])
+        i = m.end()
+        if seite:                                            # Seite 0: Köpfe und Kompetenzen, einzeln gemessen
+            frei = bytearray(b"\1" * h)
+            for a in lage["bahnen"][seite - 1]:
+                o1, u1 = max(0, int((a["st"][0][0] - .5) * 2)), int((a["st"][-1][1] + .8) * 2) + 1
+                frei[o1:u1] = bytes(max(0, min(u1, h) - o1))
+            zeilen = [z for z in range(h) if frei[z] and min(bild[i + z * b + 36:i + (z + 1) * b - 36]) < 170]
+            if zeilen:
+                aus.append(f"Bahn {seite}: {len(zeilen) / 2:.1f} mm Druck neben den Abschnitten, zuerst bei {zeilen[0] / 2:.0f} mm")
+        i += b * h
+    return aus
+
+
 def vorrat(pfade: list[Path], alle: list[dict], root: Path = ROOT) -> list[Path]:
     """Je Blatt vorrat.pdf und vorrat.json (Lage der Aufgaben) im Zwischenspeicher; liefert die Ordner."""
     ordner = [CACHE / _stand(p, d) for p, d in zip(pfade, alle)]
@@ -341,6 +364,10 @@ def vorrat(pfade: list[Path], alle: list[dict], root: Path = ROOT) -> list[Path]
         r = subprocess.run(["node", str(KERN / "werkzeuge/selbstcheck.cjs"), *map(str, o)], cwd=root, capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError(r.stderr.strip()[-900:])
+        for x in o:
+            if befund := tinte_daneben(x):
+                (x / "vorrat.json").unlink()
+                raise RuntimeError(f"{x}: gemessene Lage passt nicht zur PDF. " + "; ".join(befund))
 
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(setze, [x for x in (fertig[i::4] for i in range(4)) if x]))
@@ -367,15 +394,23 @@ def baue(ziel: Path, eintraege: list[tuple[str, Path]], root: Path = ROOT, datei
                 raise RuntimeError(f"{pfad}: Aufgaben {sorted(fehlt)} fehlen im gebauten Aufgabenvorrat (Nummern verschoben?)")
         name = re.sub(r"[^A-Za-z0-9]+", "_", f"{d['ab']} Meine Uebung").strip("_")
         js = {"punkte": [{k: p[k] for k in ("text", "lies", "aufgaben", "fragen")} for p in d["punkte"]], "weitere": d["weitere"],
-              "lage": lage, "datei": f"{name}.pdf", "proPunkt": 2 if len(d["punkte"]) <= KURZ_MAX else 1}
+              "lage": lage, "datei": f"{name}.pdf", "proPunkt": 2 if len(d["punkte"]) <= KURZ_MAX else 1,
+              "code": code, "sperre": individuelle_uebung.sperre_minuten(root), "alleLoesung": ((dateien or {}).get(code) or {}).get("loesung")}
         (wohin / "index.html").write_text(vorlage.render(
             d=d, titel=schnipsel([d["titel"]])[0], titel_text=re.sub(r"<[^>]+>", "", schnipsel([d["titel"]])[0]), m=motiv(pfad, d["ab"], root),
             fach=fach.name(), mathe=mathe, dateien=(dateien or {}).get(code), vendor=VENDOR, hat_test=all(p["fragen"] for p in d["punkte"]) and bool(d["punkte"]),
             js=json.dumps(js, ensure_ascii=False).replace("</", "<\\/")), encoding="utf-8")
-    v = ziel / VENDOR
-    v.mkdir(parents=True, exist_ok=True)
-    for f in (KERN / "site/static" / VENDOR).iterdir():
-        shutil.copyfile(f, v / f.name)
+    statisch = KERN / "site/static"
+    shutil.copytree(statisch / VENDOR, ziel / VENDOR, dirs_exist_ok=True)
+    # Dokument-Viewer der Website, gefüllt von vorschau.js (gleiche Ordnerlage wie dort: dok/ neben viewer.css, viewer.js, vendor/)
+    v = ziel / "vorschau"
+    (v / "dok").mkdir(parents=True, exist_ok=True)
+    shutil.copytree(statisch / PDFJS, v / PDFJS, dirs_exist_ok=True)
+    for f in ("site.css", "viewer.css", "viewer.js", "vorschau.js"):
+        shutil.copyfile(statisch / f, v / f)
+    (v / "dok" / "index.html").write_text(env.get_template("viewer.html").render(
+        eingebettet=True, titel="PDF", kennung=fach.name(), fach_titel=fach.name(), fassung="schueler", pdf="#",
+        seiten=[{"nr": 1, "breite": 210, "hoehe": 297}]), encoding="utf-8")
 
 
 def vorlage(pfad: Path) -> str:

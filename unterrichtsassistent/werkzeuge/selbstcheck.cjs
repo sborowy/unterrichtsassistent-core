@@ -3,7 +3,7 @@
 // Aufruf: node selbstcheck.cjs ORDNER [ORDNER …]
 //
 // vorrat.pdf hat bis zu fünf sehr hohe Seiten („Bahnen“): 0 Kopf und Kompetenzen, 1 Aufgaben ohne Tipps, 2 mit Tipps auf dem Kopf,
-// 3 mit offenen Tipps, 4 Lösungen (2 und 3 nur, wenn es Tipps gibt). vorrat.json nennt je Abschnitt (Aufgabe, gemeinsamer Text davor)
+// 3 mit offenen Tipps, 4 Lösungen (2 und 3 nur, wenn es Tipps gibt; die Lösungen werden eine eigene PDF). vorrat.json nennt je Abschnitt (Aufgabe, gemeinsamer Text davor)
 // die unteilbaren Stücke [oben, unten] in mm. Die Seite schneidet daraus im Browser A4-Seiten (site/templates/selbstcheck.html):
 // kein Neusatz, darum sieht die Übung aus wie das Ü-Blatt, und ein Umbruch trifft nie eine Textzeile oder ein Bild.
 function ladeModul(name) {
@@ -17,7 +17,7 @@ const fs = require('fs'), path = require('path');
 const MM = 96 / 25.4;
 
 // Läuft im Browser: baut die Bahnen und misst sie
-function bauen({ a, loesung, MM }) {
+async function bauen({ a, loesung, MM }) {
   for (const sheet of document.styleSheets) {
     try { for (let i = sheet.cssRules.length - 1; i >= 0; i--) if (sheet.cssRules[i].type === CSSRule.PAGE_RULE) sheet.deleteRule(i); } catch (e) { /* fremdes Stylesheet */ }
   }
@@ -32,7 +32,7 @@ function bauen({ a, loesung, MM }) {
   st.textContent = `html,body{margin:0;padding:0}.bahn{box-sizing:border-box;width:210mm;padding:5mm 17.5mm 0;break-before:page}.bahn:first-child{break-before:auto}.bahn *{break-before:auto!important;break-after:auto!important}
     .sc-teil{display:flow-root;padding-bottom:2mm}.sc-kopf{display:grid;grid-template-columns:1fr auto;align-items:end;border-bottom:1.2mm solid #D7263D;padding-bottom:2mm}
     .sc-kopf b{display:block;font-size:17pt;line-height:1.15;color:#14233A}.sc-kopf span{font-size:9.5pt;color:#3c4657}
-    .sc-lz{font-size:15pt;font-weight:bold;color:#14233A;border-bottom:1.2mm solid #3D8B4F;padding-bottom:1.5mm}
+    .sc-lz{border-bottom-color:#3D8B4F}
     .sc-punkt{display:grid;grid-template-columns:23mm 1fr;gap:4mm;font-size:10pt;line-height:1.3;align-items:start}
     .sc-punkt i{font:bold 9pt Arial,'Liberation Sans',sans-serif;text-align:center;border-radius:1.5mm;padding:1mm 0;border:.35mm solid #14233A;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .sc-punkt small{display:block;font-size:9pt;color:#3c4657}
@@ -43,7 +43,7 @@ function bauen({ a, loesung, MM }) {
   const teil = (b, html) => { const d = document.createElement('div'); d.className = 'sc-teil'; d.innerHTML = html; b.append(d); return d; };
   const kopf = bahn('sc-start'), farben = ['#CDE7C6', '#FFE08A', '#F6C3B4'];
   const fest = { kopf: teil(kopf, `<div class="sc-kopf"><div><span>${a.kurs} · ${a.ab}</span><b>Deine Übung: ${a.titel}</b></div><span>Name: ____________________</span></div>`),
-    loesung: teil(kopf, '<div class="sc-lz">Lösungen: erst vergleichen, wenn du fertig bist</div>') };
+    loesung: teil(kopf, `<div class="sc-kopf sc-lz"><div><span>${a.kurs} · ${a.ab}</span><b>Lösung: ${a.titel}</b></div></div>`) };
   const punkte = a.punkte.map(p => a.stufen.map((s, i) => teil(kopf,
     `<div class="sc-punkt"><i style="background:${farben[i]}">${s}</i><div>${p.text}${i === 2 && p.lies ? `<small>${p.lies}</small>` : ''}</div></div>`)));
   const tipps = schueler.querySelector('.tipp') !== null;
@@ -51,6 +51,10 @@ function bauen({ a, loesung, MM }) {
   for (const [klasse, quelle] of [['ohne', schueler], ...(tipps ? [['kopfueber', schueler], ['offen', schueler]] : []), ['loesungsteil', loes]]) {
     const b = bahn(klasse); b.append(...quelle.cloneNode(true).childNodes); bahnen.push(b);
   }
+
+  // Eingesetzte Bilder laden erst jetzt: vorher sind sie 0 mm hoch, und alle Schnitte darunter lägen zu weit oben (Streifen in der PDF)
+  await Promise.all([...document.images].map(i => i.decode().catch(() => { throw new Error('Bild lädt nicht: ' + (i.alt || i.src).slice(0, 80)); })));
+  await document.fonts.ready;
 
   const nr = li => { const ol = li.parentElement; return (ol.start || 1) + [...ol.children].indexOf(li); };
   // Abschnitte in Lesereihenfolge: Aufgaben (li direkt in der Liste eines .aufgaben) und Gemeinsames davor
@@ -66,7 +70,7 @@ function bauen({ a, loesung, MM }) {
     geh(b, false);
     return aus;
   };
-  const ganz = '.tipp, .freiflaeche, .infokasten, .beispiel, .merkkasten, .wissenssicherung, .wortspeicher, .materialkasten, figure, tr, svg, img, .schreibzeilen, .loesung, .sc-kopf, .sc-lz, .sc-punkt';
+  const ganz = '.tipp, .freiflaeche, .infokasten, .beispiel, .merkkasten, .wissenssicherung, .wortspeicher, .materialkasten, figure, tr, svg, img, .schreibzeilen, .loesung, .sc-kopf, .sc-punkt';
   const stuecke = (el, oben) => {
     const iv = [], lies = r => { if (r.height > 0.5 && r.width > 0.5) iv.push([r.top, r.bottom]); };
     const karos = [...el.querySelectorAll('.karo')].filter(k => k.querySelector('svg'));

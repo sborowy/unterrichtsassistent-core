@@ -48,7 +48,13 @@ STANDARD = {
     "todo": "",
     "zusatz": "Ü-Blatt",
     "selbsteinschaetzung": "gedruckt",     # gedruckt: Ampel-Tabelle auf dem Blatt | online: nur QR-Code (tools/selbstcheck.py)
+    "loesung_nach": "10",                 # Kurztest-Seite: Lösung erst so viele Minuten nach den Aufgaben zeigen, 0 = sofort
 }
+
+
+def sperre_minuten(root: Path = ROOT) -> int:
+    """Minuten, bis die Kurztest-Seite die Lösung zeigt."""
+    return int(konfig(root)["loesung_nach"])
 
 
 def konfig(root: Path = ROOT) -> dict:
@@ -62,6 +68,8 @@ def konfig(root: Path = ROOT) -> dict:
         raise ValueError(f"schule/schule.yaml: individuelle_uebung.verweis „{erg['verweis']}“ (kursverlauf | link)")
     if erg["selbsteinschaetzung"] not in ("gedruckt", "online"):
         raise ValueError(f"schule/schule.yaml: individuelle_uebung.selbsteinschaetzung „{erg['selbsteinschaetzung']}“ (gedruckt | online)")
+    if not erg["loesung_nach"].isdigit():
+        raise ValueError(f"schule/schule.yaml: individuelle_uebung.loesung_nach „{erg['loesung_nach']}“ (ganze Minuten, 0 = sofort)")
     if "{domain}" in erg["link_muster"]:
         import fach
         erg["link_muster"] = erg["link_muster"].replace("{domain}", fach.domain())

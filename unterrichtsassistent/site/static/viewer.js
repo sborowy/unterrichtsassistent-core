@@ -191,8 +191,8 @@
     else {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = WORKER;
       // Am Stück laden (keine Teilanfragen): funktioniert auch aus einem Zwischenspeicher (Offline-Fassung)
-      const dok = window.pdfjsLib.getDocument({ url: pdfUrl, disableRange: true, disableStream: true,
-        isEvalSupported: false }).promise;
+      const dok = window.vorschauDokument ? Promise.resolve(window.vorschauDokument)      // schon geladen (vorschau.js)
+        : window.pdfjsLib.getDocument({ url: pdfUrl, disableRange: true, disableStream: true, isEvalSupported: false }).promise;
       dok.catch((e) => ohneVorschau("PDF nicht geladen: " + (e && e.message || e)));
       const sichtbar = new Set();
       async function zeichne(el) {
@@ -229,6 +229,7 @@
   // Tab schließen; lässt der Browser das nicht zu (Tab nicht per Skript geöffnet), zurück zum Assistenten.
   const schliessen = $("#v-schliessen");
   if (schliessen) schliessen.addEventListener("click", () => {
+    if (window.frameElement && window.frameElement.vorschau) { window.frameElement.dispatchEvent(new Event("zu")); return; }
     try { window.close(); } catch (e) { /* ignorieren */ }
     setTimeout(() => { location.href = "../index.html"; }, 150);
   });
