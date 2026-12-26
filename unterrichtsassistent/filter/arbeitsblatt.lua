@@ -1575,15 +1575,23 @@ local function ist_ampel(b)
   if not (b.t == 'Div' and b.classes:includes('kompetenzcheck') and b.classes:includes('ampel')) then return false end
   local punkte = 0
   b:walk({ Table = function(t) for _, k in ipairs(t.bodies) do punkte = punkte + #k.body end end })
-  return punkte > 0, punkte <= SELBSTCHECK_MAX
+  return punkte > 0, punkte
 end
 
 -- ohne_ue: Blatt ohne individuelle Übung, der Kasten kommt an die Stelle der Tabelle (leerer ue-teil als Platzhalter)
 local function ohne_ampel(blocks, ohne_ue)
   local da = false
   local aus = pandoc.Blocks({})
+  -- Es zählt die Summe aller Listen des Blatts (wie KURZ_MAX in selbstcheck.py): Sonst fehlten im Druck die kurzen Teile
+  -- eines Kompetenzchecks, der in mehrere Listen (Teil A, B, C) gegliedert ist.
+  local summe = 0
   for _, b in ipairs(blocks) do
-    local ampel, kurz = ist_ampel(b)
+    local ampel, punkte = ist_ampel(b)
+    if ampel then summe = summe + punkte end
+  end
+  local kurz = summe <= SELBSTCHECK_MAX
+  for _, b in ipairs(blocks) do
+    local ampel = ist_ampel(b)
     da = da or ampel
     if not (ampel and kurz) then aus:insert(b) end
     if ampel and ohne_ue then aus:insert(pandoc.Div({}, pandoc.Attr('', { 'ue-teil' }))) end

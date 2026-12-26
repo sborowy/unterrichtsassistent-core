@@ -6,6 +6,7 @@ Ursachen aus dem Schülertest (2766 Befunde) statt Nachbesserung einzelner Blät
   Zeilen; Brüche, Listen und Tabellen zählen mit, ein „**Erwartungshorizont**“ hinter der Musterantwort nicht). `zeilen=` bleibt für Zeichnungen und Felder ohne Lösung. `tools/pruefe_schreibraum.py`
   meldet von Hand geschätzte Höhen als Fehler (Ausnahme: `grund="…"` am Feld). **Fach-Repos müssen `zeilen=` dort streichen.**
 - Selbsteinschätzung (Ampel) und individuelle Übung stehen in einem Kasten nebeneinander; Verweise auf das eigene Blatt ohne dessen Bezeichnung.
+- Kompetenzcheck in mehreren Listen (Teil A, B, C): Für die Grenze von 8 Punkten zählt die Summe des Blatts; kurze Teile fehlten sonst im Druck.
 - Weniger halbleere Seiten: berechnete Tabellen (ab 4 Zeilen) und Aufgaben mit mehreren Schreibfeldern dürfen über die Seite laufen.
 - `tools/pruefe_schreibraum.py`: `.neueseite` ohne `grund="…"` ist ein Fehler (von Hand gesetzte Umbrüche ließen halbleere Seiten). **Fach-Repos müssen sie
   streichen oder begründen.**
