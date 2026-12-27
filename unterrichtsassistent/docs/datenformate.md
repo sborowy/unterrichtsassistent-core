@@ -1394,5 +1394,6 @@ stellen:
 - **Öffentlich** nur mit `testgenerator: true` in `veroeffentlichung/oeffentlich.yaml` (Standard aus). Grundsatz: immer der Komplettumfang (alle
   Aufgaben, alle Lösungen in einer Datei), damit niemand gezielt für den eigenen Test lernen kann. Die Seiten je Teststelle setzen dort nur eine
   eingefügte Auswahl: kein Knopf „Neuen Test erstellen“, keine Aufgabenliste, keine Listen der fertigen Tests (`vorgaben` leer). Die fertigen Tests und
-  alle Klausuren bleiben intern; `tools/oeffentlich.py` bricht sonst ab.
+  alle Klausuren bleiben intern; `tools/oeffentlich.py` bricht sonst ab. Tests, die als Blatt vorliegen, schließt die Freigabeliste mit „!“ aus
+  (`blaetter: ["blaetter/**", "!blaetter/*/Test_*.md"]`).
 - **Befehle:** `python3 tools/testgenerator.py --pruefe`; ohne Schalter nach `export/testgenerator/`, mit `--nur 9-5` nur eine Stelle.

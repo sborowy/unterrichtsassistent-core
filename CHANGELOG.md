@@ -1,5 +1,12 @@
 # Änderungen am Kern
 
+## 0.26.0 (27.12.2026)
+- Freigabeliste: Muster mit „!“ am Anfang schließen Dateien wieder aus, z. B. `blaetter: ["blaetter/**", "!blaetter/*/Test_*.md"]`. Damit bleiben fertige Tests
+  intern, wenn ihre Aufgaben im Testpool öffentlich sind.
+- Stundenseite: In einer Stunde mit `tests:` und weiteren Blättern steht die Restzeit als „Test“ im Verlaufsplan statt als „Noch ohne Plan“.
+- `ab_nummern.py`: Ein Blatt mit eigener Bezeichnung (z. B. `ab: Test A`), das in keiner Stunde steht, ist kein Fehler mehr. Es braucht keine Nummer.
+  Blätter werden dadurch nicht neu exportiert.
+
 ## 0.25.0 (27.12.2026)
 - Testgenerator in der öffentlichen Fassung (Lehrkraft 27.12.2026), Schalter `testgenerator: true` in der Freigabeliste, Standard aus.
   Öffentlich sind nur der Komplettumfang (Materialdatei mit allen Aufgaben und allen Lösungen), die Instruktion und Seiten, die eine eingefügte

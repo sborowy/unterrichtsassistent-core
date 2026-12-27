@@ -42,7 +42,7 @@ class Freigabe:
     pfad: Path
     kopf: str = ""                       # Zeile rechts in der Kopfleiste (statt Schule · Fachschaft)
     titel: str = "Unterrichtsassistent"
-    blaetter: list[str] = field(default_factory=list)            # Muster (fnmatch) relativ zum Repo
+    blaetter: list[str] = field(default_factory=list)            # Muster (fnmatch) relativ zum Repo; „!…“ schließt aus
     unterrichtsvorhaben: list[str] = field(default_factory=list)
     stunden: list[str] = field(default_factory=list)
     kernlehrplan: bool = False           # Kompetenzerwartungen im KLP-Wortlaut auf den Stufenseiten
@@ -56,7 +56,9 @@ class Freigabe:
 
     def erlaubt(self, art: str, pfad: Path | str) -> bool:
         rel = Path(pfad).resolve().relative_to(ROOT).as_posix() if Path(pfad).is_absolute() else str(pfad)
-        return any(fnmatch.fnmatchcase(rel, m) for m in getattr(self, art))
+        muster = getattr(self, art)
+        return any(fnmatch.fnmatchcase(rel, m) for m in muster if not m.startswith("!")) \
+            and not any(fnmatch.fnmatchcase(rel, m[1:]) for m in muster if m.startswith("!"))
 
 
 def lade(pfad: Path = FREIGABE) -> Freigabe:
@@ -89,7 +91,7 @@ def pruefe_freigabe(f: Freigabe) -> list[str]:
             fehler.append(f"seiten.{art}: {rel} enthält noch Platzhalter „{AUSFUELLEN} …]“")
     for art in ("blaetter", "unterrichtsvorhaben", "stunden"):
         for m in getattr(f, art):
-            if not any(fnmatch.fnmatchcase(p.relative_to(ROOT).as_posix(), m) for p in ROOT.glob("**/*.md")
+            if not any(fnmatch.fnmatchcase(p.relative_to(ROOT).as_posix(), m.removeprefix("!")) for p in ROOT.glob("**/*.md")
                        if not p.relative_to(ROOT).as_posix().startswith(("export/", "node_modules/"))):
                 fehler.append(f"{art}: Muster „{m}“ trifft keine Datei")
     return fehler
