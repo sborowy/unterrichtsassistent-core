@@ -35,6 +35,7 @@ PRUEFUNGEN = [
     ["tools/lernszenario.py", "--pruefe"],
     ["tools/ab_nummern.py", "--pruefe"],
     ["tools/folien.py", "--pruefe"],
+    ["tools/testgenerator.py", "--pruefe"],
 ]
 
 fehler = []

@@ -1,5 +1,12 @@
 # Änderungen am Kern
 
+## 0.24.0 (27.12.2026)
+- Testgenerator (`tools/testgenerator.py`, `docs/datenformate.md`, Abschnitt 19): je Teststelle aus `testgenerator/teststellen.yaml` eine Seite der internen
+  Website, die per Knopf einen neuen Test mit Gruppe A, Gruppe B und Lösung aus dem Aufgabenpool zusammenstellt, ohne KI und ohne Server. Dazu
+  Materialdatei und Instruktion für einen KI-Assistenten; dessen Auswahl (`TESTCODE …`) setzt die Seite. Nie öffentlich.
+- Stundenseite: Test und Lösung aus dem Pool auch als PDF, Link auf den Testgenerator. Seite „Prüfungen“: Liste der Generatorseiten.
+- Einschalten: einmal `python3 -m unterrichtsassistent einrichten`, `testgenerator/teststellen.yaml` anlegen. Blätter werden dadurch nicht neu exportiert.
+
 ## 0.23.0 (27.12.2026)
 - Teststunden: Feld `tests:` in der Stundendatei nennt je Gruppe den Bauplan des Tests aus dem Aufgabenpool. Die interne Website verlinkt unter
   „Material“ Test und Lösung im Klausur-Viewer, die öffentliche Fassung nie. Die Stunde gilt damit als „Planung in Arbeit“.

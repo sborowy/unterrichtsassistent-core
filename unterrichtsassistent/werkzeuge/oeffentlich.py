@@ -10,7 +10,7 @@ Nach dem Bau prüft `pruefe_ausgabe()` jede erzeugte Datei (HTML, JS, CSS, JSON,
 - Namen und Kürzel aller Personen aus herkunft/personen.yaml (außer `erlaubte_personen`),
 - interne Herkunftsverweise `<sammlung>/<id>` (herkunft/*.yaml),
 - die Wörter aus `verboten` (z. B. Schulname, Ort),
-- Ordner und Dateien, die nie öffentlich sind (`klausuren/`, Kursdaten mit Inhalt).
+- Ordner und Dateien, die nie öffentlich sind (`klausuren/`, `testgenerator/`, Kursdaten mit Inhalt).
 Ein Treffer bricht den Bau ab (kein stilles Weglassen). Deterministisch, ohne KI.
 
 Aufruf als Prüfung einer fertigen Ausgabe:  python3 tools/oeffentlich.py [export/site-oeffentlich]
@@ -34,7 +34,7 @@ from pfade import KERN, ROOT  # noqa: E402,F401  KERN = Paket, ROOT = Fach-Repo
 FREIGABE = ROOT / "veroeffentlichung" / "oeffentlich.yaml"
 AUSFUELLEN = "[AUSFÜLLEN"          # Platzhalter in Impressum und Datenschutzerklärung: Bau bricht ab
 TEXT_ENDUNGEN = {".html", ".js", ".css", ".json", ".svg", ".txt", ".md", ".xml"}
-NIE_OEFFENTLICH = ("klausuren/", "pool/", "kurse/", "herkunft/")
+NIE_OEFFENTLICH = ("klausuren/", "testgenerator/", "pool/", "kurse/", "herkunft/")
 
 
 @dataclass

@@ -62,6 +62,7 @@ import medien_todos
 import oeffentlich as oeff
 import pdf_kurzlinks
 import stundenstatus
+import testgenerator  # noqa: E402
 import verlaufsplan
 
 from pfade import KERN, ROOT  # noqa: E402,F401  KERN = Paket, ROOT = Fach-Repo
@@ -211,9 +212,14 @@ def verlaufsplan_der_stunde(std: "Stunde", mehrfach: tuple = ()) -> dict:
 
 
 def test_links(bauplan: str) -> dict[str, str]:
-    """Seiten des Klausur-Viewers zu einem Bauplan (klausur_viewer.baue): {schueler, loesung}, relativ zur Website-Wurzel."""
-    name = klausur_viewer.name_von(bauplan)
-    return {f: f"{klausur_viewer.ORDNER}/{name}{dokumente.FASSUNGEN[f][0]}.html" for f in ("schueler", "loesung")}
+    """Seiten des Klausur-Viewers zu einem Bauplan (klausur_viewer.baue): {schueler, loesung} und die PDFs dazu {schueler_pdf, loesung_pdf},
+    relativ zur Website-Wurzel; generator: Seite des Testgenerators dieser Teststelle oder ""."""
+    name, erg = klausur_viewer.name_von(bauplan), {}
+    for f in ("schueler", "loesung"):
+        datei = name + dokumente.FASSUNGEN[f][0]
+        erg[f], erg[f"{f}_pdf"] = f"{klausur_viewer.ORDNER}/{datei}.html", f"{klausur_viewer.ORDNER}/pdf/{datei}.pdf"
+    nr = testgenerator.stelle_zu(bauplan)
+    return {**erg, "generator": f"{testgenerator.ORDNER}/{nr}.html" if nr else ""}
 
 
 def ke_in_anderen_uvs(st: Stufe) -> None:
@@ -760,12 +766,18 @@ def baue_interne_teile(env, stufen, out: Path, mit_klausuren: bool, mit_material
     ordner = out / klausur_viewer.ORDNER
     if ordner.exists():
         shutil.rmtree(ordner)
-    klausur_links = {}
+    klausur_links, generatoren = {}, []
     if mit_klausuren:
         klausur_links = baue_klausuren(env, ordner)
         print(f"OK: Viewer für {len(klausur_links)} Klausuren in {klausur_viewer.ORDNER}/")
+        try:
+            generatoren = testgenerator.baue(out / testgenerator.ORDNER)
+        except testgenerator.GeneratorFehler as e:
+            sys.exit(f"FEHLER Testgenerator: {e}")
+        print(f"OK: Testgenerator für {len(generatoren)} Tests in {testgenerator.ORDNER}/")
     html = env.get_template("pruefungen.html").render(stufen=stufen, seite="pruefungen", zips={},
-                                                      pruefungen=pruefungen_uebersicht(stufen, klausur_links))
+                                                      pruefungen=pruefungen_uebersicht(stufen, klausur_links),
+                                                      generatoren=generatoren)
     (out / "seiten" / "pruefungen.html").write_text(html, encoding="utf-8")
     print(f"OK: {pdf_kurzlinks.seiten(out, out)} Kurzlinks für PDFs (<code>/)")
     teile = lernende.baue(stufen, out, mit_material)
