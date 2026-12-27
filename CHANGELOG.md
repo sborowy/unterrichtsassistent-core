@@ -1,6 +1,6 @@
 # Änderungen am Kern
 
-## 0.20.0 (noch nicht veröffentlicht)
+## 0.20.0 (27.12.2026)
 - Kurzlink für jede PDF (`tools/pdf_kurzlinks.py`): je Fassung jedes Arbeitsblatts, Ü-Blatts und jeder Klausur ein fester Code in
   `veroeffentlichung/kurzlinks_pdf.yaml`; `<code>/` leitet zur PDF derselben Website weiter. Im Kopf des Dokument-Viewers kopiert „Kurzlink
   kopieren“ Kennung und Titel als formatierten Link, auch über http (VM). Ohne die Datei ändert sich nichts; einschalten: einmal
@@ -8,7 +8,7 @@
   Blätter werden dadurch nicht neu exportiert.
 - Viewer: In schmalen Desktop-Fenstern (bis 1250 px) behält der Titel seinen Platz (Seitenzahl ausgeblendet, „Teilen“ nur als Symbol).
 
-## 0.19.0 (noch nicht veröffentlicht)
+## 0.19.0 (27.12.2026)
 Ursachen aus dem Schülertest (2766 Befunde) statt Nachbesserung einzelner Blätter:
 - Schreibfelder: `::: karo` ohne `zeilen=` bekommt seine Höhe aus der Lösung derselben Aufgabe (3 Karozeilen je getippter Zeile, mindestens 3
   Zeilen; Brüche, Listen und Tabellen zählen mit, ein „**Erwartungshorizont**“ hinter der Musterantwort nicht). `zeilen=` bleibt für Zeichnungen und Felder ohne Lösung. `tools/pruefe_schreibraum.py`
