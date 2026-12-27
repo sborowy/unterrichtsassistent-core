@@ -1,0 +1,346 @@
+{#- Testgenerator je Teststelle (tools/testgenerator.py, docs/datenformate.md Abschnitt 19): stellt im Browser Tests aus fertig gesetzten
+    Pool-Aufgaben zusammen. Eigenständige Seite ohne fremde Server; D = Daten der Teststelle, satz_js = Karo-Rechnung aus html2pdf.cjs. -#}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Testgenerator {{ d.nr }}: {{ d.titel }}</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light;--akzent:#002060;--blau:#0070C0;--rand:#C3CBD6;--grau:#4A5565;--flaeche:#EEF1F5}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--flaeche);color:#14202E;font:16px/1.45 Arial,"Liberation Sans",Helvetica,sans-serif}
+.kopf{background:var(--akzent);color:#fff;padding:14px max(20px,env(safe-area-inset-left,0px)) 16px}
+.kopf a{color:#fff}
+.kopf p{margin:0;font-size:15px}
+h1{font-size:25px;line-height:1.2;margin:2px 0 4px;text-wrap:balance}
+h2{font-size:18px;line-height:1.25;margin:0 0 8px}
+p{margin:0 0 10px}
+.raster{display:grid;grid-template-columns:minmax(330px,430px) minmax(0,1fr);gap:20px;padding:20px;max-width:1420px;margin:0 auto;align-items:start}
+.karte{background:#fff;border:1px solid var(--rand);border-radius:8px;padding:16px;margin:0 0 16px}
+button,.knopf,select,textarea{font:inherit;color:inherit}
+button,.knopf{display:inline-block;cursor:pointer;background:#fff;border:1px solid var(--akzent);border-radius:6px;padding:9px 14px;min-height:44px;color:var(--akzent);text-decoration:none;text-align:center}
+button:hover,.knopf:hover{background:#E8EEF7}
+.haupt{background:var(--akzent);color:#fff;font-weight:700}.haupt:hover{background:#0B3480}
+.breit{display:block;width:100%}
+:is(button,.knopf,select,textarea,summary,a):focus-visible{outline:3px solid var(--blau);outline-offset:2px}
+.wahl{display:flex;border:1px solid var(--akzent);border-radius:6px;overflow:hidden}
+.wahl button{flex:1;border:0;border-radius:0;padding:9px 10px}
+.wahl button[aria-pressed=true]{background:var(--akzent);color:#fff;font-weight:700}
+.leiste{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px}
+.leiste .wahl{flex:0 1 230px}
+.leiste .haupt{margin-left:auto}
+ol.liste{list-style:none;margin:12px 0 0;padding:0}
+.liste li{padding:9px 0;border-top:1px solid #DDE2E9}
+.liste label{display:flex;justify-content:space-between;gap:10px;font-weight:700;margin:0 0 4px}
+.liste label span:last-child{font-weight:400;color:var(--grau);white-space:nowrap}
+select,textarea{width:100%;border:1px solid var(--rand);border-radius:6px;background:#fff;padding:8px;min-height:42px}
+textarea{resize:vertical;line-height:1.4}
+.summe{font-weight:700;margin:12px 0 4px;font-variant-numeric:tabular-nums}
+.klein{font-size:14.5px;color:var(--grau)}
+.warnung{color:#8A2B0E}
+.warnung:empty,.meldung:empty{display:none}
+.reihe{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.rahmen{overflow:hidden}
+iframe{display:block;width:100%;height:1200px;transform-origin:0 0;border:1px solid var(--rand);border-radius:8px;background:#fff}
+summary{cursor:pointer;font-weight:700;padding:8px 0;min-height:42px}
+details ol{padding-left:22px;margin:4px 0 10px}details li{margin:0 0 8px}
+@media(max-width:900px){.raster{grid-template-columns:minmax(0,1fr);padding:14px}.leiste .haupt{margin-left:0}
+.raster{display:flex;flex-direction:column;gap:0;align-items:stretch}.raster>div:first-child{display:contents}#assistent,#wieder{order:2}.raster>div:last-child{margin-bottom:16px}}
+</style>
+</head>
+<body>
+<header class="kopf">
+<p>{% if zurueck %}<a href="../index.html">Unterrichtsassistent {{ fach }}</a> · {% endif %}<a href="index.html">Testgenerator</a></p>
+<h1>Test {{ d.nr }}: {{ d.titel }}</h1>
+<p>Klasse {{ d.klasse }}, {{ d.uv }}. {{ d.be|int }} BE, {{ d.min }} Minuten. Für Lehrkräfte.</p>
+</header>
+<main class="raster">
+<div>
+<section class="karte"{% if oeffentlich %} hidden{% endif %}>
+<button type="button" class="haupt breit" id="neu">Neuen Test erstellen</button>
+<p class="klein" id="umfang" style="margin-top:8px"></p>
+<div class="wahl" role="group" aria-label="Gruppe"><button type="button" data-gruppe="A">Gruppe A</button><button type="button" data-gruppe="B">Gruppe B</button></div>
+<ol class="liste" id="liste"></ol>
+<label class="klein" for="dazu">Aufgabe hinzufügen</label>
+<select id="dazu"></select>
+<p class="summe" id="summe" aria-live="polite"></p>
+<p class="klein" id="afb"></p>
+<p class="klein warnung" id="warnung"></p>
+</section>
+<section class="karte" id="assistent">
+{% if oeffentlich %}
+<h2>Auswahl einfügen</h2>
+<div class="wahl" role="group" aria-label="Gruppe" style="margin-bottom:12px"><button type="button" data-gruppe="A">Gruppe A</button><button type="button" data-gruppe="B">Gruppe B</button></div>
+<label class="klein" for="auswahl">Zeile mit TESTCODE aus der Antwort des Assistenten</label>
+<textarea id="auswahl" rows="4" placeholder="TESTCODE {{ d.nr }} | A: … | B: …"></textarea>
+<div class="reihe"><button type="button" id="uebernehmen">Auswahl übernehmen</button><a class="knopf" href="index.html">Assistenten einrichten</a></div>
+<p class="klein meldung" id="meldung" role="status"></p>
+{% else %}
+<h2>Mit {{ assistent.plattform or "einem KI-Assistenten" }} zusammenstellen</h2>
+<p>Der Assistent wählt nach deinen Wünschen aus, diese Seite setzt den Test.</p>
+<label class="klein" for="auftrag">1. Auftrag anpassen und kopieren</label>
+<textarea id="auftrag" rows="4">Stelle mir für Test {{ d.nr }} „{{ d.titel }}“ (Klasse {{ d.klasse }}) einen Test für Gruppe A und Gruppe B zusammen. Schwerpunkt oder Wünsche: keine.</textarea>
+<div class="reihe"><button type="button" data-kopie="auftrag">Auftrag kopieren</button>
+{% if assistent.url %}<a class="knopf" href="{{ assistent.url }}" target="_blank" rel="noopener">Assistenten öffnen</a>
+{% elif assistent.start %}<a class="knopf" href="{{ assistent.start }}" target="_blank" rel="noopener">{{ assistent.plattform }} öffnen</a>{% endif %}</div>
+<label class="klein" for="auswahl">2. Auswahl einfügen: Zeile mit TESTCODE aus der Antwort</label>
+<textarea id="auswahl" rows="3" placeholder="TESTCODE {{ d.nr }} | A: … | B: …"></textarea>
+<div class="reihe"><button type="button" id="uebernehmen">Auswahl übernehmen</button></div>
+<p class="klein meldung" id="meldung" role="status"></p>
+<details{% if not assistent.url %} open{% endif %}><summary>Assistenten einmalig einrichten</summary>
+<ol>
+<li>Materialdatei herunterladen und im Assistenten als Hintergrundwissen hochladen.</li>
+<li>Instruktion kopieren und im Assistenten einfügen.</li>
+<li>Den Assistenten nur für Lehrkräfte freigeben, nicht als Lernszenario: Er kennt alle Lösungen.</li>
+</ol>
+<div class="reihe"><a class="knopf" href="{{ material }}" download>Materialdatei ({{ material_kb }} KB)</a><button type="button" data-kopie="instruktion">Instruktion kopieren</button></div>
+<p class="klein">Beides gilt für alle Tests dieser Reihe. Instruktion: {{ "{:,}".format(instruktion|length).replace(",", ".") }} von {{ "{:,}".format(assistent.zeichen_max or 50000).replace(",", ".") }} Zeichen.</p>
+</details>
+<textarea id="instruktion" hidden readonly>{{ instruktion }}</textarea>
+{% endif %}
+</section>
+<section class="karte" id="wieder">
+<h2>Diesen Test wiederfinden</h2>
+<p class="klein">Die Zeile kannst du aufheben und später oben einfügen.</p>
+<textarea id="code" rows="4" readonly></textarea>
+<div class="reihe"><button type="button" data-kopie="code">Zeile kopieren</button></div>
+</section>
+</div>
+<div>
+<div class="leiste">
+<div class="wahl" role="group" aria-label="Fassung"><button type="button" data-fassung="schueler">Test</button><button type="button" data-fassung="loesung">Lösung</button></div>
+<button type="button" class="haupt" id="drucken">Drucken oder als PDF sichern</button>
+</div>
+<p class="klein">Im Druckdialog A4 wählen und „Kopf- und Fußzeilen“ ausschalten.</p>
+<div class="rahmen"><iframe id="blatt" title="Vorschau des Tests"></iframe></div>
+</div>
+</main>
+<script>
+const D = {{ daten|safe }};
+const SATZ = {{ satz_js|tojson }};
+</script>
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id), alle = Object.keys(D.aufgaben), AFB = ["I", "II", "III"];
+const zahl = x => String(Math.round(x * 10) / 10).replace(".", ",");
+const text = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const summe = (ids, feld) => ids.reduce((s, i) => s + D.aufgaben[i][feld], 0);
+const afb = ids => { const e = {}; for (const i of ids) for (const [k, v] of Object.entries(D.aufgaben[i].afb)) e[k] = (e[k] || 0) + v; return e; };
+const vergleich = (a, b) => D.aufgaben[a].rang - D.aufgaben[b].rang || (a < b ? -1 : a > b ? 1 : 0);
+const mischen = l => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+const stand = { gruppen: { A: [], B: [] }, gruppe: "A", fassung: "schueler" };
+const schluessel = ids => [...ids].sort().join(",");
+
+// ---- Auswahl: alle Zusammenstellungen mit genauer Punktzahl, passenden AFB (höchstens 10 Prozentpunkte daneben) und Zeit;
+// höchstens eine Aufgabe je Familie, höchstens ein Thema der Vorlage darf fehlen (wenn eine andere Aufgabe es ersetzt)
+// Öffentliche Fassung: keine Vorschläge und keine fertigen Tests, nur die eingefügte Auswahl
+const OEFFENTLICH = !!D.oeffentlich, ZEIT_MAX = Math.max(D.min + 2, summe(D.vorgaben[0] || [], "min")), HOECHSTENS = 20000;
+const MOEGLICH = (() => {
+  const fam = Object.keys(D.familien), erg = [];
+  const passt = ids => {
+    const e = afb(ids), fs = new Set(ids.map(i => D.aufgaben[i].familie));
+    return AFB.every(k => Math.abs((e[k] || 0) / D.be * 100 - (D.ziel[k] || 0)) <= 10.5) && D.kern.filter(f => !fs.has(f)).length <= 1;
+  };
+  const suche = (n, ids, be, min) => {
+    if (erg.length >= HOECHSTENS || be > D.be || min > ZEIT_MAX) return;
+    if (n === fam.length) { if (be === D.be && passt(ids)) erg.push(ids); return; }
+    for (const i of D.familien[fam[n]]) suche(n + 1, [...ids, i], be + D.aufgaben[i].be, min + D.aufgaben[i].min);
+    suche(n + 1, ids, be, min);
+  };
+  if (!OEFFENTLICH) suche(0, [], 0, 0);
+  return erg;
+})();
+const gezeigt = new Set();
+// Gruppe B: gleich gebaut, also je Familie eine andere Fassung mit denselben Punkten, wenn es eine gibt
+const gegenstueck = ids => ids.map(i => mischen(D.familien[D.aufgaben[i].familie].filter(x => x !== i && D.aufgaben[x].be === D.aufgaben[i].be))[0] || i);
+function neuerTest() {
+  let frei = MOEGLICH.filter(m => !gezeigt.has(schluessel(m)));
+  if (!frei.length) { gezeigt.clear(); frei = MOEGLICH; }
+  const a = frei[Math.floor(Math.random() * frei.length)] || D.vorgaben[0];
+  stand.gruppen = { A: a, B: gegenstueck(a) };
+  gezeigt.add(schluessel(stand.gruppen.A)); gezeigt.add(schluessel(stand.gruppen.B));
+  $("meldung").textContent = "";
+  zeige();
+}
+
+// ---- Blatt: gesetzte Teile zusammenfügen, Aufbau wie klausur_bauen.py
+const testcode = () => "TESTCODE " + D.nr + ["A", "B"].filter(g => stand.gruppen[g].length).map(g => " | " + g + ": " + reihenfolge(stand.gruppen[g]).join(", ")).join("");
+const abschnitte = ids => D.abschnitte.map((uv, n) => ids.filter(i => D.abschnitte.findIndex(u => D.aufgaben[i].uv.includes(u)) === n).sort(vergleich)).filter(l => l.length);
+const reihenfolge = ids => abschnitte(ids).flat();
+const tabelle = (kopf, zeilen, breiten) => "<table>\n" + (breiten ? "<colgroup>\n" + breiten.map(b => `<col style="width: ${b}%" />`).join("\n") + "\n</colgroup>\n" : "") +
+  '<thead>\n<tr class="header">\n' + kopf.map(k => `<th>${k}</th>`).join("\n") + "\n</tr>\n</thead>\n<tbody>\n" +
+  zeilen.map((z, n) => `<tr class="${n % 2 ? "even" : "odd"}">\n` + z.map(x => `<td>${text(x)}</td>`).join("\n") + "\n</tr>").join("\n") + "\n</tbody>\n</table>";
+const teil = (titel, inhalt) => `<section class="loesung">\n<h2>${titel}</h2>\n${inhalt}\n</section>\n`;
+function anhang(ids) {
+  const be = summe(ids, "be"), e = afb(ids), ke = new Map();
+  ids.forEach((i, n) => D.aufgaben[i].ke.forEach(k => ke.set(k, [...(ke.get(k) || []), n + 1])));
+  const ab = p => zahl(Math.ceil(Math.round(p * be * 1000) / 100000));
+  let h = teil("Übersicht der Aufgaben", tabelle(["Nr.", "Aufgabe (ID)", "UV", "AFB", "Operatoren", "BE", "Status"], ids.map((i, n) => {
+    const a = D.aufgaben[i];
+    return [n + 1, `${a.thema} (${i})`, a.uv.join(", "), Object.entries(a.afb).map(([k, v]) => `${k} ${zahl(v)}`).join(", "), a.operatoren.join(", "), zahl(a.be), a.status];
+  }), [7, 33, 11, 11, 19, 4, 11]));
+  h += teil("Kompetenzerwartungen", tabelle(["Kompetenzerwartung (KLP, Wortlaut)", "Aufgaben"], [...ke].map(([k, n]) => [k, n.join(", ")]), [89, 10]));
+  h += teil("Anforderungsbereiche", tabelle(["AFB", "BE", "Anteil", "Vorgabe"], AFB.map(k => [k, zahl(e[k] || 0), Math.round((e[k] || 0) / be * 100) + " %", (D.ziel[k] || 0) + " %"])));
+  if (D.noten.length) {
+    const letzte = D.noten[D.noten.length - 1];
+    h += teil("Notenschlüssel", `<p>${text(D.notenhinweis ? D.notenhinweis + ". " : "")}Grenzen in Punkten (BE) für ${zahl(be)} Punkte, auf ganze Punkte aufgerundet.</p>\n` +
+      tabelle(["Note", "ab BE", "ab Prozent"], [...D.noten.map(([n, p]) => [n, ab(p), zahl(p) + " %"]), [letzte[0] + 1, "unter " + ab(letzte[1]), "unter " + zahl(letzte[1]) + " %"]]));
+  }
+  return h;
+}
+function blatt(gruppe, fassung) {
+  const S = D.satz[fassung], ids = reihenfolge(stand.gruppen[gruppe]), be = summe(ids, "be");
+  const min = be === D.be ? D.min : summe(ids, "min"), mat = new Map();
+  let nr = 1, abb = 0, h = S.kopf.replaceAll("⟦BE⟧", zahl(be)).replaceAll("⟦MIN⟧", min).replaceAll("⟦GRUPPE⟧", gruppe);
+  if (fassung === "loesung") {
+    const entwurf = ids.filter(i => D.aufgaben[i].status.startsWith("Entwurf"));
+    const info = '<div class="loesung">\n<p><strong>Erwartungshorizont und Hinweise für die Lehrkraft.</strong> Zusammengestellt mit dem Testgenerator: ' +
+      `<code>TESTCODE ${D.nr} | ${gruppe}: ${ids.join(", ")}</code>. Die BE je Teilleistung stehen in den Tabellen unter jeder Aufgabe.</p>\n` +
+      (entwurf.length ? `<ul>\n<li>Aufgaben mit Status „Entwurf“ (fachlich noch nicht geprüft): ${entwurf.join(", ")}</li>\n</ul>\n` : "") + "</div>\n";
+    h = h.replace(/(<div class="testkopf">[\s\S]*?<\/table>\s*<\/div>\n)/, (_, a) => a + info);
+  }
+  for (const l of abschnitte(ids)) {
+    let m = "";
+    for (const i of l) for (const x of D.aufgaben[i].material) if (!mat.has(x)) {
+      mat.set(x, mat.size + 1);
+      m += S.teile["m:" + x] + "\n";
+    }
+    h += m + `<div class="aufgaben">\n<ol${nr > 1 ? ` start="${nr}"` : ""} type="1">\n` + l.map(i => S.teile["a:" + i]).join("\n") + "\n</ol>\n</div>\n";
+    nr += l.length;
+  }
+  // Platzhalter M9001 …, Abbildung 9001 … in der Reihenfolge ihres Auftretens nummerieren
+  D.materialien.forEach((x, n) => { if (mat.has(x)) h = h.replace(new RegExp("([Mm])" + ({{ 9000 }} + n + 1) + "(?!\\d)", "g"), (_, b) => b + mat.get(x)); });
+  const abbs = new Map();
+  h = h.replace(/Abbildung(\s+)9(\d{3})(?!\d)/g, (_, l, n) => { if (!abbs.has(n)) abbs.set(n, ++abb); return "Abbildung" + l + abbs.get(n); });
+  if (fassung === "loesung") h += anhang(ids);
+  return h.replace(/<title>[^<]*<\/title>/, `<title>Test ${D.nr} Gruppe ${gruppe}${fassung === "loesung" ? " Lösung" : ""}</title>`) + "</body>\n</html>\n";
+}
+// Karofelder bis zum Seitenende verlängern wie beim PDF-Export: Seiten unsichtbar mit den Druckregeln nachbilden, dann die Felder setzen
+function gesetzt(html) {
+  return new Promise(fertig => {
+    const f = document.createElement("iframe");
+    f.style.cssText = "position:absolute;left:-9999px;top:0;width:794px;height:1123px;visibility:hidden";
+    f.setAttribute("aria-hidden", "true"); f.tabIndex = -1;
+    f.onload = () => {
+      let plan = [];
+      try { plan = f.contentWindow.karoPlan(); } catch (e) { console.warn("Karofelder nicht verlängert:", e); }
+      f.remove();
+      fertig(plan.length ? html.replace("</body>", `<script>${SATZ.slice(SATZ.indexOf("function verlaengern("))};verlaengern(${JSON.stringify(plan)});<\/script></body>`) : html);
+    };
+    f.srcdoc = html.replace(/@media screen/g, "@media speech").replace("</head>", `<script>${SATZ}
+function karoPlan(){const m={MM,SEITE_INNEN,ERSTE_SEITE_PLUS,RESERVE,DEHNEN,DEHNEN_MIN,STAUCHEN,LETZTE_SEITE_MIN,LEER_MAX,TEIL_MIN,ABSTAND_MIN};hilfen(m);return messen(m);}<\/script></head>`);
+    document.body.appendChild(f);
+  });
+}
+
+// ---- Anzeige
+let lauf = 0;
+async function vorschau() {
+  const n = ++lauf, html = await gesetzt(blatt(stand.gruppe, stand.fassung));
+  if (n !== lauf) return;
+  stand.html = html;
+  const f = $("blatt");
+  f.onload = passeAn;
+  f.srcdoc = html;
+}
+// Auf schmalen Bildschirmen die ganze Seitenbreite (794 px = A4) verkleinert zeigen
+function passeAn() {
+  const f = $("blatt"), b = f.parentElement.clientWidth, m = Math.min(1, b / 794);
+  if (!f.contentDocument?.body) return;
+  f.style.width = m < 1 ? "794px" : "100%";
+  f.style.transform = m < 1 ? `scale(${m})` : "";
+  f.style.height = "0"; const h = f.contentDocument.documentElement.scrollHeight + 24;
+  f.style.height = h + "px"; f.parentElement.style.height = h * m + "px";
+}
+addEventListener("resize", passeAn);
+function zeige() {
+  const ids = reihenfolge(stand.gruppen[stand.gruppe]), be = summe(ids, "be"), min = summe(ids, "min"), e = afb(ids);
+  document.querySelectorAll("[data-gruppe]").forEach(b => b.setAttribute("aria-pressed", b.dataset.gruppe === stand.gruppe));
+  document.querySelectorAll("[data-fassung]").forEach(b => b.setAttribute("aria-pressed", b.dataset.fassung === stand.fassung));
+  const punkte = i => zahl(D.aufgaben[i].be) + " BE", fassungen = i => D.familien[D.aufgaben[i].familie];
+  const name = i => { const m = /-([a-z])$/.exec(i); return (m && fassungen(i).length > 1 ? "Fassung " + m[1] : "einzige Fassung"); };
+  const liste = $("liste"); liste.textContent = "";
+  ids.forEach((i, n) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<label for="a${n}"><span>${n + 1}. ${text(D.aufgaben[i].thema)}</span><span>${punkte(i)}</span></label><select id="a${n}"></select>`;
+    const s = li.querySelector("select");
+    fassungen(i).forEach(x => s.add(new Option(`${name(x)} (${punkte(x)})`, x, false, x === i)));
+    s.add(new Option("weglassen", ""));
+    s.onchange = () => { stand.gruppen[stand.gruppe] = ids.map(x => (x === i ? s.value : x)).filter(Boolean); zeige(); const z = $("a" + n) || $("dazu"); z.focus(); };
+    liste.appendChild(li);
+  });
+  const dazu = $("dazu"), belegt = new Set(ids.map(i => D.aufgaben[i].familie));
+  dazu.textContent = ""; dazu.add(new Option("Aufgabe wählen …", ""));
+  alle.filter(i => !belegt.has(D.aufgaben[i].familie)).forEach(i => dazu.add(new Option(`${D.aufgaben[i].thema}, ${name(i)} (${punkte(i)})`, i)));
+  dazu.disabled = dazu.options.length < 2;
+  $("summe").textContent = `${zahl(be)} BE, etwa ${min} Minuten`;
+  $("afb").textContent = "Anforderungsbereiche: " + AFB.filter(k => e[k] || D.ziel[k]).map(k => `${k} ${be ? Math.round((e[k] || 0) / be * 100) : 0} % (Vorgabe ${D.ziel[k] || 0} %)`).join(", ");
+  const w = [];
+  if (be !== D.be) w.push(`Vorgesehen sind ${zahl(D.be)} BE. Punkte, Zeit und Notenschlüssel im Test sind angepasst.`);
+  const a = stand.gruppen.A, b = stand.gruppen.B;
+  if (a.length && b.length && summe(a, "be") !== summe(b, "be")) w.push("Gruppe A und Gruppe B haben verschiedene Punktzahlen.");
+  if (!ids.length) w.push("Noch keine Aufgabe gewählt.");
+  $("warnung").textContent = w.join(" ");
+  $("code").value = testcode();
+  $("drucken").disabled = !ids.length;
+  try { history.replaceState(null, "", "#" + ["A", "B"].map(g => g + "=" + reihenfolge(stand.gruppen[g]).join(",")).join("&")); } catch (x) { /* file:// */ }
+  vorschau();
+}
+
+// ---- Auswahl aus einer Antwort lesen: IDs nach „A:“ und „B:“; Aufzählungen, Umbrüche und Markdown dazwischen stören nicht
+function lies(t) {
+  const zeile = t.lastIndexOf("TESTCODE") >= 0 ? t.slice(t.lastIndexOf("TESTCODE")) : t, nr = /TESTCODE\W*(\d+-\d+)/.exec(zeile);
+  if (nr && nr[1] !== D.nr) return { fehler: `Diese Auswahl gehört zu Test ${nr[1]}. Öffne die Seite dieses Tests.` };
+  const teile = zeile.split(/(?:^|[\s|*`])(?:Gruppe\s+)?([AB])\s*\**\s*[:=]/), roh = { A: [], B: [] };
+  for (let i = 1; i < teile.length; i += 2) roh[teile[i]] = teile[i + 1].match(/[a-z0-9]+(?:-[a-z0-9]+)+/g) || [];
+  if (!roh.A.length && !roh.B.length) return { fehler: "Keine Auswahl gefunden. Kopiere die ganze Zeile, die mit TESTCODE beginnt." };
+  // Andere Wörter mit Bindestrich („gleich-gebaut“) sind keine Aufgaben: IDs beginnen wie die im Pool
+  const anfang = new Set(alle.map(i => i.split("-")[0])), fremd = [...new Set([...roh.A, ...roh.B])].filter(i => !D.aufgaben[i] && anfang.has(i.split("-")[0]));
+  if (fremd.length) return { fehler: `Diese Aufgaben gibt es in Test ${D.nr} nicht: ${fremd.join(", ")}. Bitte den Assistenten um eine Auswahl aus dem Katalog.` };
+  for (const g of ["A", "B"]) {
+    const l = roh[g] = [...new Set(roh[g])].filter(i => D.aufgaben[i]), f = l.map(i => D.aufgaben[i].familie), doppelt = l.find((i, n) => f.indexOf(f[n]) !== n);
+    if (doppelt) return { fehler: `Gruppe ${g} enthält zwei Fassungen derselben Aufgabe („${D.aufgaben[doppelt].thema}“).` };
+  }
+  return { gruppen: roh };
+}
+$("uebernehmen").onclick = () => {
+  const r = lies($("auswahl").value), m = $("meldung");
+  m.classList.toggle("warnung", !!r.fehler);
+  if (r.fehler) { m.textContent = r.fehler; return; }
+  stand.gruppen = r.gruppen; if (!r.gruppen[stand.gruppe].length) stand.gruppe = stand.gruppe === "A" ? "B" : "A";
+  m.textContent = "Übernommen. Der Test steht in der Vorschau.";
+  zeige();
+};
+$("neu").onclick = neuerTest;
+$("dazu").onchange = e => { if (e.target.value) { stand.gruppen[stand.gruppe] = [...stand.gruppen[stand.gruppe], e.target.value]; zeige(); } };
+document.querySelectorAll("[data-gruppe]").forEach(b => b.onclick = () => { stand.gruppe = b.dataset.gruppe; zeige(); });
+document.querySelectorAll("[data-fassung]").forEach(b => b.onclick = () => { stand.fassung = b.dataset.fassung; zeige(); });
+// Eigener Tab statt Druck aus dem Rahmen: Safari auf dem iPad druckt sonst die ganze Seite
+$("drucken").onclick = () => {
+  const w = window.open("", "_blank");
+  if (!w) { alert("Der Browser hat das neue Fenster blockiert. Bitte Pop-ups für diese Seite erlauben."); return; }
+  w.document.open(); w.document.write(stand.html); w.document.close();
+  setTimeout(() => { w.focus(); w.print(); }, 400);
+};
+document.querySelectorAll("[data-kopie]").forEach(b => b.onclick = async () => {
+  const q = $(b.dataset.kopie), alt = b.textContent;
+  let ok = true;
+  try { await navigator.clipboard.writeText(q.value); } catch (e) {        // ohne https (interne Website)
+    const h = q.hidden; q.hidden = false; q.select(); ok = document.execCommand("copy"); q.hidden = h; b.focus();
+  }
+  b.textContent = ok ? "Kopiert" : "Bitte von Hand kopieren"; setTimeout(() => { b.textContent = alt; }, 1800);
+});
+const anker = location.hash.slice(1), start = lies(decodeURIComponent(anker).replace("&", " | "));
+$("umfang").textContent = MOEGLICH.length > 1 ? `${MOEGLICH.length} verschiedene Zusammenstellungen aus ${alle.length} Aufgaben. Gruppe B ist gleich gebaut.` : `${alle.length} Aufgaben im Pool.`;
+window.TG = { D, stand, MOEGLICH, blatt, gesetzt, lies, zeige, neuerTest };
+if (start.gruppen) { stand.gruppen = start.gruppen; if (!start.gruppen.A.length) stand.gruppe = "B"; zeige(); }
+else if (!OEFFENTLICH) neuerTest();
+else { zeige(); $("meldung").textContent = anker ? start.fehler : "Füge die Zeile ein, dann erscheinen Test und Lösung."; }
+})();
+</script>
+</body>
+</html>

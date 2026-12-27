@@ -62,6 +62,7 @@ import medien_todos
 import oeffentlich as oeff
 import pdf_kurzlinks
 import stundenstatus
+import testgenerator  # noqa: E402
 import verlaufsplan
 
 from pfade import KERN, ROOT  # noqa: E402,F401  KERN = Paket, ROOT = Fach-Repo
@@ -211,9 +212,14 @@ def verlaufsplan_der_stunde(std: "Stunde", mehrfach: tuple = ()) -> dict:
 
 
 def test_links(bauplan: str) -> dict[str, str]:
-    """Seiten des Klausur-Viewers zu einem Bauplan (klausur_viewer.baue): {schueler, loesung}, relativ zur Website-Wurzel."""
-    name = klausur_viewer.name_von(bauplan)
-    return {f: f"{klausur_viewer.ORDNER}/{name}{dokumente.FASSUNGEN[f][0]}.html" for f in ("schueler", "loesung")}
+    """Seiten des Klausur-Viewers zu einem Bauplan (klausur_viewer.baue): {schueler, loesung} und die PDFs dazu {schueler_pdf, loesung_pdf},
+    relativ zur Website-Wurzel; generator: Seite des Testgenerators dieser Teststelle oder ""."""
+    name, erg = klausur_viewer.name_von(bauplan), {}
+    for f in ("schueler", "loesung"):
+        datei = name + dokumente.FASSUNGEN[f][0]
+        erg[f], erg[f"{f}_pdf"] = f"{klausur_viewer.ORDNER}/{datei}.html", f"{klausur_viewer.ORDNER}/pdf/{datei}.pdf"
+    nr = testgenerator.stelle_zu(bauplan)
+    return {**erg, "generator": f"{testgenerator.ORDNER}/{nr}.html" if nr else ""}
 
 
 def ke_in_anderen_uvs(st: Stufe) -> None:
@@ -603,7 +609,8 @@ def baue_seiten(env, stufen, ziel: Path, zips: set[str], freigabe: "oeff.Freigab
                 blaetter: list | None = None, mit_klausuren: bool = False) -> int:
     """Seitenbausteine seiten/<name>.html (Start, Stufen, UV, UStd., Kompaktwoche).
     zips: {UV-Seite: Dateiliste als JSON} für den Knopf „Alle Arbeitsblätter herunterladen“ (zip_listen).
-    mit_klausuren: Teststunden verlinken Test und Lösung im Klausur-Viewer; in der öffentlichen Fassung nie."""
+    mit_klausuren: Teststunden verlinken Test und Lösung im Klausur-Viewer; in der öffentlichen
+    Fassung nie, dort höchstens (`testgenerator: true` in der Freigabeliste) den Einstieg in den Testgenerator."""
     (ziel / "seiten").mkdir(parents=True, exist_ok=True)
     n = 0
 
@@ -614,7 +621,7 @@ def baue_seiten(env, stufen, ziel: Path, zips: set[str], freigabe: "oeff.Freigab
         n += 1
 
     pool = None if freigabe else pool_uebersicht()
-    schreibe("start", "index.html", pool=pool, medien=not freigabe)
+    schreibe("start", "index.html", pool=pool, medien=not freigabe, testpool=bool(freigabe and freigabe.testgenerator and mit_klausuren))
     if pool:
         schreibe("aufgabenpool", "aufgabenpool.html", pool=pool)
     for st in stufen:
@@ -627,7 +634,8 @@ def baue_seiten(env, stufen, ziel: Path, zips: set[str], freigabe: "oeff.Freigab
             schreibe(uv.seite[:-5], "uv.html", stufe=st, uv=uv)
             for std in uv.stunden:
                 schreibe(std.seite[:-5], "ustd.html", stufe=st, uv=uv, std=std,
-                        test_links=test_links if mit_klausuren and not freigabe else None)
+                        test_links=test_links if mit_klausuren and not freigabe else None,
+                        testpool=bool(freigabe and freigabe.testgenerator and mit_klausuren))
     if not freigabe or freigabe.kompaktwoche:
         schreibe("kompaktwoche", "kompaktwoche.html")
     if not freigabe:
@@ -754,18 +762,29 @@ def pruefungen_uebersicht(stufen, klausur_links: dict[str, str]) -> dict:
     return {"klausuren": klausuren, "tests": tests, "pool": bool(pool_uebersicht())}
 
 
+def baue_testgenerator(out: Path, oeffentlich: bool = False) -> list[dict]:
+    try:
+        erg = testgenerator.baue(out / testgenerator.ORDNER, oeffentlich=oeffentlich)
+    except testgenerator.GeneratorFehler as e:
+        sys.exit(f"FEHLER Testgenerator: {e}")
+    print(f"OK: Testgenerator für {len(erg)} Tests in {testgenerator.ORDNER}/")
+    return erg
+
+
 def baue_interne_teile(env, stufen, out: Path, mit_klausuren: bool, mit_material: bool = True) -> None:
     """Teile nur der internen Website: Klausur-Viewer (klausuren/), Seite „Prüfungen“ (Klausuren, Tests, Aufgabenpool),
     Seite „Für Lernende“ (tools/lernende.py) und index.html mit den Einträgen „Prüfungen“, „Für Lernende“ und „Medien freigeben“ (mit der Zahl der offenen Medien-Todos)."""
     ordner = out / klausur_viewer.ORDNER
     if ordner.exists():
         shutil.rmtree(ordner)
-    klausur_links = {}
+    klausur_links, generatoren = {}, []
     if mit_klausuren:
         klausur_links = baue_klausuren(env, ordner)
         print(f"OK: Viewer für {len(klausur_links)} Klausuren in {klausur_viewer.ORDNER}/")
+        generatoren = baue_testgenerator(out)
     html = env.get_template("pruefungen.html").render(stufen=stufen, seite="pruefungen", zips={},
-                                                      pruefungen=pruefungen_uebersicht(stufen, klausur_links))
+                                                      pruefungen=pruefungen_uebersicht(stufen, klausur_links),
+                                                      generatoren=generatoren)
     (out / "seiten" / "pruefungen.html").write_text(html, encoding="utf-8")
     print(f"OK: {pdf_kurzlinks.seiten(out, out)} Kurzlinks für PDFs (<code>/)")
     teile = lernende.baue(stufen, out, mit_material)
@@ -842,7 +861,8 @@ def main() -> int:
     schreibe_seiten_js(out)
     schreibe_daten(out, stufen, mit_prompts=not freigabe or freigabe.kompaktwoche)
     if freigabe:
-        shell = env.get_template("shell.html").render(stufen=stufen, seite="", aktiv={}, freigabe=freigabe)
+        testpool = freigabe.testgenerator and mit_klausuren and bool(baue_testgenerator(out, oeffentlich=True))
+        shell = env.get_template("shell.html").render(stufen=stufen, seite="", aktiv={}, freigabe=freigabe, testpool=testpool)
         (out / "index.html").write_text(shell, encoding="utf-8")
     else:
         baue_interne_teile(env, stufen, out, mit_klausuren, not args.ohne_material)

@@ -1,10 +1,33 @@
 # Änderungen am Kern
 
-## 0.24.0 (in Arbeit)
+## 0.27.0 (27.12.2026)
 - `pruefe_auftraege.py`: findet zusätzlich Beobachtungstabellen außerhalb von Aufgaben ohne Auftrag davor, „Ordne die Stoffe“ ohne „zu“ oder
   „nach“ und die Kopfzeile „Bearbeite die Aufgaben wie im Beispiel“ über mehreren Aufgaben (Ursachen aus der Leseprobe aller Blätter der Klasse 7).
 - Beobachtungstabellen unter „Beobachtung…“ gelten als eingeführt, wenn die Durchführung davor den Auftrag nennt.
 - Leseprobe: leere Felder in Ankreuztabellen erscheinen in jeder Spalte, Beschriftungen der Gerüste als Text, Lösungsbilder bleiben verborgen.
+- Einschalten: nichts nötig. Blätter werden dadurch nicht neu exportiert.
+
+## 0.26.0 (27.12.2026)
+- Freigabeliste: Muster mit „!“ am Anfang schließen Dateien wieder aus, z. B. `blaetter: ["blaetter/**", "!blaetter/*/Test_*.md"]`. Damit bleiben fertige Tests
+  intern, wenn ihre Aufgaben im Testpool öffentlich sind.
+- Stundenseite: In einer Stunde mit `tests:` und weiteren Blättern steht die Restzeit als „Test“ im Verlaufsplan statt als „Noch ohne Plan“.
+- `ab_nummern.py`: Ein Blatt mit eigener Bezeichnung (z. B. `ab: Test A`), das in keiner Stunde steht, ist kein Fehler mehr. Es braucht keine Nummer.
+  Blätter werden dadurch nicht neu exportiert.
+
+## 0.25.0 (27.12.2026)
+- Testgenerator in der öffentlichen Fassung (Lehrkraft 27.12.2026), Schalter `testgenerator: true` in der Freigabeliste, Standard aus.
+  Öffentlich sind nur der Komplettumfang (Materialdatei mit allen Aufgaben und allen Lösungen), die Instruktion und Seiten, die eine eingefügte
+  Auswahl (`TESTCODE …`) mit Lösung setzen. Vorschläge per Knopf, Aufgabenlisten der fertigen Tests und die Tests selbst bleiben intern; die
+  Schlussprüfung bricht sonst ab.
+- Neue Einstiegsseite `testgenerator/index.html` (auch intern): Assistenten einrichten, Themen, Feld für den TESTCODE. Links in der Navigation, auf der
+  Startseite und bei den Teststunden der öffentlichen Fassung. Blätter werden dadurch nicht neu exportiert.
+
+## 0.24.0 (27.12.2026)
+- Testgenerator (`tools/testgenerator.py`, `docs/datenformate.md`, Abschnitt 19): je Teststelle aus `testgenerator/teststellen.yaml` eine Seite der internen
+  Website, die per Knopf einen neuen Test mit Gruppe A, Gruppe B und Lösung aus dem Aufgabenpool zusammenstellt, ohne KI und ohne Server. Dazu
+  Materialdatei und Instruktion für einen KI-Assistenten; dessen Auswahl (`TESTCODE …`) setzt die Seite. Nie öffentlich.
+- Stundenseite: Test und Lösung aus dem Pool auch als PDF, Link auf den Testgenerator. Seite „Prüfungen“: Liste der Generatorseiten.
+- Einschalten: einmal `python3 -m unterrichtsassistent einrichten`, `testgenerator/teststellen.yaml` anlegen. Blätter werden dadurch nicht neu exportiert.
 
 ## 0.23.0 (27.12.2026)
 - Teststunden: Feld `tests:` in der Stundendatei nennt je Gruppe den Bauplan des Tests aus dem Aufgabenpool. Die interne Website verlinkt unter

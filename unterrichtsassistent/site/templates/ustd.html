@@ -20,8 +20,11 @@
   {% for b in std.blaetter %}{% set m = material_links(b) %}
   <li><a href="{{ m.dok }}" target="_blank" rel="noopener"{% if m.ab and m.ab != m.kennung %} title="{{ m.ab }} – {{ m.titel }}"{% endif %}>{% if m.kennung %}{{ m.kennung }} · {% endif %}{{ m.titel }}</a>{% if m.status_kurz %} <span class="status status-{{ m.status }}" title="{{ m.status_titel }}">{{ m.status_kurz }}</span>{% endif %}{% if m.uebung %} <span class="ue-link">· <a href="{{ m.uebung.dok }}" target="_blank" rel="noopener" title="{{ m.uebung.kennung }}: Aufgaben der individuellen Übung auf einem eigenen Blatt">{{ m.uebung.titel }}</a></span>{% endif %}</li>
   {% endfor %}
-  {% for t in std.tests %}<li>{% if test_links %}{% set l = test_links(t.bauplan) %}Test, {{ t.titel }}: <a href="{{ l.schueler }}" target="_blank" rel="noopener">Test</a> · <a href="{{ l.loesung }}" target="_blank" rel="noopener">Lösung</a>{% else %}Test, {{ t.titel }} <span class="klein">(Test und Lösung sind hier nicht abrufbar)</span>{% endif %}</li>
+  {% for t in std.tests %}<li>{% if test_links %}{% set l = test_links(t.bauplan) %}Test, {{ t.titel }}: <a href="{{ l.schueler }}" target="_blank" rel="noopener">Test</a> · <a href="{{ l.loesung }}" target="_blank" rel="noopener">Lösung</a> · PDF herunterladen: <a href="{{ l.schueler_pdf }}" download>Test</a>, <a href="{{ l.loesung_pdf }}" download>Lösung</a>{% else %}Test, {{ t.titel }} {% if not testpool %}<span class="klein">(Test und Lösung sind hier nicht abrufbar)</span>{% endif %}{% endif %}</li>
   {% endfor %}
+  {% if testpool and std.tests %}<li><a href="testgenerator/index.html" target="_blank" rel="noopener">Test mit Lösung zusammenstellen</a> (Testgenerator mit KI-Assistent)</li>{% endif %}
+  {% if test_links and std.tests %}{% set g = test_links(std.tests[0].bauplan).generator %}{% if g %}<li><a href="{{ g }}" target="_blank" rel="noopener">Neuen Test erstellen</a> (Testgenerator, auch mit KI-Assistent)</li>{% endif %}{% endif %}
+
   {% for b in std.blaetter %}{% set f = folien_link(b) %}{% if f %}{% set m = material_links(b) %}
   <li><a class="folien-link" href="{{ f.dok }}" target="_blank" rel="noopener" title="Folien für den Beamer, öffnet sich im selben Viewer wie die Blätter">{{ f.titel }} (PDF)</a>{% if std.blaetter|length > 1 %} zu {{ m.kennung or m.titel }}{% endif %}</li>
   {% endif %}{% endfor %}
@@ -42,7 +45,7 @@
   {% for p in blk.phasen %}{% for r in p.schritte %}<tr class="vplan-{{ p.name }}{% if r.abschnitt %} vplan-abschnitt{% endif %}{% if r.eingerueckt %} vplan-unter{% endif %}">{% if loop.first %}<td class="phase" rowspan="{{ p.schritte|length }}">{{ p.titel }}<br><span class="selbst">{{ p.zeit }} min{% if p.selbststaendig %}, davon {{ p.selbststaendig }} selbst.{% endif %}</span></td>{% endif %}{% if r.abschnitt %}<td class="zeit"></td><td class="schritt">{{ r.inhalt|mdi|safe }}</td>{% else %}<td class="zeit">{{ r.zeit }} min{% if r.selbststaendig and r.selbststaendig < r.zeit %}<br><span class="selbst" title="davon selbstständige Arbeit der Lernenden (allein, zu zweit oder in Gruppen)">davon {{ r.selbststaendig }} selbst.</span>{% elif r.selbststaendig %}<br><span class="selbst" title="selbstständige Arbeit der Lernenden (allein, zu zweit oder in Gruppen)">selbst.</span>{% endif %}</td><td class="schritt">{{ r.inhalt|mdi|safe }}</td>{% endif %}</tr>
   {% endfor %}{% endfor %}{% endfor %}
   {% set puf = [v.puffer, 5 * v.stunden]|min %}
-  {% if v.vollstaendig and v.puffer > puf %}<tr class="vplan-offen"><td class="phase">Noch ohne Plan</td><td class="zeit">{{ v.puffer - puf }} min</td><td>Teil der Stunde ohne Arbeitsblatt im Repo</td></tr>{% endif %}
+  {% if v.vollstaendig and v.puffer > puf %}<tr class="vplan-offen"><td class="phase">{{ "Test" if std.tests else "Noch ohne Plan" }}</td><td class="zeit">{{ v.puffer - puf }} min</td><td>{{ "Test aus dem Aufgabenpool: austeilen, schreiben, einsammeln" if std.tests else "Teil der Stunde ohne Arbeitsblatt im Repo" }}</td></tr>{% endif %}
   {% if v.vollstaendig and puf > 0 %}<tr class="vplan-puffer"><td class="phase">Puffer</td><td class="zeit">{{ puf }} min</td><td>Rückfragen, Verzögerungen, Organisatorisches</td></tr>{% endif %}
   </tbody>
 </table>

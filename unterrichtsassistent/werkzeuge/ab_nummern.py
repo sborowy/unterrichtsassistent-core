@@ -121,7 +121,7 @@ def _plan_roh(root_s: str, uv_rel: str) -> tuple:
             fehler.append(f"ID {i} doppelt: {', '.join(_rel(root, p) for p in ps)}")
     for o in {p.parent for p in reihe}:
         for p in sorted(o.glob("*.md")):
-            if p not in gesehen:
+            if p not in gesehen and not eigene_bezeichnung(p):      # „Test A“, „Ü 01“ … brauchen keine Nummer
                 fehler.append(f"{_rel(root, p)}: Blatt steht in keiner Stundendatei (`material:`), bekommt keine Nummer")
     return (tuple(stunden), tuple(reihe), tuple(fehler))
 

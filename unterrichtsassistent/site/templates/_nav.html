@@ -39,6 +39,10 @@
   {#- Seite „Prüfungen“ (nur interne Website): Klausuren aus den Bauplänen, Tests, Aufgabenpool -#}
   <h2><a href="pruefungen.html" id="nav-pruefungen">Prüfungen</a></h2>
   {% endif %}
+  {% if testpool %}
+  {#- Testgenerator der öffentlichen Website (`testgenerator: true` in der Freigabeliste); intern steht er auf der Seite „Prüfungen“ -#}
+  <h2><a href="testgenerator/index.html" target="_blank" rel="noopener" id="nav-testgenerator">Testgenerator</a></h2>
+  {% endif %}
   {% if lernende %}
   {#- Seite „Für Lernende“ (nur interne Website): Lernlandkarten, Klausurseiten, Kurzpfade, AR-Modelle -#}
   <h2><a href="lernende.html" id="nav-lernende">Für Lernende</a></h2>

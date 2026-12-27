@@ -3,14 +3,14 @@
 
 Die öffentliche Website (python3 tools/website.py --oeffentlich) enthält nur, was in der Freigabeliste
 `veroeffentlichung/oeffentlich.yaml` steht (Format dort und in docs/veroeffentlichung.md). Alles andere fehlt:
-Aufgabenpool, Klausuren, Kurse und Kalender, Herkunftsangaben, nicht freigegebene Blätter, Unterrichtsvorhaben und
+Aufgabenpool, Klausuren und fertige Tests, Kurse und Kalender, Herkunftsangaben, nicht freigegebene Blätter, Unterrichtsvorhaben und
 Stunden. Fachneutral: Fachname, Kopfzeile und verbotene Wörter kommen aus der Freigabeliste.
 
 Nach dem Bau prüft `pruefe_ausgabe()` jede erzeugte Datei (HTML, JS, CSS, JSON, SVG, Text in PDF und Word) auf
 - Namen und Kürzel aller Personen aus herkunft/personen.yaml (außer `erlaubte_personen`),
 - interne Herkunftsverweise `<sammlung>/<id>` (herkunft/*.yaml),
 - die Wörter aus `verboten` (z. B. Schulname, Ort),
-- Ordner und Dateien, die nie öffentlich sind (`klausuren/`, Kursdaten mit Inhalt).
+- Ordner und Dateien, die nie öffentlich sind (`klausuren/`, Kursdaten mit Inhalt; `testgenerator/` nur mit `testgenerator: true` und nur ohne die Aufgabenlisten der fertigen Tests).
 Ein Treffer bricht den Bau ab (kein stilles Weglassen). Deterministisch, ohne KI.
 
 Aufruf als Prüfung einer fertigen Ausgabe:  python3 tools/oeffentlich.py [export/site-oeffentlich]
@@ -34,7 +34,7 @@ from pfade import KERN, ROOT  # noqa: E402,F401  KERN = Paket, ROOT = Fach-Repo
 FREIGABE = ROOT / "veroeffentlichung" / "oeffentlich.yaml"
 AUSFUELLEN = "[AUSFÜLLEN"          # Platzhalter in Impressum und Datenschutzerklärung: Bau bricht ab
 TEXT_ENDUNGEN = {".html", ".js", ".css", ".json", ".svg", ".txt", ".md", ".xml"}
-NIE_OEFFENTLICH = ("klausuren/", "pool/", "kurse/", "herkunft/")
+NIE_OEFFENTLICH = ("klausuren/", "testgenerator/", "pool/", "kurse/", "herkunft/")
 
 
 @dataclass
@@ -42,7 +42,7 @@ class Freigabe:
     pfad: Path
     kopf: str = ""                       # Zeile rechts in der Kopfleiste (statt Schule · Fachschaft)
     titel: str = "Unterrichtsassistent"
-    blaetter: list[str] = field(default_factory=list)            # Muster (fnmatch) relativ zum Repo
+    blaetter: list[str] = field(default_factory=list)            # Muster (fnmatch) relativ zum Repo; „!…“ schließt aus
     unterrichtsvorhaben: list[str] = field(default_factory=list)
     stunden: list[str] = field(default_factory=list)
     kernlehrplan: bool = False           # Kompetenzerwartungen im KLP-Wortlaut auf den Stufenseiten
@@ -51,11 +51,14 @@ class Freigabe:
     datenschutz: str = ""
     erlaubte_personen: list[str] = field(default_factory=list)   # IDs aus herkunft/personen.yaml
     verboten: list[str] = field(default_factory=list)
+    testgenerator: bool = False          # Testaufgaben komplett mit Lösungen, Instruktion und Testseiten (tools/testgenerator.py)
     passwortschutz: bool = True          # Login vor /unterrichtsmaterial/ (.github/workflows/unterrichtsmaterial.yml)
 
     def erlaubt(self, art: str, pfad: Path | str) -> bool:
         rel = Path(pfad).resolve().relative_to(ROOT).as_posix() if Path(pfad).is_absolute() else str(pfad)
-        return any(fnmatch.fnmatchcase(rel, m) for m in getattr(self, art))
+        muster = getattr(self, art)
+        return any(fnmatch.fnmatchcase(rel, m) for m in muster if not m.startswith("!")) \
+            and not any(fnmatch.fnmatchcase(rel, m[1:]) for m in muster if m.startswith("!"))
 
 
 def lade(pfad: Path = FREIGABE) -> Freigabe:
@@ -69,6 +72,7 @@ def lade(pfad: Path = FREIGABE) -> Freigabe:
                  impressum=str(seiten.get("impressum") or ""), datenschutz=str(seiten.get("datenschutz") or ""),
                  erlaubte_personen=[str(x) for x in d.get("erlaubte_personen") or []],
                  verboten=[str(x) for x in d.get("verboten") or []],
+                 testgenerator=d.get("testgenerator") is True,
                  passwortschutz=d.get("passwortschutz", True) is not False)
     return f
 
@@ -87,7 +91,7 @@ def pruefe_freigabe(f: Freigabe) -> list[str]:
             fehler.append(f"seiten.{art}: {rel} enthält noch Platzhalter „{AUSFUELLEN} …]“")
     for art in ("blaetter", "unterrichtsvorhaben", "stunden"):
         for m in getattr(f, art):
-            if not any(fnmatch.fnmatchcase(p.relative_to(ROOT).as_posix(), m) for p in ROOT.glob("**/*.md")
+            if not any(fnmatch.fnmatchcase(p.relative_to(ROOT).as_posix(), m.removeprefix("!")) for p in ROOT.glob("**/*.md")
                        if not p.relative_to(ROOT).as_posix().startswith(("export/", "node_modules/"))):
                 fehler.append(f"{art}: Muster „{m}“ trifft keine Datei")
     return fehler
@@ -181,9 +185,10 @@ def pruefe_ausgabe(ziel: Path, f: Freigabe) -> list[str]:
     """Treffer als „<Datei>: <Grund>“ (ohne den gefundenen Text zu wiederholen, außer bei verbotenen Wörtern)."""
     fehler = []
     muster = verbotene_muster(f)
+    nie = tuple(o for o in NIE_OEFFENTLICH if not (o == "testgenerator/" and f.testgenerator))
     for d in sorted(p for p in ziel.rglob("*") if p.is_file()):
         rel = d.relative_to(ziel).as_posix()
-        if rel.startswith(NIE_OEFFENTLICH) or "/klausuren/" in rel:
+        if rel.startswith(nie) or "/klausuren/" in rel:
             fehler.append(f"{rel}: Ordner ist nie öffentlich")
             continue
         if d.suffix == ".quelle":
@@ -192,6 +197,8 @@ def pruefe_ausgabe(ziel: Path, f: Freigabe) -> list[str]:
         if not text:
             continue
         gruende = sorted({g for g, m in muster if m.search(text)})
+        if rel.startswith("testgenerator/") and re.search(r'"vorgaben":\s*\[\s*\[', text):
+            gruende.append("Aufgabenlisten der fertigen Tests")
         fehler += [f"{rel}: {g}" for g in gruende]
     if (ziel / "kurse_daten.js").exists():            # Kursdaten führt nur der Kursplaner (Issue #106)
         fehler.append("kurse_daten.js: Kursdaten gehören nicht auf die Website")

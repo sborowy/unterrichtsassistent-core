@@ -114,7 +114,7 @@ vorhandenen Materials aus.
 
 **Teststunden (`tests:`).** Entsteht der Test aus dem Aufgabenpool, nennt `tests:` je Gruppe `titel` und `bauplan`; `material:` und
 `versuche:` dürfen dann leer sein, und die Stunde gilt als „Planung in Arbeit“. Die interne Website verlinkt unter „Material“ Test und
-Lösung im Klausur-Viewer, die öffentliche Fassung nennt nur, dass es einen Test gibt (keine Links, keine Dateien). Ein Bauplan, den es nicht
+Lösung im Klausur-Viewer, beide als PDF und, wenn es eine Teststelle dazu gibt, den Testgenerator (Abschnitt 19); die öffentliche Fassung nennt nur, dass es einen Test gibt (keine Links, keine Dateien). Ein Bauplan, den es nicht
 gibt, ist ein Fehler in `tools/pruefe_ustd.py`.
 
 **Verlauf ohne Blatt.** Der Verlaufsplan kommt sonst aus den Blättern (`verlaufsplan:`). Hat eine Stunde gar kein Material im Repo (Teststunde,
@@ -1364,3 +1364,36 @@ Gezeichnete Einstiegsfolien (16:9, `blaetter/…/img/projektion/<name>.svg`, „
   Reihenfolge der ersten Nennung; Pfade in andere UV-Ordner (`../gk_uv02/img/projektion/…`) gelten auch. Jede Folie mit vollem Namen
   nennen, nicht abgekürzt („…_2“). Beschreibungen in `::: {.abbildung-todo}` zählen nicht; nicht gezeichnete Folien fehlen.
 - **Prüfung:** `python3 tools/folien.py --pruefe` meldet Einstiegsfolien, die kein Blatt nennt.
+
+## 19. Testgenerator: `testgenerator/teststellen.yaml` (Modul `tools/testgenerator.py`)
+
+Je Teststelle eine Seite `testgenerator/<nr>.html` der Website, die im Browser einen neuen Test aus dem Aufgabenpool zusammenstellt, ohne KI
+und ohne Server. Ohne die Datei gibt es keinen Testgenerator.
+
+```yaml
+assistent:                        # KI-Assistent, den nur Lehrkräfte öffnen können (optional)
+  plattform: AIS.chat
+  start: "https://app.ais-chat.schule"
+  url: ""                         # Link auf den Assistenten; leer = die Seite zeigt den Link auf die Plattform und das Einrichten
+  materialdatei: Testaufgaben.md  # Dateiname der erzeugten Materialdatei
+  zeichen_max: 50000              # Grenze der Instruktion (Prüfung)
+stellen:
+  - {nr: 9-5, titel: "…", klasse: 9, uv: "UV 9.4", bauplaene: [jg9-molekuele-1, jg9-molekuele-2], weitere: [aufgaben-id]}
+```
+
+- **Aufgaben:** alle Pool-Aufgaben mit `typ: Test` und einer `familie` aus den Bauplänen (Abschnitt 9), dazu `weitere:`. Eine neue Fassung einer Aufgabe
+  kommt von selbst dazu. Aufgaben mit `setzt_voraus` gehen nicht (Fehler in `--pruefe`).
+- **Auswahl:** genaue Punktzahl des Bauplans, Anforderungsbereiche höchstens 10 Prozentpunkte neben dem ersten Bauplan, Zeit, höchstens eine Aufgabe je
+  Familie. Gruppe B nimmt je Aufgabe eine andere Fassung mit denselben Punkten. Von Hand lassen sich Fassungen tauschen, weglassen, hinzufügen.
+- **Aussehen:** Die Teile setzt Pandoc mit denselben Filtern und Vorlagen wie `export.sh` im Klausurbau; die Seite fügt sie zusammen und
+  verlängert Karofelder mit den Funktionen aus `html2pdf.cjs`. Die Schülerfassung ist zeichengleich mit der von `klausur_bauen.py`.
+- **Assistent:** Die Seite bietet Materialdatei (alle Aufgaben mit Erwartungshorizont) und Instruktion an (`testgenerator/instruktion.md`, `{{KATALOG}}` =
+  Liste aller Aufgaben). Der Assistent antwortet mit `TESTCODE <nr> | A: <id>, … | B: <id>, …`; die Seite baut daraus den Test. Dieselbe Zeile
+  steht in jeder Lösung, damit ein Test wiederzufinden ist.
+- **Einstieg:** `testgenerator/index.html` mit Materialdatei, Instruktion, Liste der Themen und einem Feld für den TESTCODE.
+- **Öffentlich** nur mit `testgenerator: true` in `veroeffentlichung/oeffentlich.yaml` (Standard aus). Grundsatz: immer der Komplettumfang (alle
+  Aufgaben, alle Lösungen in einer Datei), damit niemand gezielt für den eigenen Test lernen kann. Die Seiten je Teststelle setzen dort nur eine
+  eingefügte Auswahl: kein Knopf „Neuen Test erstellen“, keine Aufgabenliste, keine Listen der fertigen Tests (`vorgaben` leer). Die fertigen Tests und
+  alle Klausuren bleiben intern; `tools/oeffentlich.py` bricht sonst ab. Tests, die als Blatt vorliegen, schließt die Freigabeliste mit „!“ aus
+  (`blaetter: ["blaetter/**", "!blaetter/*/Test_*.md"]`).
+- **Befehle:** `python3 tools/testgenerator.py --pruefe`; ohne Schalter nach `export/testgenerator/`, mit `--nur 9-5` nur eine Stelle.
