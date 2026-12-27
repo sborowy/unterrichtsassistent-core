@@ -80,6 +80,8 @@ lernziele:                     # „Am Ende der Stunde können die Schülerinnen
 material:                      # Pfade im Repo; Blätter als Markdown-Quelle
   - blaetter/q2/gk_uv08/AB01_Aufbau_Eigenschaften_Fette.md
                                # ohne Material: - "Noch kein Material im Repo"
+tests:                         # optional, Teststunde: Tests aus dem Aufgabenpool statt eines Blatts
+  - {titel: "Gruppe A", bauplan: pool/bauplaene/jg7-metalle-1.yaml}
 kandidaten:                    # optional, nur für den lokalen Agenten (wird nicht angezeigt)
   - "Nomenklaturregeln"
 status: geplant                # optional: ungeplant | planung | geplant | geprueft (siehe unten)
@@ -110,6 +112,14 @@ Materialtypen stehen in `kandidaten:` (Liste von Texten, nur für den lokalen Ag
 das Feld wird nicht angezeigt. „Noch kein Material“ sagt nichts über die Rechtslage oder die Qualität
 vorhandenen Materials aus.
 
+**Teststunden (`tests:`).** Entsteht der Test aus dem Aufgabenpool, nennt `tests:` je Gruppe `titel` und `bauplan`; `material:` und
+`versuche:` dürfen dann leer sein, und die Stunde gilt als „Planung in Arbeit“. Die interne Website verlinkt unter „Material“ Test und
+Lösung im Klausur-Viewer, die öffentliche Fassung nennt nur, dass es einen Test gibt (keine Links, keine Dateien). Ein Bauplan, den es nicht
+gibt, ist ein Fehler in `tools/pruefe_ustd.py`.
+
+**Verlauf ohne Blatt.** Der Verlaufsplan kommt sonst aus den Blättern (`verlaufsplan:`). Hat eine Stunde gar kein Material im Repo (Teststunde,
+Reserve), zeigt die Website die Tabelle aus „## Verlauf“ der Stundendatei (Phase, Zeit, Inhalt, Sozialform), ohne die Spalte Material.
+
 **Material gehört zu genau einer Stunde.** Ein Blatt steht in `material:` nur bei der Stunde, in der es eingesetzt
 wird. Wiederholungs- und Nachschlagematerial früherer Stunden wird im Überblick unter „Woher komme ich?“ als
 Querverweis genannt („… durchgeführt (AB 18) und ausgewertet (AB 19)“), nicht erneut unter `material:` aufgeführt
@@ -120,7 +130,7 @@ Querverweis genannt („… durchgeführt (AB 18) und ausgewertet (AB 19)“), n
 | Stufe | Anzeige | Bedeutung | Symbol |
 |---|---|---|---|
 | `ungeplant` | Ungeplant | angelegt, noch nicht dran | ❌ |
-| `planung` | Planung in Arbeit | mindestens ein Blatt/eine Datei als Material im Repo | 🟡 |
+| `planung` | Planung in Arbeit | mindestens ein Blatt/eine Datei als Material im Repo oder ein Test (`tests:`) | 🟡 |
 | `geplant` | Geplant | so weit, dass es zur Durchführung taugt (nicht perfekt, mit Abstrichen einsatzbereit); Freigabe einer Lehrkraft | 🟡 |
 | `geprueft` | Durch Fachlehrer geprüft | intensiv geprüft und freigegeben, Material gilt als final; der Verlaufsplan kann noch angepasst werden | ✅ |
 
@@ -1343,3 +1353,14 @@ punkte:
   auf dem Kopf, mit offenen Tipps und die Lösungen auf sehr hohen Seiten; die Seite schneidet daraus A4-Seiten, darum sieht die Übung aus wie das
   Ü-Blatt. Zwischenspeicher: `export/.cache/selbstcheck/`.
 - **Test:** `tests/selbstcheck/test_selbstcheck.py`.
+
+## 18. Einstiegsfolien: Link auf der Stundenseite (Modul `tools/folien.py`)
+
+Gezeichnete Einstiegsfolien (16:9, `blaetter/…/img/projektion/<name>.svg`, „einstieg“ im Namen) stehen als „Einstiegsfolien (PDF)“ unter
+„Material“ der Stundenseite, ohne Vorschaubilder. Der Link öffnet den Dokument-Viewer (`dok/<exportname>_Folien.html`); die PDF
+(`material/<exportname>_Folien.pdf`, eine Seite je Folie) lässt sich von dort im neuen Tab öffnen oder herunterladen.
+
+- **Kein eigenes Feld:** Es zählen die Folien, die das Blatt mit Pfad nennt (Verlaufsplan, Lehrkraft-Kasten oder Einbindung), in der
+  Reihenfolge der ersten Nennung; Pfade in andere UV-Ordner (`../gk_uv02/img/projektion/…`) gelten auch. Jede Folie mit vollem Namen
+  nennen, nicht abgekürzt („…_2“). Beschreibungen in `::: {.abbildung-todo}` zählen nicht; nicht gezeichnete Folien fehlen.
+- **Prüfung:** `python3 tools/folien.py --pruefe` meldet Einstiegsfolien, die kein Blatt nennt.

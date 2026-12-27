@@ -1,5 +1,16 @@
 # Änderungen am Kern
 
+## 0.23.0 (27.12.2026)
+- Teststunden: Feld `tests:` in der Stundendatei nennt je Gruppe den Bauplan des Tests aus dem Aufgabenpool. Die interne Website verlinkt unter
+  „Material“ Test und Lösung im Klausur-Viewer, die öffentliche Fassung nie. Die Stunde gilt damit als „Planung in Arbeit“.
+- Stunden ganz ohne Material (Teststunde, Reserve) zeigen als Verlaufsplan die Tabelle „## Verlauf“ der Stundendatei.
+- Einstiegsfolien auf der Stundenseite: unter „Material“ ein Link „Einstiegsfolien (PDF)“ je Blatt mit gezeichneten Folien, ohne
+  Vorschaubilder; er öffnet den Dokument-Viewer (`dok/<exportname>_Folien.html`). Die Folien ergeben sich aus den Pfaden
+  `img/projektion/…einstieg…` im Blatt (`tools/folien.py`, `docs/datenformate.md`, Abschnitt 18). Neue Prüfung `tools/folien.py --pruefe`.
+  Einschalten: einmal `python3 -m unterrichtsassistent einrichten`. Arbeitsblätter werden dadurch nicht neu exportiert.
+- Stunden- und UV-Seite: Ohne Kompetenzerwartungen steht dort „Es wurden keine Kompetenzerwartungen aus dem Kernlehrplan zugeordnet.“
+  statt einer leeren Zeile bzw. Tabelle.
+
 ## 0.22.0 (27.12.2026)
 - Arbeitsaufträge auf Verständlichkeit prüfen (Lehrkraft 27.12.2026: Notenbereich 3 bis 4, allein, ohne Fachkenntnis): Regel mit sieben
   Kriterien und Prüfauftrag in `docs/auftraege-pruefen.md`. Neues Werkzeug `pruefe_auftraege.py`: Hinweisliste ohne KI (Worauf, Tabelle,

@@ -45,10 +45,11 @@
 {% endif %}
 
 <h2>Kompetenzerwartungen (KLP) und ihre Stunden</h2>
+{% if uv.meta.kompetenzerwartungen %}
 <table class="deckung">
   <thead><tr><th>Kompetenzerwartung</th><th>Stunden</th></tr></thead>
   <tbody>
-  {% for k in uv.meta.kompetenzerwartungen or [] %}
+  {% for k in uv.meta.kompetenzerwartungen %}
   <tr>
     <td>{{ k }}</td>
     <td>{% for s in uv.stunden if k in (s.meta.kompetenzerwartungen or []) %}<a href="{{ s.seite }}">{{ s.stunden }}</a> {% else %}{% if k in uv.ke_anderswo %}behandelt in {% for u, s in uv.ke_anderswo[k] %}<a href="{{ s.seite }}">UV {{ u.nr }}, Std. {{ s.stunden }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% else %}<span class="luecke-text">keiner Stunde zugeordnet</span>{% endif %}{% endfor %}</td>
@@ -56,6 +57,9 @@
   {% endfor %}
   </tbody>
 </table>
+{% else %}
+<p>Es wurden keine Kompetenzerwartungen aus dem Kernlehrplan zugeordnet.</p>
+{% endif %}
 
 <h2>Material zum Überblick</h2>
 <p class="klein">Arbeitsblätter dieses UV – auch zur eigenen Einarbeitung. Jedes Blatt öffnet sich in einem neuen Tab, dort findest du auch die Lösung (zum Weitergeben an die Lernenden) und, wo es Hinweise für dich gibt, die Fassung „Für Lehrkräfte“.</p>
