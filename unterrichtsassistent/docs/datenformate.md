@@ -239,6 +239,9 @@ YAML-Kopf eingetragen; Dateinamen bleiben unverändert.
   die Reihenfolge: nur `material:` anpassen; Blätter tragen ihre ID als Dateinamen, Verweise stehen als `{{ab:ID}}`/`{{kennung:ID}}` und werden
   beim Bau aufgelöst (`tools/ab_nummern.py`); `--pruefen` (Workflow „Website“) meldet jede Abweichung. Blätter mit eigener Bezeichnung
   (`ab: Test A`, `ab: Ü 01`) zählen nicht mit und behalten sie (Lehrkraft 04.12.2026).
+  **Vorhandene Nummern festhalten** (Lehrkraft 27.12.2026): `ab_nummern_fest: [Gasbrenner, Gezielt_erhitzen]` im Kopf der UV-Datei gibt diesen
+  Blättern in dieser Reihenfolge AB 01, AB 02 …; alle übrigen zählen danach weiter, in der Reihenfolge der Stunden. Zu setzen, sobald in ein schon
+  benutztes UV Blätter eingefügt werden, damit gedruckte Blätter ihre Nummer behalten. IDs ohne Blatt in einer Stunde meldet `--pruefen`.
   Dateien, die nur durch ihren Namen auf ein Blatt zeigen (Tests, Skripte), suchen es nach dem Namen ohne Nummer (`AB*_Name.md`); Namen
   von Abbildungen und Folien tragen keine Blattnummer.
 - **Umsetzung:** `kennung()` in `tools/dokumente.py` (Website, Viewer, `tools/pruefe_verweise.py`) und

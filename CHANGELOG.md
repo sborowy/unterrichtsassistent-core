@@ -1,5 +1,9 @@
 # Änderungen am Kern
 
+## 0.23.0 (27.12.2026)
+- Blattnummern festhalten (Lehrkraft 27.12.2026): `ab_nummern_fest: [ID, …]` im Kopf der UV-Datei. Die genannten Blätter behalten AB 01, AB 02 … in
+  dieser Reihenfolge, neu eingefügte Blätter zählen danach weiter, auch wenn sie früher drankommen. Ohne das Feld ändert sich nichts.
+
 ## 0.22.0 (27.12.2026)
 - Arbeitsaufträge auf Verständlichkeit prüfen (Lehrkraft 27.12.2026: Notenbereich 3 bis 4, allein, ohne Fachkenntnis): Regel mit sieben
   Kriterien und Prüfauftrag in `docs/auftraege-pruefen.md`. Neues Werkzeug `pruefe_auftraege.py`: Hinweisliste ohne KI (Worauf, Tabelle,

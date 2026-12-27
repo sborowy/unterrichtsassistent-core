@@ -14,6 +14,10 @@ UV beginnt sie neu. Die Nummer wird nur an **einer** Stelle bestimmt: durch die 
   Kopf der Blätter wird gesetzt, die Platzhalter werden durch die Nummern ersetzt. Die Quelldateien bleiben unverändert; ändert man die
   Reihenfolge, fügt ein Blatt ein oder löscht eines, folgen alle Nummern und Verweise beim nächsten Bau.
 
+- **Vorhandene Nummern festhalten** (Lehrkraft 27.12.2026): Kommen in ein schon benutztes UV Blätter dazu, stehen die vorhandenen IDs als Liste
+  `ab_nummern_fest:` im Kopf der UV-Datei. Sie bekommen in dieser Reihenfolge AB 01, AB 02 …; alle übrigen Blätter zählen danach weiter, in der
+  Reihenfolge der Stunden. Gedruckte Blätter behalten so ihre Nummer, auch wenn ein neues Blatt im Unterricht früher dran ist.
+
 Das gilt für ein UV, wenn dessen UV-Datei im Kopf `ab_nummern: automatisch` hat (derzeit Q1 GK UV 1); alle anderen UV behalten ihre Nummern.
 
 Aufruf (Repo-Wurzel):
@@ -113,6 +117,19 @@ def _plan_roh(root_s: str, uv_rel: str) -> tuple:
                     gesehen.add(p)
                     if not eigene_bezeichnung(p):
                         reihe.append(p)
+    fest = _kopf_text(uv)[0].get("ab_nummern_fest") or []
+    if not isinstance(fest, list):
+        fehler.append(f"{uv_rel}: `ab_nummern_fest:` muss eine Liste von Blatt-IDs sein")
+        fest = []
+    fest = [str(i) for i in fest]
+    vorhanden = {p.stem for p in reihe}
+    for i in dict.fromkeys(fest):
+        if fest.count(i) > 1:
+            fehler.append(f"{uv_rel}: `ab_nummern_fest:` nennt {i} mehrfach")
+        if i not in vorhanden:
+            fehler.append(f"{uv_rel}: `ab_nummern_fest:` nennt {i}, das Blatt steht aber in keiner Stunde")
+    # stabil sortiert: erst die festgehaltenen Blätter, dann alle übrigen in der Reihenfolge der Stunden
+    reihe.sort(key=lambda p: fest.index(p.stem) if p.stem in fest else len(fest))
     ids: dict[str, list[Path]] = {}
     for p in reihe:
         ids.setdefault(p.stem, []).append(p)
