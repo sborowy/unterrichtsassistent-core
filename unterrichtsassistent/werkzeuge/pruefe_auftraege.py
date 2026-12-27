@@ -6,8 +6,10 @@ leere Feld gehört. Das Skript findet, was sich durch Wortvergleich erkennen lä
 Spalte „Vorgehen“, die im Auftrag nicht vorkam):
 
   WORAUF    „Untersuche …“, „Prüfe …“ ohne „ob“, „welche“, „wie“ …: Es fehlt, worauf zu achten ist.
-            „Vergleiche …“ ohne Merkmale (nach …, Doppelpunkt, Tabelle, Kriterien)
-  TABELLE   Tabelle mit leeren Feldern, die der Auftrag nicht erwähnt
+            „Vergleiche …“ ohne Merkmale (nach …, Doppelpunkt, Tabelle, Kriterien); „Ordne die Stoffe.“ ohne „zu“ oder „nach“ (Reihenfolge oder
+            Zuordnung?)
+  TABELLE   Tabelle mit leeren Feldern, die der Auftrag nicht erwähnt; auch Beobachtungstabellen im Versuch oder in der Erarbeitung
+  BEISPIEL  „Bearbeite die Aufgaben wie im Beispiel“ über mehreren Aufgaben: Das Beispiel passt selten zu allen
   KOPF      Kopf einer leeren Spalte, dessen Wörter im Auftrag nicht vorkommen
   FUNDORT   „die Tabelle“, „das Diagramm“ ohne Nummer, obwohl das Blatt mehrere nummerierte hat und die Aufgabe selbst keine enthält
 
@@ -16,6 +18,7 @@ Aufruf (Repo-Wurzel): python3 tools/pruefe_auftraege.py [--art WORAUF,KOPF] [--j
 Grenzen: vergleicht Wörter, keine Bedeutung. Ob der Auftrag verständlich ist, prüft die Leseprobe (Kerndoku auftraege-pruefen.md).
 Deterministisch, ohne KI.
 """
+import html
 import json
 import os
 import re
@@ -40,6 +43,11 @@ WORAUF = re.compile(r"\b(?:ob|welche[rsnm]?|wie|was|warum|wo\w*|wann|auf|beide|h
 VERGLEICHE = re.compile(r"\b(?:Vergleiche|Vergleicht)\b")
 MERKMALE = re.compile(r"\b(?:nach|hinsichtlich|in Bezug|Kriteri\w*|Merkmal\w*|Gemeinsamkeit\w*|Unterschied\w*|gemeinsam|ob|welche[rsnm]?|wie|was|mit|damit|dazu|Tabelle)\b|[:?]")   # „mit …“: Bezugsgröße genannt
 FUNDORT = re.compile(r"\b(?:der|die|das|dem) (Tabelle|Abbildung|Diagramm|Material)\b(?! ?\d)(?! (?:unten|oben|darunter|rechts|links|in|von|aus|auf|der|des|zu|hier|dieser))")
+ORDNE = re.compile(r"\bOrdnet?\b")
+WONACH = re.compile(r"\b(?:zu|nach|ein|in|von|ob|Reihenfolge)\b")
+BEISPIEL = re.compile(r"Aufgaben\b.*\bwie im Beispiel")
+ERWAEHNT = re.compile(r"Tabelle|Spalte|Zeile|Feld|[Ee]rgänz|[Tt]rag|[Ff]üll|[Kk]reuz")
+SCHREIB_AUF = re.compile(r"\b[Ss]chreibt?e?\b[^.!?]*\bauf\b")   # vor einer Beobachtungstabelle: „Schreibe auf, was …“
 LEER = re.compile(r"^[\s_.…–-]*$")
 
 
@@ -131,18 +139,34 @@ class Blatt:
         self.bloecke = json.loads(r.stdout)["blocks"]
         self.nummeriert = {a: len(set(re.findall(rf"\b{a} (\d+)\s*[:(]", quelle))) for a in ("Tabelle", "Abbildung", "Diagramm", "Material")}
         self.funde = []        # (Art, Aufgabe, Stelle, Grund)
+        self.abschnitt, self.vortext = "", ""   # Überschrift und sichtbarer Text seit der letzten Überschrift
         self._geh(self.bloecke, False, "")
 
     def _geh(self, k, auftrag: bool, titel: str):
         for b in k:
             t, c = b.get("t"), b.get("c")
+            if t == "Header":
+                self.abschnitt, self.vortext = klartext(c[2]).strip(), ""
+            elif t == "Table":
+                self._freie_tabelle(b)
+            elif t in ("Para", "Plain", "BulletList") or t == "OrderedList" and not auftrag:
+                self.vortext += klartext(b)
             if t == "Div":
                 klassen, attr = set(c[0][1]), dict(c[0][2])
                 if not klassen & UNSICHTBAR:
+                    if BEISPIEL.search(attr.get("kopf", "")):
+                        self.funde.append(("BEISPIEL", self.abschnitt, attr["kopf"], "Passt das Beispiel zu jeder Aufgabe?"))
+                    self.vortext += " ".join(attr.get(a, "") for a in ("hinweis", "kopf")) + " "
                     self._geh(c[1], auftrag or bool(klassen & AUFTRAG), attr.get("titel") or titel)
             elif t == "OrderedList" and auftrag:
                 for i, punkt in enumerate(c[1], c[0][0]):
                     self._aufgabe(punkt, f"{titel or 'Aufgabe'} {i}")
+
+    def _freie_tabelle(self, tab):
+        """Tabelle außerhalb einer Aufgabe (Versuch, Erarbeitung): Der Text davor im selben Abschnitt muss sie einführen"""
+        spalten = leere_spalten(tab)
+        if spalten and not ERWAEHNT.search(self.vortext) and not SCHREIB_AUF.search(self.vortext):
+            self.funde.append(("TABELLE", f"Abschnitt „{self.abschnitt}“", " | ".join(spalten), "Kein Auftrag zum Ausfüllen vor der Tabelle"))
 
     def _aufgabe(self, punkt: list, name: str):
         """Eine Aufgabe mit ihren Teilaufgaben: Text, dann Tabellen"""
@@ -155,11 +179,13 @@ class Blatt:
                 self.funde.append(("WORAUF", name, satz, "Worauf soll man achten?"))
             elif VERGLEICHE.search(satz) and not MERKMALE.search(satz) and not zum_fuellen:
                 self.funde.append(("WORAUF", name, satz, "Nach welchen Merkmalen vergleichen?"))
+            if ORDNE.search(satz) and not WONACH.search(satz) and "Beginn" not in text:
+                self.funde.append(("WORAUF", name, satz, "Zuordnen oder in eine Reihenfolge bringen? Wonach?"))
             m = FUNDORT.search(satz)
             if m and self.nummeriert.get(m[1], 0) > 1 and not tabellen and not finde(punkt, "Image"):
                 self.funde.append(("FUNDORT", name, satz, f"Welche? Das Blatt hat {self.nummeriert[m[1]]} nummerierte ({m[1]})"))
         for tab, spalten in zum_fuellen:
-            if not re.search(r"Tabelle|Spalte|Zeile|Feld|[Ee]rgänz|[Tt]rag|[Ff]üll|[Kk]reuz", text):
+            if not ERWAEHNT.search(text):
                 self.funde.append(("TABELLE", name, " | ".join(spalten), "Der Auftrag erwähnt die Tabelle nicht"))
                 continue
             fremd = [s for s in spalten if s and s.lower().strip(" ?:") not in KLAR and not kommt_vor(s, text)]
@@ -171,6 +197,26 @@ class Blatt:
         return b.get("t") == "Div" and bool(set(b["c"][0][1]) & {"tipp", "infokasten"})
 
 
+def bildtext(ziel: str, ordner: Path) -> str:
+    """Beschriftungen einer SVG-Abbildung: Ohne sie sieht die Leseprobe nicht, was im Bild vorgedruckt ist"""
+    p = ordner / ziel
+    if p.suffix != ".svg" or not p.is_file():
+        return f"[Bild {p.stem}]"
+    worte = [html.unescape(re.sub(r"<[^>]+>", "", w)).strip() for w in re.findall(r"<text\b.*?</text>", p.read_text(encoding="utf-8"), re.S)]
+    return f"[Bild mit den Beschriftungen: {' / '.join(w for w in worte if w) or 'keine'}]"
+
+
+def _felder(b: dict) -> dict:
+    """Leere Zellen einer Spalte, die ausgefüllt wird, als leeres Feld zeigen; sonst verriete eine Ankreuztabelle die Lösung"""
+    for i, k in enumerate(zeilen(b)[0]):
+        zellen = [r[i] for r in zeilen(b)[1] if i < len(r)]
+        if any("loesung" in json.dumps(z) for z in zellen):
+            for z in zellen:
+                if not klartext(z, True).strip():
+                    z[:] = [{"t": "Plain", "c": [{"t": "Str", "c": "____"}]}]
+    return b
+
+
 def schuelersicht(k):
     """Blöcke so, wie Lernende sie sehen: ohne Lehrkraft-Teile, Lösungen in Tabellen und Lücken als ____"""
     if isinstance(k, list):
@@ -180,8 +226,12 @@ def schuelersicht(k):
 
 def _sicht(b: dict) -> list:
     t, c = b.get("t"), b.get("c")
+    if t == "Table":
+        c = _felder(b)["c"]
     if t in ("Span", "Div"):
         klassen, attr = set(c[0][1]), dict(c[0][2])
+        if "freiflaeche" in klassen:      # Inhalt außerhalb des Gerüsts ist die Lösung
+            c = [c[0], [x for x in c[1] if x["t"] == "Div" and "geruest" in x["c"][0][1]]]
         if t == "Span" and klassen & {"loesung"}:
             return [{"t": "Str", "c": "____"}]
         if klassen & UNSICHTBAR:
@@ -202,6 +252,8 @@ def leseprobe(pfad: Path) -> str:
     r = subprocess.run(["pandoc", "--from", "markdown", "--to", "json"], input=pfad.read_text(encoding="utf-8"), capture_output=True, text=True, check=True)
     d = json.loads(r.stdout)
     d["blocks"], d["meta"] = schuelersicht(d["blocks"]), {}
+    for bild in finde(d["blocks"], "Image"):
+        bild.update(t="Str", c=bildtext(bild["c"][2][0], pfad.parent))
     r = subprocess.run(["pandoc", "--from", "json", "--to", "markdown-raw_html-native_divs-native_spans-fenced_divs-bracketed_spans-header_attributes",
                         "--wrap=none"], input=json.dumps(d), capture_output=True, text=True, check=True)
     return r.stdout

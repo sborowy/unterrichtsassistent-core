@@ -1,5 +1,10 @@
 # Änderungen am Kern
 
+## 0.23.0 (in Arbeit)
+- `pruefe_auftraege.py`: findet zusätzlich Beobachtungstabellen außerhalb von Aufgaben ohne Auftrag davor, „Ordne die Stoffe“ ohne „zu“ oder
+  „nach“ und die Kopfzeile „Bearbeite die Aufgaben wie im Beispiel“ über mehreren Aufgaben (Ursachen aus der Leseprobe aller Blätter der Klasse 7).
+- Leseprobe: leere Felder in Ankreuztabellen erscheinen in jeder Spalte, Beschriftungen der Gerüste als Text, Lösungsbilder bleiben verborgen.
+
 ## 0.22.0 (27.12.2026)
 - Arbeitsaufträge auf Verständlichkeit prüfen (Lehrkraft 27.12.2026: Notenbereich 3 bis 4, allein, ohne Fachkenntnis): Regel mit sieben
   Kriterien und Prüfauftrag in `docs/auftraege-pruefen.md`. Neues Werkzeug `pruefe_auftraege.py`: Hinweisliste ohne KI (Worauf, Tabelle,
