@@ -1,5 +1,12 @@
 # Änderungen am Kern
 
+## 0.27.0 (27.12.2026)
+- `pruefe_auftraege.py`: findet zusätzlich Beobachtungstabellen außerhalb von Aufgaben ohne Auftrag davor, „Ordne die Stoffe“ ohne „zu“ oder
+  „nach“ und die Kopfzeile „Bearbeite die Aufgaben wie im Beispiel“ über mehreren Aufgaben (Ursachen aus der Leseprobe aller Blätter der Klasse 7).
+- Beobachtungstabellen unter „Beobachtung…“ gelten als eingeführt, wenn die Durchführung davor den Auftrag nennt.
+- Leseprobe: leere Felder in Ankreuztabellen erscheinen in jeder Spalte, Beschriftungen der Gerüste als Text, Lösungsbilder bleiben verborgen.
+- Einschalten: nichts nötig. Blätter werden dadurch nicht neu exportiert.
+
 ## 0.26.0 (27.12.2026)
 - Freigabeliste: Muster mit „!“ am Anfang schließen Dateien wieder aus, z. B. `blaetter: ["blaetter/**", "!blaetter/*/Test_*.md"]`. Damit bleiben fertige Tests
   intern, wenn ihre Aufgaben im Testpool öffentlich sind.
