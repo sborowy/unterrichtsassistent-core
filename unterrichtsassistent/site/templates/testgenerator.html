@@ -53,13 +53,13 @@ details ol{padding-left:22px;margin:4px 0 10px}details li{margin:0 0 8px}
 </head>
 <body>
 <header class="kopf">
-{% if zurueck %}<p><a href="../index.html">Unterrichtsassistent {{ fach }}</a></p>{% endif %}
+<p>{% if zurueck %}<a href="../index.html">Unterrichtsassistent {{ fach }}</a> · {% endif %}<a href="index.html">Testgenerator</a></p>
 <h1>Test {{ d.nr }}: {{ d.titel }}</h1>
-<p>Klasse {{ d.klasse }}, {{ d.uv }}. {{ d.be|int }} BE, {{ d.min }} Minuten. Nur für Lehrkräfte.</p>
+<p>Klasse {{ d.klasse }}, {{ d.uv }}. {{ d.be|int }} BE, {{ d.min }} Minuten. Für Lehrkräfte.</p>
 </header>
 <main class="raster">
 <div>
-<section class="karte">
+<section class="karte"{% if oeffentlich %} hidden{% endif %}>
 <button type="button" class="haupt breit" id="neu">Neuen Test erstellen</button>
 <p class="klein" id="umfang" style="margin-top:8px"></p>
 <div class="wahl" role="group" aria-label="Gruppe"><button type="button" data-gruppe="A">Gruppe A</button><button type="button" data-gruppe="B">Gruppe B</button></div>
@@ -71,6 +71,14 @@ details ol{padding-left:22px;margin:4px 0 10px}details li{margin:0 0 8px}
 <p class="klein warnung" id="warnung"></p>
 </section>
 <section class="karte" id="assistent">
+{% if oeffentlich %}
+<h2>Auswahl einfügen</h2>
+<div class="wahl" role="group" aria-label="Gruppe" style="margin-bottom:12px"><button type="button" data-gruppe="A">Gruppe A</button><button type="button" data-gruppe="B">Gruppe B</button></div>
+<label class="klein" for="auswahl">Zeile mit TESTCODE aus der Antwort des Assistenten</label>
+<textarea id="auswahl" rows="4" placeholder="TESTCODE {{ d.nr }} | A: … | B: …"></textarea>
+<div class="reihe"><button type="button" id="uebernehmen">Auswahl übernehmen</button><a class="knopf" href="index.html">Assistenten einrichten</a></div>
+<p class="klein meldung" id="meldung" role="status"></p>
+{% else %}
 <h2>Mit {{ assistent.plattform or "einem KI-Assistenten" }} zusammenstellen</h2>
 <p>Der Assistent wählt nach deinen Wünschen aus, diese Seite setzt den Test.</p>
 <label class="klein" for="auftrag">1. Auftrag anpassen und kopieren</label>
@@ -92,6 +100,7 @@ details ol{padding-left:22px;margin:4px 0 10px}details li{margin:0 0 8px}
 <p class="klein">Beides gilt für alle Tests dieser Reihe. Instruktion: {{ "{:,}".format(instruktion|length).replace(",", ".") }} von {{ "{:,}".format(assistent.zeichen_max or 50000).replace(",", ".") }} Zeichen.</p>
 </details>
 <textarea id="instruktion" hidden readonly>{{ instruktion }}</textarea>
+{% endif %}
 </section>
 <section class="karte" id="wieder">
 <h2>Diesen Test wiederfinden</h2>
@@ -128,7 +137,8 @@ const schluessel = ids => [...ids].sort().join(",");
 
 // ---- Auswahl: alle Zusammenstellungen mit genauer Punktzahl, passenden AFB (höchstens 10 Prozentpunkte daneben) und Zeit;
 // höchstens eine Aufgabe je Familie, höchstens ein Thema der Vorlage darf fehlen (wenn eine andere Aufgabe es ersetzt)
-const ZEIT_MAX = Math.max(D.min + 2, summe(D.vorgaben[0], "min")), HOECHSTENS = 20000;
+// Öffentliche Fassung: keine Vorschläge und keine fertigen Tests, nur die eingefügte Auswahl
+const OEFFENTLICH = !!D.oeffentlich, ZEIT_MAX = Math.max(D.min + 2, summe(D.vorgaben[0] || [], "min")), HOECHSTENS = 20000;
 const MOEGLICH = (() => {
   const fam = Object.keys(D.familien), erg = [];
   const passt = ids => {
@@ -141,7 +151,7 @@ const MOEGLICH = (() => {
     for (const i of D.familien[fam[n]]) suche(n + 1, [...ids, i], be + D.aufgaben[i].be, min + D.aufgaben[i].min);
     suche(n + 1, ids, be, min);
   };
-  suche(0, [], 0, 0);
+  if (!OEFFENTLICH) suche(0, [], 0, 0);
   return erg;
 })();
 const gezeigt = new Set();
@@ -324,10 +334,12 @@ document.querySelectorAll("[data-kopie]").forEach(b => b.onclick = async () => {
   }
   b.textContent = ok ? "Kopiert" : "Bitte von Hand kopieren"; setTimeout(() => { b.textContent = alt; }, 1800);
 });
-const start = lies(decodeURIComponent(location.hash.slice(1)).replace("&", " | "));
+const anker = location.hash.slice(1), start = lies(decodeURIComponent(anker).replace("&", " | "));
 $("umfang").textContent = MOEGLICH.length > 1 ? `${MOEGLICH.length} verschiedene Zusammenstellungen aus ${alle.length} Aufgaben. Gruppe B ist gleich gebaut.` : `${alle.length} Aufgaben im Pool.`;
 window.TG = { D, stand, MOEGLICH, blatt, gesetzt, lies, zeige, neuerTest };
-if (start.gruppen) { stand.gruppen = start.gruppen; zeige(); } else neuerTest();
+if (start.gruppen) { stand.gruppen = start.gruppen; if (!start.gruppen.A.length) stand.gruppe = "B"; zeige(); }
+else if (!OEFFENTLICH) neuerTest();
+else { zeige(); $("meldung").textContent = anker ? start.fehler : "Füge die Zeile ein, dann erscheinen Test und Lösung."; }
 })();
 </script>
 </body>

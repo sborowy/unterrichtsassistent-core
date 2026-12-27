@@ -25,7 +25,7 @@ Nur auf der internen Website.</p>
 {% else %}<p>Noch keine Baupläne in <code>pool/bauplaene/</code>.</p>{% endif %}
 <h2>Tests</h2>
 {% if generatoren %}
-<p>Testgenerator: Jede Seite stellt auf Knopfdruck einen neuen Test mit Gruppe A, Gruppe B und Lösung zusammen.</p>
+<p>Testgenerator: Jede Seite stellt auf Knopfdruck einen neuen Test mit Gruppe A, Gruppe B und Lösung zusammen. <a href="testgenerator/index.html" target="_blank" rel="noopener">Assistenten einrichten</a>: Materialdatei und Instruktion.</p>
 <ul>
   {% for g in generatoren %}
   <li><a href="{{ g.seite }}" target="_blank" rel="noopener">Test {{ g.nr }}: {{ g.titel }}</a> (Klasse {{ g.klasse }}, {{ g.uv }})</li>
