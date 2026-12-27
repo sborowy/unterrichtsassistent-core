@@ -209,6 +209,8 @@ li li > .karo { margin-left: -15mm; }   /* Feld zu a), b): bündig mit den Felde
 ol .karo { margin-left: -7.5mm; }
 /* Tabellen und Abbildungen in einer Aufgabe: volle Satzspiegelbreite wie im docx */
 ol table, ol figure { margin-left: -7.5mm; width: 175mm; }
+ol > li > table, ol > li > .schreibtabelle > table { width: 175mm !important; }   /* pandoc setzt bei langen Tabellenzeilen style="width:100%" (Breite der Aufgabe statt des Satzspiegels) */
+li li > table, li li > .schreibtabelle > table { margin-left: -15mm; }
 figcaption strong { font-weight: bold; } /* 4.15: „Abbildung n:“ fett (Filter) */
 .tabellenunterschrift p { font-size: 9pt; margin: 2pt 0 4pt; text-align: center; }   /* wie figcaption (Lehrkraft 17.12.2026) */
 .formel { white-space: nowrap; }   /* Formeln nie umbrechen (Filter: Formeln_zusammenhalten; Lehrkraft 17.12.2026) */
@@ -362,6 +364,7 @@ span.luecke.geloest u { text-decoration-thickness: 0.75pt; text-underline-offset
 .beispielkopf { background: var(--akzent); color: #fff; font-weight: bold; padding: 2pt 1.9mm; }
 .beispielkopf p { margin: 0; text-align: left; }
 .beispiel > *:not(.beispielkopf) { margin-left: 1.9mm; margin-right: 1.9mm; }
+.beispiel > table { width: calc(100% - 3.8mm) !important; }   /* 100 % und Seitenabstand zusammen ragten über den Rahmen */
 .beispiel > *:last-child { margin-bottom: 4pt; }
 .beispiel p { text-align: left; }
 .beispiel .schritt { border-left: 2.5pt solid var(--akzent); padding-left: 2.5mm; margin-top: 5pt; }
@@ -450,4 +453,4 @@ p:has(+ .tipp) { break-after: avoid; }
 .aufgaben li > p, .gemeinsam li > p { break-inside: avoid; }
 p:has(> .quellenangabe:only-child) { break-before: avoid; break-inside: avoid; }
 .tabellenunterschrift { break-before: avoid; break-inside: avoid; }
-table:has(+ .tabellenunterschrift), table:has(+ p > .quellenangabe:only-child) { break-after: avoid; }
+table:has(+ .tabellenunterschrift), .schreibtabelle:has(+ .tabellenunterschrift), table:has(+ p > .quellenangabe:only-child) { break-after: avoid; }

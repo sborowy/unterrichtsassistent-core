@@ -790,6 +790,11 @@ local function luecke(el)
     return pandoc.Str(('_'):rep(math.max(8, math.floor(n * 1.6 + 4))))
   end
   local breite = el.attributes.breite or ('%.1fem'):format(math.max(4, n * 0.75 + 2))
+  -- breite= ist ein Wunsch: Das Lösungswort muss in Handschrift hineinpassen (2,5 mm je Zeichen und 4 mm Rand, höchstens 100 mm)
+  local mm = tonumber((el.attributes.breite or ''):match('^([%d.]+)mm$'))
+  local rechnung = false
+  el.content:walk({ Math = function() rechnung = true end })
+  if mm and not rechnung then breite = ('%gmm'):format(math.max(mm, math.min(100, math.ceil(n * 2.5 + 4)))) end
   el.attributes.breite = nil
   el.attributes.style = 'width:' .. breite
   el.content = { pandoc.Str('\u{00A0}') }
@@ -1619,7 +1624,7 @@ local function ue_aufteilen(doc)
       io.stderr:write('WARNUNG arbeitsblatt.lua: blatt_teil=uebung, aber das Blatt hat keine individuelle Übung\n')
     end
     local bezug = ue.bezug ~= '' and ('Arbeitsblatt ' .. ue.bezug) or 'Arbeitsblatt'
-    local text = 'Freiwillige Übung zum ' .. bezug .. (ue.titel ~= '' and (' „' .. ue.titel .. '“') or '')
+    local text = 'Freiwillige Übung zum ' .. bezug .. (ue.titel ~= '' and (' „' .. ue.titel:gsub('„', '‚'):gsub('“', '‘') .. '“') or '')
       .. ': für alle, die mehr üben oder sich vertiefen möchten. Die Nummern der Aufgaben laufen wie im Arbeitsblatt weiter ('
       .. nummern_text(nr) .. '). Kontrolliere deine Lösungen mit der Lösung zu diesem Blatt.'
     local aus = ue_kasten(pandoc.Blocks({ pandoc.Para(pandoc.Inlines(text)) }), false)

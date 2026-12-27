@@ -9,6 +9,9 @@ Ursachen aus dem Schülertest (2766 Befunde) statt Nachbesserung einzelner Blät
 - Umbruch: Absätze eines Aufgabenauftrags werden nie geteilt (auch nicht, wenn die Aufgabe umbrechen darf); eine Quellenzeile bleibt bei ihrer Tabelle.
 - Karofelder zu Teilaufgaben a), b) stehen bündig mit den übrigen Feldern (ragten rechts über den Satzspiegel). Kompetenzcheck eines UV: Verweise
   immer in eigener Zeile.
+- Lücken (`breite=`) sind mindestens so breit, wie das Lösungswort in Handschrift braucht (2,5 mm je Zeichen und 4 mm).
+- Tabellen in Aufgaben und Teilaufgaben nutzen immer den ganzen Satzspiegel. Titel mit Anführungszeichen stehen im Ü-Blatt in ‚…‘.
+- Tabellen im Beispielkasten bleiben im Rahmen (ragten rund 2 mm heraus).
 - Tabellenunterschrift und Quelle bleiben bei ihrer Tabelle. `selbstcheck.py` erkennt auch „::: kompetenzcheck“ ohne Klammern.
 - `tools/selbstcheck.py --pruefen`: Aufforderungen „Ampel ankreuzen“ auf Blättern ohne gedruckte Ampel sind ein Fehler.
 - Kompetenzcheck in mehreren Listen (Teil A, B, C): Für die Grenze von 8 Punkten zählt die Summe des Blatts; kurze Teile fehlten sonst im Druck.
