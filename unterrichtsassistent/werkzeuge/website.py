@@ -51,6 +51,7 @@ import ab_nummern
 import aufgabenpool
 import dokumente
 import fach
+import folien
 import individuelle_uebung
 import klausur_viewer
 import lernende
@@ -204,7 +205,8 @@ def verlaufsplan_der_stunde(std: "Stunde", mehrfach: tuple = ()) -> dict:
     erg["bloecke"] = [x for x in bloecke if x["phasen"]]
     erg["ohne_plan"] = [x["blatt"] for x in bloecke if not x["phasen"]]
     ohne_material = not any((ROOT / str(x)).is_file() for x in std.meta.get("material") or [])
-    erg["eigen"] = verlaufsplan.aus_tabelle(std.body) if ohne_material else []
+    # Der Text ist nach bereinige_seiten leer: dann den schon gelesenen Verlauf behalten (öffentliche Fassung)
+    erg["eigen"] = (verlaufsplan.aus_tabelle(std.body) or std.verlauf.get("eigen", [])) if ohne_material else []
     return erg
 
 
@@ -430,7 +432,7 @@ def neue_umgebung() -> Environment:
     env.filters["md"] = md2html
     env.filters["mdi"] = md_inline
     env.filters["liste"] = lambda v, sep=" · ": sep.join(map(str, v)) if isinstance(v, (list, tuple)) else (v or "")
-    env.globals.update(material_links=material_links, stufen_status=stundenstatus.STUFEN,
+    env.globals.update(material_links=material_links, folien_link=folien.link, stufen_status=stundenstatus.STUFEN,
                        stufen_reihenfolge=stundenstatus.REIHENFOLGE, datum_de=stundenstatus.datum_de,
                        fach_name=fach.name(), fach_titel=fach.titel(), schule_name=schule_name())
     return env
@@ -828,6 +830,8 @@ def main() -> int:
     st_dok = dokumente.baue_dokumente(blaetter, out / "material", out / "dok", env, oeffentlich=bool(freigabe))
     print(f"OK: Viewer für {st_dok['dokumente']} Dokumente in dok/ ({st_dok['dateien']} Dateien, "
           f"{st_dok['bytes'] / 1e6:.1f} MB)")
+    n_folien = folien.baue(blaetter, out / "material", out / "dok", env, not args.ohne_material)
+    print(f"OK: Einstiegsfolien zu {n_folien} Blättern (PDF und Viewer)")
     zips = zip_listen(stufen, out)
     print(f"OK: {baue_lernszenarien(stufen, out, oeffentlich=bool(freigabe))} Lernszenarien (Wissensdatei und Instruktionen) in lernszenario/")
     print(f"OK: {lernlandkarte.baue(stufen, out, intern=not freigabe)} Lernlandkarten in lernlandkarte/")

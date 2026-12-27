@@ -1353,3 +1353,14 @@ punkte:
   auf dem Kopf, mit offenen Tipps und die Lösungen auf sehr hohen Seiten; die Seite schneidet daraus A4-Seiten, darum sieht die Übung aus wie das
   Ü-Blatt. Zwischenspeicher: `export/.cache/selbstcheck/`.
 - **Test:** `tests/selbstcheck/test_selbstcheck.py`.
+
+## 18. Einstiegsfolien: Link auf der Stundenseite (Modul `tools/folien.py`)
+
+Gezeichnete Einstiegsfolien (16:9, `blaetter/…/img/projektion/<name>.svg`, „einstieg“ im Namen) stehen als „Einstiegsfolien (PDF)“ unter
+„Material“ der Stundenseite, ohne Vorschaubilder. Der Link öffnet den Dokument-Viewer (`dok/<exportname>_Folien.html`); die PDF
+(`material/<exportname>_Folien.pdf`, eine Seite je Folie) lässt sich von dort im neuen Tab öffnen oder herunterladen.
+
+- **Kein eigenes Feld:** Es zählen die Folien, die das Blatt mit Pfad nennt (Verlaufsplan, Lehrkraft-Kasten oder Einbindung), in der
+  Reihenfolge der ersten Nennung; Pfade in andere UV-Ordner (`../gk_uv02/img/projektion/…`) gelten auch. Jede Folie mit vollem Namen
+  nennen, nicht abgekürzt („…_2“). Beschreibungen in `::: {.abbildung-todo}` zählen nicht; nicht gezeichnete Folien fehlen.
+- **Prüfung:** `python3 tools/folien.py --pruefe` meldet Einstiegsfolien, die kein Blatt nennt.
