@@ -26,6 +26,7 @@ PRUEFUNGEN = [
     ["tools/pruefe_dokumente.py"],
     ["tools/pruefe_verweise.py"],
     ["tools/pruefe_schreibraum.py"],
+    ["tools/pruefe_auftraege.py"],
     ["tools/kurzlinks.py", "--pruefen"],
     ["tools/pdf_kurzlinks.py", "--pruefen"],
     ["tools/pruefe_pool.py"],
