@@ -1,5 +1,11 @@
 # Änderungen am Kern
 
+## 0.22.0 (27.12.2026)
+- Arbeitsaufträge auf Verständlichkeit prüfen (Lehrkraft 27.12.2026: Notenbereich 3 bis 4, allein, ohne Fachkenntnis): Regel mit sieben
+  Kriterien und Prüfauftrag in `docs/auftraege-pruefen.md`. Neues Werkzeug `pruefe_auftraege.py`: Hinweisliste ohne KI (Worauf, Tabelle,
+  Spaltenköpfe, Fundort); `--leseprobe ORDNER` schreibt Blätter aus Sicht der Lernenden als Text für die Prüfung durch ein Sprachmodell.
+  Fach-Repo: einmal `python3 -m unterrichtsassistent einrichten`.
+
 ## 0.21.0 (27.12.2026)
 - `bildauftrag.py schreibplatz`: misst in jedem Gerüst (`…_geruest.svg`, `…_schueler.svg`), ob Schreiblinien und leere Kästen für die Antwort aus
   dem Lösungsbild reichen (3 mm je Zeichen, 8 mm je Zeile, gedruckt). `pruefe` meldet es als Fehler, der Auftrag nennt die Regel. Ältere Gerüste
