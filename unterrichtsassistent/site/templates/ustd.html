@@ -10,7 +10,8 @@
   <h2>Am Ende der Stunde können die Schülerinnen und Schüler …</h2>
   <ul>{% for z in std.meta.lernziele or [] %}<li>{{ z|mdi|safe }}</li>{% endfor %}</ul>
   <p class="klein"><strong>Kompetenzerwartungen (KLP):</strong></p>
-  <ul class="klein">{% for k in std.meta.kompetenzerwartungen or [] %}<li>{{ k }}</li>{% endfor %}</ul>
+  {% if std.meta.kompetenzerwartungen %}<ul class="klein">{% for k in std.meta.kompetenzerwartungen %}<li>{{ k }}</li>{% endfor %}</ul>
+  {% else %}<p class="klein">Es wurden keine Kompetenzerwartungen aus dem Kernlehrplan zugeordnet.</p>{% endif %}
 </section>
 
 {{ regler(std) }}
@@ -19,6 +20,9 @@
   {% for b in std.blaetter %}{% set m = material_links(b) %}
   <li><a href="{{ m.dok }}" target="_blank" rel="noopener"{% if m.ab and m.ab != m.kennung %} title="{{ m.ab }} – {{ m.titel }}"{% endif %}>{% if m.kennung %}{{ m.kennung }} · {% endif %}{{ m.titel }}</a>{% if m.status_kurz %} <span class="status status-{{ m.status }}" title="{{ m.status_titel }}">{{ m.status_kurz }}</span>{% endif %}{% if m.uebung %} <span class="ue-link">· <a href="{{ m.uebung.dok }}" target="_blank" rel="noopener" title="{{ m.uebung.kennung }}: Aufgaben der individuellen Übung auf einem eigenen Blatt">{{ m.uebung.titel }}</a></span>{% endif %}</li>
   {% endfor %}
+  {% for b in std.blaetter %}{% set f = folien_link(b) %}{% if f %}{% set m = material_links(b) %}
+  <li><a class="folien-link" href="{{ f.dok }}" target="_blank" rel="noopener" title="Folien für den Beamer, öffnet sich im selben Viewer wie die Blätter">{{ f.titel }} (PDF)</a>{% if std.blaetter|length > 1 %} zu {{ m.kennung or m.titel }}{% endif %}</li>
+  {% endif %}{% endfor %}
   {% for f in std.fehlend %}<li class="leer">{{ f }}</li>{% endfor %}
 </ul>
 {% if std.meta.versuche %}<p><strong>Versuche:</strong></p><ul>{% for v in std.meta.versuche %}<li>{{ v|mdi|safe }}</li>{% endfor %}</ul>{% endif %}

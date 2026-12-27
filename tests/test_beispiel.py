@@ -33,6 +33,7 @@ PRUEFUNGEN = [
     ["tools/abbildungen_inventar.py", "--pruefe"],
     ["tools/lernszenario.py", "--pruefe"],
     ["tools/ab_nummern.py", "--pruefe"],
+    ["tools/folien.py", "--pruefe"],
 ]
 
 fehler = []

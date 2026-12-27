@@ -1,5 +1,13 @@
 # Änderungen am Kern
 
+## 0.22.0 (27.12.2026)
+- Einstiegsfolien auf der Stundenseite: unter „Material“ ein Link „Einstiegsfolien (PDF)“ je Blatt mit gezeichneten Folien, ohne
+  Vorschaubilder; er öffnet den Dokument-Viewer (`dok/<exportname>_Folien.html`). Die Folien ergeben sich aus den Pfaden
+  `img/projektion/…einstieg…` im Blatt (`tools/folien.py`, `docs/datenformate.md`, Abschnitt 18). Neue Prüfung `tools/folien.py --pruefe`.
+  Einschalten: einmal `python3 -m unterrichtsassistent einrichten`. Arbeitsblätter werden dadurch nicht neu exportiert.
+- Stunden- und UV-Seite: Ohne Kompetenzerwartungen steht dort „Es wurden keine Kompetenzerwartungen aus dem Kernlehrplan zugeordnet.“
+  statt einer leeren Zeile bzw. Tabelle.
+
 ## 0.21.0 (27.12.2026)
 - `bildauftrag.py schreibplatz`: misst in jedem Gerüst (`…_geruest.svg`, `…_schueler.svg`), ob Schreiblinien und leere Kästen für die Antwort aus
   dem Lösungsbild reichen (3 mm je Zeichen, 8 mm je Zeile, gedruckt). `pruefe` meldet es als Fehler, der Auftrag nennt die Regel. Ältere Gerüste
