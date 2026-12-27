@@ -146,7 +146,9 @@ class Blatt:
         for b in k:
             t, c = b.get("t"), b.get("c")
             if t == "Header":
-                self.abschnitt, self.vortext = klartext(c[2]).strip(), ""
+                self.abschnitt = klartext(c[2]).strip()
+                if not self.abschnitt.startswith("Beobachtung"):   # die Tabelle „Beobachtung“ führt schon die Durchführung ein
+                    self.vortext = ""
             elif t == "Table":
                 self._freie_tabelle(b)
             elif t in ("Para", "Plain", "BulletList") or t == "OrderedList" and not auftrag:
