@@ -1,5 +1,10 @@
 # Änderungen am Kern
 
+## 0.21.0 (27.12.2026)
+- `bildauftrag.py schreibplatz`: misst in jedem Gerüst (`…_geruest.svg`, `…_schueler.svg`), ob Schreiblinien und leere Kästen für die Antwort aus
+  dem Lösungsbild reichen (3 mm je Zeichen, 8 mm je Zeile, gedruckt). `pruefe` meldet es als Fehler, der Auftrag nennt die Regel. Ältere Gerüste
+  stehen im Fach-Repo in `docs/abbildungen/schreibplatz_altbestand.txt`; die Liste darf nur kürzer werden (`--pruefe`). Der Export ändert sich nicht.
+
 ## 0.20.0 (27.12.2026)
 - Kurzlink für jede PDF (`tools/pdf_kurzlinks.py`): je Fassung jedes Arbeitsblatts, Ü-Blatts und jeder Klausur ein fester Code in
   `veroeffentlichung/kurzlinks_pdf.yaml`; `<code>/` leitet zur PDF derselben Website weiter. Im Kopf des Dokument-Viewers kopiert „Kurzlink

@@ -84,6 +84,19 @@ function messen() {
     }
   }
   aus.linie = [...new Set(aus.linie)];
+  // Waagerechte Linien und Rechtecke: Schreiblinien und leere Kästen im Gerüst (Schreibplatz, bewertet in bildauftrag.py)
+  aus.waagerecht = []; aus.kaesten = [];
+  for (const l of svg.querySelectorAll('path, line, polyline')) {
+    if (l.closest('defs, marker, clipPath, mask') || !sichtbar(l) || !farbe(getComputedStyle(l).stroke)) continue;
+    const b = l.getBoundingClientRect(), dick = parseFloat(getComputedStyle(l).strokeWidth) || 1;
+    if (b.width >= 8 && b.height <= dick + 1.5) aus.waagerecht.push({ x: b.left - R.left, y: b.top - R.top + b.height / 2, w: b.width });
+  }
+  for (const r of svg.querySelectorAll('rect')) {
+    if (r.closest('defs, marker, clipPath, mask') || !sichtbar(r)) continue;
+    const b = r.getBoundingClientRect(), s = getComputedStyle(r);
+    if (b.width >= R.width * 0.97 && b.height >= R.height * 0.97) continue;
+    if (farbe(s.stroke) || farbe(s.fill)) aus.kaesten.push({ x: b.left - R.left, y: b.top - R.top, w: b.width, h: b.height });
+  }
   aus.texte = texte.map(({ e, ...r }) => r);
   return aus;
 }
