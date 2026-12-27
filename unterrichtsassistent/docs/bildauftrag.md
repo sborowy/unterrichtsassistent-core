@@ -33,3 +33,11 @@ lehnt nicht ausgefüllte Entwürfe ab. Beschreiben kostet einen Bruchteil des Ze
 
 Soll ein beschriebenes Bild später neu gezeichnet werden, wird aus `.abbildung-beschreibung` wieder `.abbildung-todo` mit `ersetzt="<bild> <gerüst>"`,
 ohne `modell=`; danach gilt der Ablauf oben.
+
+## Schreibplatz im Gerüst
+
+Lernende schreiben größer als gedruckt. `bildauftrag.py schreibplatz` vergleicht jedes Gerüst mit seinem Lösungsbild: Jeder Text der Lösung, der im
+Gerüst fehlt, ist eine Antwort und gehört zur Schreiblinie direkt darunter oder zum Kasten um ihn herum. Verlangt werden bei der Druckbreite 3 mm je
+Zeichen, 8 mm Abstand der Linien und 8 mm Kastenhöhe je Zeile; Linien untereinander zählen als ein Feld. Ein vorgedrucktes Stichwort („Stoff:“) zählt
+nicht zur Antwort. Einzelne Symbole und Ladungen gelten als Zeichnung. Gerüste mit anderem Seitenverhältnis als die Lösung sind nicht vergleichbar:
+Gerüst und Lösung deshalb aus derselben Funktion zeichnen. Der Altbestand steht in `docs/abbildungen/schreibplatz_altbestand.txt` des Fach-Repos.

@@ -10,12 +10,13 @@ Aufruf (Wurzel des Fach-Repos):
     python3 tools/bildauftrag.py auftrag <id> [<id> …]                      Auftrag für das Zeichenmodell (Markdown nach stdout)
     python3 tools/bildauftrag.py pruefe <id> [<id> …] [--vorschau ORDNER]   gezeichnete Bilder messen, PNG zum Ansehen
     python3 tools/bildauftrag.py pruefe --alle                              alle Bilder mit bleibender Beschreibung messen
+    python3 tools/bildauftrag.py schreibplatz [--in …] [--pruefe]           Gerüste: reichen Linien und Kästen für die Antwort?
     python3 tools/bildauftrag.py fertig <id> --modell "Claude …"            Todo in bleibende Beschreibung umwandeln, Bild einbinden
     python3 tools/bildauftrag.py luecken [--in …] [--ids]                   vorhandene Bilder ohne Beschreibung
     python3 tools/bildauftrag.py entwurf <bild.svg> [<bild.svg> …]          Entwurf der Beschreibung aus einem vorhandenen Bild
 
 `pruefe` meldet FEHLER (Exit 1): Datei fehlt, Text abgeschnitten, Texte überlappen, Text verdeckt, Beschriftung aus LABELS fehlt,
-Schrift zu klein, Kontrast unter 3 : 1, eingebettete Fremdbilder, Folie nicht 1920 × 1080. HINWEISE muss das Modell am Bild ansehen.
+Schrift zu klein, zu wenig Schreibplatz im Gerüst, Kontrast unter 3 : 1, eingebettete Fremdbilder, Folie nicht 1920 × 1080. HINWEISE muss das Modell am Bild ansehen.
 """
 from __future__ import annotations
 
@@ -38,6 +39,9 @@ OFFEN = "AUSFÜLLEN"
 FOLIE_MIN_PX = 36          # Schrift auf Folien, bezogen auf 1920 px Breite
 PT_RICHTWERT, PT_MINIMUM = 9.0, 7.0
 PT_INDEX = 5.5             # Hoch- und Tiefstellungen dürfen kleiner sein
+ALTBESTAND_PLATZ = WURZEL / "docs" / "abbildungen" / "schreibplatz_altbestand.txt"   # Gerüste vor der Regel (nur Hinweis)
+MM_JE_ZEICHEN = 3.0        # Handschrift: „kondensieren“ (12 Zeichen) braucht knapp 4 cm
+MM_ZEILE = 8.0             # Abstand der Schreiblinien und Höhe je Zeile in einem leeren Kasten
 PAAR_RE = re.compile(r"[_-](geruest|schueler|loesung|ohne_streifen)$")
 
 
@@ -275,6 +279,8 @@ def punkte(b: Bild) -> list[str]:
            for m in re.finditer(r"^\s*(\d+)\.\s+(.*?)(?=^\s*\d+\.\s|\Z)", b.feld("CONTENT"), re.M | re.S)]
     if b.attr.get("geruest") == "ja":
         aus.append("Gerüst: " + re.sub(r"\s+", " ", b.feld("SCAFFOLD")))
+        aus.append(f"Schreibplatz: Linien je Zeichen der Antwort {MM_JE_ZEICHEN:g} mm lang, {MM_ZEILE:g} mm Abstand; leere Kästen {MM_ZEILE:g} mm hoch je Zeile "
+                   "(gedruckt, für die Handschrift). Reicht die Breite nicht, mehrere Linien untereinander")
     for name, wort in (("DO NOT SHOW", "Fehlt im Bild"), ("CHECK", "Prüfung")):
         saetze = re.split(r"(?<=[.!?])\s+(?=[A-Z])", re.sub(r"\s+", " ", b.feld(name)))
         saetze = re.sub(r"\n(?=Avoid this\b)", " ", "\n".join(saetze)).split("\n")   # „Avoid this.“ gehört zum Satz davor
@@ -392,6 +398,103 @@ def bewerte(b: Bild, datei: Path, m: dict) -> tuple[list[str], list[str]]:
     return fehler, hinweise
 
 
+def schreibplatz(geruest: dict, loesung: dict, mm: float) -> list[str]:
+    """Reicht im Gerüst der Platz für die Antworten? Antwort = Text der Lösung, der im Gerüst fehlt. Sie gehört zur Schreiblinie
+    direkt darunter, sonst zum kleinsten Kasten um sie herum. Einzelne Symbole und Ladungen in Kästen gelten als Zeichnung."""
+    f, fl, aus = mm / geruest["breite"], mm / loesung["breite"], []
+    if abs(geruest["hoehe"] / geruest["breite"] - loesung["hoehe"] / loesung["breite"]) > 0.02:
+        return []                                        # anderes Format: nicht vergleichbar
+    da = [(normal(t["text"]), t["x"] * f, t["y"] * f) for t in geruest["texte"]]
+    linien, kaesten = {}, {}
+    for t in loesung["texte"]:
+        x, y, b, h = (t[k] * fl for k in ("x", "y", "w", "h"))
+        if t["gedreht"] or any(n == normal(t["text"]) and abs(x - gx) < 6 and abs(y - gy) < 6 for n, gx, gy in da):
+            continue
+        mitte, antwort = x + b / 2, t["text"]
+        for n, gx, gy in da:                             # vorgedrucktes Stichwort („Stoff:“) zählt nicht zur Antwort
+            if n.endswith(":") and normal(antwort).startswith(n) and abs(x - gx) < 6 and abs(y - gy) < 6:
+                antwort = antwort.split(":", 1)[1].strip()
+                break
+        unter = [(abs(q["y"] * f - y - h), i) for i, q in enumerate(geruest["waagerecht"])
+                 if q["w"] * f > 8 and q["x"] * f - 2 < mitte < (q["x"] + q["w"]) * f + 2 and -2 < q["y"] * f - y - h < 6]
+        um = [(q["w"] * q["h"], i) for i, q in enumerate(geruest["kaesten"])
+              if q["x"] * f < mitte < (q["x"] + q["w"]) * f and q["y"] * f < y + h / 2 < (q["y"] + q["h"]) * f]
+        if unter:
+            linien.setdefault(min(unter)[1], []).append(antwort)
+        elif um and len(normal(antwort)) > 4:
+            kaesten.setdefault(min(um)[1], []).append(antwort)
+    for i, teile in kaesten.items():
+        q = geruest["kaesten"][i]
+        b, h = q["w"] * f, q["h"] * f
+        belegt = sum(q["x"] < t["x"] + t["w"] / 2 < q["x"] + q["w"] and q["y"] < t["y"] + t["h"] / 2 < q["y"] + q["h"] for t in geruest["texte"])
+        if belegt > 5:                                   # Bildfläche mit vielen Texten, kein Schreibfeld
+            continue
+        zeilen, braucht = int((h + 1 - 4 * belegt) // MM_ZEILE), sum(map(len, teile)) * MM_JE_ZEICHEN
+        if zeilen < 1 or braucht > zeilen * (b - 3) + 3:
+            aus.append(f"Kasten {b:.0f} × {h:.0f} mm zu klein für „{' '.join(teile)[:50]}“ (handschriftlich etwa {braucht:.0f} mm, je Zeile {MM_ZEILE:g} mm hoch)")
+    bloecke: list[list] = []                             # Linien untereinander sind ein Schreibfeld
+    for i in sorted(linien, key=lambda k: geruest["waagerecht"][k]["y"]):
+        q = geruest["waagerecht"][i]
+        e = (q["x"] * f, q["y"] * f, q["w"] * f, linien[i])
+        block = next((b for b in bloecke if abs(b[-1][0] - e[0]) < 3 and e[1] - b[-1][1] < 11), None)
+        block.append(e) if block else bloecke.append([e])
+    for block in bloecke:
+        teile = [t for e in block for t in e[3]]
+        platz, braucht = sum(e[2] for e in block), sum(map(len, teile)) * MM_JE_ZEICHEN
+        if braucht > platz + 3:
+            aus.append(f"Schreiblinie {platz:.0f} mm zu kurz für „{' '.join(teile)[:50]}“ (handschriftlich etwa {braucht:.0f} mm)")
+        abstand = min((b[1] - a[1] for a, b in zip(block, block[1:])), default=MM_ZEILE)
+        if abstand < MM_ZEILE - 0.5:
+            aus.append(f"Schreiblinien nur {abstand:.1f} mm auseinander bei „{teile[0][:40]}“ (mindestens {MM_ZEILE:g} mm)")
+    return aus
+
+
+def altbestand_platz() -> set[str]:
+    if not ALTBESTAND_PLATZ.is_file():
+        return set()
+    return {z.strip() for z in ALTBESTAND_PLATZ.read_text(encoding="utf-8").splitlines() if z.strip() and not z.startswith("#")}
+
+
+def geruestpaare(bereich: str | None = None) -> list[tuple[Path, Path, float]]:
+    """(Gerüst, Lösung, Druckbreite) aller im Material eingebundenen Gerüste mit Lösungsbild; je Gerüst die kleinste Druckbreite."""
+    breiten: dict[Path, float] = {}
+    for md in sorted(p for o in ("blaetter", "pool") for p in (WURZEL / o).rglob("*.md")):
+        for m in inv.BILD_RE.finditer(md.read_text(encoding="utf-8")):
+            d = (md.parent / m["pfad"]).resolve()
+            if d.suffix == ".svg" and re.search(r"[_-](geruest|schueler)$", d.stem) and (b := re.search(r"width=([\d.]+)mm", m["attr"] or "")):
+                breiten[d] = min(float(b[1]), breiten.get(d, 999.0))
+    aus = []
+    for d, mm in sorted(breiten.items()):
+        grund = re.sub(r"[_-](geruest|schueler)$", "", d.stem)
+        loesung = next((x for x in (d.with_name(grund + e + ".svg") for e in ("", "_loesung")) if x.exists()), None)
+        if d.exists() and loesung and im_bereich(d, bereich):
+            aus.append((d, loesung, mm))
+    return aus
+
+
+def platz(bereich: str | None, streng: bool) -> int:
+    """Schreibplatz aller Gerüste messen. streng: Exit 1 bei Befunden außerhalb des Altbestands und bei erledigten Einträgen darin."""
+    paare, alt = geruestpaare(bereich), altbestand_platz()
+    werte = messe(list(dict.fromkeys(x for g, l, _ in paare for x in (g, l)))) if paare else {}
+    neu, bekannt = 0, set()
+    for g, l, mm in paare:
+        befunde = schreibplatz(werte[g], werte[l], mm)
+        if not befunde:
+            continue
+        ist_alt = rel(g) in alt
+        bekannt |= {rel(g)} if ist_alt else set()
+        neu += not ist_alt
+        if not (streng and ist_alt):
+            print(f"{'Altbestand' if ist_alt else 'FEHLER'} {rel(g)} ({mm:g} mm breit)")
+            for b in befunde:
+                print("   ", b)
+    erledigt = sorted(alt - bekannt) if bereich is None else []
+    for e in erledigt:
+        print(f"FEHLER erledigt oder nicht mehr vorhanden, aus {ALTBESTAND_PLATZ.name} streichen: {e}")
+    print(f"{len(paare)} Gerüste gemessen, {neu} mit zu wenig Schreibplatz, {len(bekannt)} im Altbestand.")
+    return 1 if streng and (neu or erledigt) else 0
+
+
 def messe(dateien: list[Path], vorschau: Path | None = None) -> dict[Path, dict]:
     if vorschau:
         vorschau.mkdir(parents=True, exist_ok=True)
@@ -405,13 +508,15 @@ def messe(dateien: list[Path], vorschau: Path | None = None) -> dict[Path, dict]
 def pruefe(auswahl: list[Bild], vorschau: Path | None = None, kurz: bool = False) -> int:
     da = [d for b in auswahl for d in b.dateien if d.exists() and d.suffix == ".svg"]
     werte = messe(list(dict.fromkeys(da)), vorschau) if da else {}
-    n = 0
+    n, alt = 0, altbestand_platz()
     for b in auswahl:
         for d in b.dateien:
             if d.suffix != ".svg" and d.exists():
                 continue
             fehler, hinweise = bewerte(b, d, werte[d]) if d in werte else (
                 ([], [f"kein eigenes Gerüst {d.name}"]) if not b.offen and d != b.dateien[0] else (["Datei fehlt"], []))
+            if d in werte and d != b.dateien[0] and b.dateien[0] in werte and (mm := b.breite_mm(d)):
+                (hinweise if rel(d) in alt else fehler).extend(schreibplatz(werte[d], werte[b.dateien[0]], mm))
             n += len(fehler)
             if fehler or not kurz:
                 print(f"{'FEHLER' if fehler else 'ok    '} {b.id}: {rel(d)}")
@@ -486,6 +591,9 @@ def main() -> int:
         p = unter.add_parser(name)
         p.add_argument("--in", dest="bereich", help="nur dieser Ordner oder dieses Blatt")
         p.add_argument("--ids", action="store_true", help="nur ids bzw. Dateinamen, eine je Zeile")
+    p = unter.add_parser("schreibplatz")
+    p.add_argument("--in", dest="bereich", help="nur dieser Ordner")
+    p.add_argument("--pruefe", action="store_true", help="Exit 1 bei Gerüsten mit zu wenig Platz außerhalb des Altbestands")
     unter.add_parser("auftrag").add_argument("ids", nargs="+")
     p = unter.add_parser("pruefe")
     p.add_argument("ids", nargs="*")
@@ -500,6 +608,8 @@ def main() -> int:
         return liste(a.bereich, a.ids)
     if a.befehl == "luecken":
         return luecken(a.bereich, a.ids)
+    if a.befehl == "schreibplatz":
+        return platz(a.bereich, a.pruefe)
     if a.befehl == "entwurf":
         for p in a.bilder:
             if not p.exists():
