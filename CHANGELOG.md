@@ -1,5 +1,13 @@
 # Änderungen am Kern
 
+## 0.25.0 (27.12.2026)
+- Testgenerator in der öffentlichen Fassung (Lehrkraft 27.12.2026), Schalter `testgenerator: true` in der Freigabeliste, Standard aus.
+  Öffentlich sind nur der Komplettumfang (Materialdatei mit allen Aufgaben und allen Lösungen), die Instruktion und Seiten, die eine eingefügte
+  Auswahl (`TESTCODE …`) mit Lösung setzen. Vorschläge per Knopf, Aufgabenlisten der fertigen Tests und die Tests selbst bleiben intern; die
+  Schlussprüfung bricht sonst ab.
+- Neue Einstiegsseite `testgenerator/index.html` (auch intern): Assistenten einrichten, Themen, Feld für den TESTCODE. Links in der Navigation, auf der
+  Startseite und bei den Teststunden der öffentlichen Fassung. Blätter werden dadurch nicht neu exportiert.
+
 ## 0.24.0 (27.12.2026)
 - Testgenerator (`tools/testgenerator.py`, `docs/datenformate.md`, Abschnitt 19): je Teststelle aus `testgenerator/teststellen.yaml` eine Seite der internen
   Website, die per Knopf einen neuen Test mit Gruppe A, Gruppe B und Lösung aus dem Aufgabenpool zusammenstellt, ohne KI und ohne Server. Dazu

@@ -1,0 +1,92 @@
+{#- Einstieg in den Testgenerator (tools/testgenerator.py, docs/datenformate.md Abschnitt 19): alle Testaufgaben mit allen Lösungen als eine Datei,
+    Instruktion für den KI-Assistenten, Feld für den TESTCODE. Bewusst nur der Komplettumfang, keine Aufgaben oder Lösungen je Test. -#}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testgenerator {{ fach }}</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light;--akzent:#002060;--blau:#0070C0;--rand:#C3CBD6;--grau:#4A5565;--flaeche:#EEF1F5}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--flaeche);color:#14202E;font:16px/1.5 Arial,"Liberation Sans",Helvetica,sans-serif}
+.kopf{background:var(--akzent);color:#fff;padding:14px 20px 16px}
+.kopf>*{max-width:760px;margin:0 auto}
+.kopf a{color:#fff}
+h1{font-size:25px;line-height:1.2;margin:2px auto 4px;text-wrap:balance}
+h2{font-size:18px;line-height:1.25;margin:0 0 8px}
+p{margin:0 0 10px}
+main{max-width:800px;margin:0 auto;padding:20px}
+.karte{background:#fff;border:1px solid var(--rand);border-radius:8px;padding:16px;margin:0 0 16px}
+button,.knopf,textarea{font:inherit;color:inherit}
+button,.knopf{display:inline-block;cursor:pointer;background:#fff;border:1px solid var(--akzent);border-radius:6px;padding:9px 14px;min-height:44px;color:var(--akzent);text-decoration:none;text-align:center}
+button:hover,.knopf:hover{background:#E8EEF7}
+.haupt{background:var(--akzent);color:#fff;font-weight:700}.haupt:hover{background:#0B3480}
+:is(button,.knopf,textarea,a):focus-visible{outline:3px solid var(--blau);outline-offset:2px}
+.reihe{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+textarea{width:100%;border:1px solid var(--rand);border-radius:6px;padding:8px;resize:vertical}
+ol{padding-left:22px;margin:0 0 10px}li{margin:0 0 6px}
+.klein{font-size:14.5px;color:var(--grau)}
+.warnung{color:#8A2B0E}.warnung:empty{display:none}
+</style>
+</head>
+<body>
+<header class="kopf">
+{% if zurueck %}<p><a href="../index.html">Unterrichtsassistent {{ fach }}</a></p>{% endif %}
+<h1>Testgenerator {{ fach }}</h1>
+<p>Für Lehrkräfte: Tests mit Lösung aus {{ anzahl }} Aufgaben zusammenstellen.</p>
+</header>
+<main>
+<section class="karte">
+<h2>1. Assistenten einmalig einrichten</h2>
+{% if assistent.url %}<p>Der Assistent ist schon eingerichtet. Du kannst ihn öffnen oder einen eigenen anlegen.</p>
+<div class="reihe"><a class="knopf haupt" href="{{ assistent.url }}" target="_blank" rel="noopener">Assistenten öffnen</a></div>{% endif %}
+<ol>
+<li>Lege in {{ assistent.plattform or "deinem KI-Assistenten" }} einen neuen Assistenten an.</li>
+<li>Lade die Materialdatei herunter und dort als Hintergrundwissen hoch.</li>
+<li>Kopiere die Instruktion und füge sie dort ein.</li>
+<li>Gib den Assistenten nur für Lehrkräfte frei.</li>
+</ol>
+<div class="reihe"><a class="knopf" href="{{ material }}" download>Materialdatei ({{ material_kb }} KB)</a><button type="button" id="kopieren">Instruktion kopieren</button><a class="knopf" href="Instruktion.txt" download>Instruktion als Datei</a>
+{% if assistent.start %}<a class="knopf" href="{{ assistent.start }}" target="_blank" rel="noopener">{{ assistent.plattform }} öffnen</a>{% endif %}</div>
+<p class="klein">Die Materialdatei enthält immer alle Aufgaben mit allen Lösungen. Eine Auswahl für einen einzelnen Test gibt es hier nicht.</p>
+<textarea id="instruktion" hidden readonly>{{ instruktion }}</textarea>
+</section>
+<section class="karte">
+<h2>2. Test zusammenstellen lassen</h2>
+<p>Nenne dem Assistenten Thema und Wünsche. Er antwortet mit der Auswahl für Gruppe A und Gruppe B, mit den Lösungen und mit einer Zeile, die mit TESTCODE beginnt.</p>
+<p>Tests gibt es zu diesen Themen:</p>
+<ul>
+{% for s in stellen %}
+<li>{{ s.nr }}: {{ s.titel }} (Klasse {{ s.klasse }}, {{ s.uv }})</li>
+{% endfor %}
+</ul>
+</section>
+<section class="karte">
+<h2>3. Test und Lösung drucken</h2>
+<label for="auswahl">Füge die Zeile mit TESTCODE ein:</label>
+<textarea id="auswahl" rows="4" placeholder="TESTCODE {{ stellen[0].nr }} | A: … | B: …"></textarea>
+<div class="reihe"><button type="button" class="haupt" id="oeffnen">Test öffnen</button></div>
+<p class="klein warnung" id="meldung" role="status"></p>
+</section>
+</main>
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id), NR = {{ nummern|safe }};
+$("oeffnen").onclick = () => {
+  const t = $("auswahl").value, z = t.slice(Math.max(0, t.lastIndexOf("TESTCODE"))), nr = /TESTCODE\W*(\d+-\d+)/.exec(z);
+  $("meldung").textContent = !nr ? "Keine Auswahl gefunden. Kopiere die ganze Zeile, die mit TESTCODE beginnt." : !NR.includes(nr[1]) ? `Test ${nr[1]} gibt es nicht.` : "";
+  if (nr && NR.includes(nr[1])) location.href = nr[1] + ".html#" + encodeURIComponent(z);
+};
+$("kopieren").onclick = async e => {
+  const b = e.currentTarget, q = $("instruktion"), alt = b.textContent;
+  let ok = true;
+  try { await navigator.clipboard.writeText(q.value); } catch (x) { q.hidden = false; q.select(); ok = document.execCommand("copy"); q.hidden = true; b.focus(); }
+  b.textContent = ok ? "Kopiert" : "Bitte die Datei nehmen"; setTimeout(() => { b.textContent = alt; }, 1800);
+};
+})();
+</script>
+</body>
+</html>

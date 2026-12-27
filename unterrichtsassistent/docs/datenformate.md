@@ -1367,7 +1367,7 @@ Gezeichnete Einstiegsfolien (16:9, `blaetter/…/img/projektion/<name>.svg`, „
 
 ## 19. Testgenerator: `testgenerator/teststellen.yaml` (Modul `tools/testgenerator.py`)
 
-Je Teststelle eine Seite `testgenerator/<nr>.html` der internen Website, die im Browser einen neuen Test aus dem Aufgabenpool zusammenstellt, ohne KI
+Je Teststelle eine Seite `testgenerator/<nr>.html` der Website, die im Browser einen neuen Test aus dem Aufgabenpool zusammenstellt, ohne KI
 und ohne Server. Ohne die Datei gibt es keinen Testgenerator.
 
 ```yaml
@@ -1390,5 +1390,9 @@ stellen:
 - **Assistent:** Die Seite bietet Materialdatei (alle Aufgaben mit Erwartungshorizont) und Instruktion an (`testgenerator/instruktion.md`, `{{KATALOG}}` =
   Liste aller Aufgaben). Der Assistent antwortet mit `TESTCODE <nr> | A: <id>, … | B: <id>, …`; die Seite baut daraus den Test. Dieselbe Zeile
   steht in jeder Lösung, damit ein Test wiederzufinden ist.
-- **Nie öffentlich:** Seiten, Materialdatei und Lösungen; `tools/oeffentlich.py` bricht sonst ab.
+- **Einstieg:** `testgenerator/index.html` mit Materialdatei, Instruktion, Liste der Themen und einem Feld für den TESTCODE.
+- **Öffentlich** nur mit `testgenerator: true` in `veroeffentlichung/oeffentlich.yaml` (Standard aus). Grundsatz: immer der Komplettumfang (alle
+  Aufgaben, alle Lösungen in einer Datei), damit niemand gezielt für den eigenen Test lernen kann. Die Seiten je Teststelle setzen dort nur eine
+  eingefügte Auswahl: kein Knopf „Neuen Test erstellen“, keine Aufgabenliste, keine Listen der fertigen Tests (`vorgaben` leer). Die fertigen Tests und
+  alle Klausuren bleiben intern; `tools/oeffentlich.py` bricht sonst ab.
 - **Befehle:** `python3 tools/testgenerator.py --pruefe`; ohne Schalter nach `export/testgenerator/`, mit `--nur 9-5` nur eine Stelle.

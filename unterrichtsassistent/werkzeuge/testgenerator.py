@@ -5,6 +5,8 @@ Wunsch der Lehrkraft 27.12.2026 (docs/datenformate.md, Abschnitt 19). Je Eintrag
   testgenerator/<nr>.html   Seite mit allen Aufgaben der Teststelle, fertig gesetzt wie im Klausurbau. Ein Knopf wählt eine
                             Zusammenstellung mit den richtigen Punkten, Anforderungsbereichen und Themen, dazu eine gleich gebaute Gruppe B.
                             Test und Lösung sehen aus wie die gebauten Tests; Druck bzw. PDF über den Browser. Ohne KI, ohne Server.
+  testgenerator/index.html  Einstieg: Materialdatei, Instruktion, Feld für den TESTCODE. In der öffentlichen Fassung der einzige Weg zu einem Test:
+                            Die Seiten je Teststelle setzen dort nur eine eingefügte Auswahl und schlagen nichts vor.
 Dazu für einen KI-Assistenten, den nur Lehrkräfte öffnen können (z. B. AIS.chat):
   testgenerator/<material>  alle Aufgaben mit Erwartungshorizont als Markdown (Hintergrundwissen)
   Instruktion               testgenerator/instruktion.md mit dem Katalog der Aufgaben an der Stelle {{KATALOG}}
@@ -45,6 +47,7 @@ STELLEN = ROOT / "testgenerator" / "teststellen.yaml"
 INSTRUKTION = ROOT / "testgenerator" / "instruktion.md"
 ARBEIT = ROOT / "export" / ".cache" / "testgenerator"
 VORLAGE = KERN / "site" / "templates" / "testgenerator.html"
+EINSTIEG = KERN / "site" / "templates" / "testgenerator_start.html"
 MARKE = "tg-schnitt"                                   # HTML-Kommentare zwischen den Teilen des gesetzten Dokuments
 PLATZ = 9000                                           # M9001, Abbildung 9001 …: Platzhalter, die Seite nummeriert neu
 STELLEN_FELDER = {"nr", "titel", "klasse", "uv", "bauplaene", "weitere"}
@@ -239,7 +242,8 @@ def _satz_js() -> str:
     return masse.group(0) + "".join(t.group(0) for t in teile)
 
 
-def seitendaten(stelle: dict, pool: ap.Pool) -> dict:
+def seitendaten(stelle: dict, pool: ap.Pool, oeffentlich: bool = False) -> dict:
+    """oeffentlich: ohne die Aufgabenlisten der fertigen Tests (`vorgaben`), damit niemand sieht, was in welchem Test steht."""
     ids = aufgaben(stelle, pool)
     plan = _plan(stelle["bauplaene"][0])
     html = _setze(stelle, ids, pool)
@@ -257,7 +261,8 @@ def seitendaten(stelle: dict, pool: ap.Pool) -> dict:
     return {
         "nr": str(stelle["nr"]), "titel": stelle["titel"], "klasse": stelle["klasse"], "uv": stelle["uv"],
         "be": float(gesamt), "min": int(plan["zeit_min"]), "ziel": {k: round(float(v / gesamt * 100)) for k, v in sorted(summe.items())},
-        "abschnitte": [str(a["uv"]) for a in plan["abschnitte"]], "vorgaben": vorgaben,
+        "abschnitte": [str(a["uv"]) for a in plan["abschnitte"]], "vorgaben": [] if oeffentlich else vorgaben,
+        "oeffentlich": oeffentlich,
         "familien": nach_familie, "kern": sorted({pool.aufgaben[x].familie or x for x in vorgaben[0]}),
         "noten": [[int(k), float(v)] for k, v in sorted((schema.get("noten") or {}).items())], "notenhinweis": str(schema.get("hinweis") or ""),
         "aufgaben": {i: {"thema": str(a.meta.get("thema", i)), "be": float(a.be), "min": int(a.meta.get("zeit_min") or 0), "afb": _afb(a),
@@ -318,7 +323,7 @@ def _klartext(body: str, pool: ap.Pool) -> str:
 
 def materialdatei(daten: dict, pool: ap.Pool) -> str:
     """Alle Aufgaben aller Teststellen mit Kopfdaten, Material und Erwartungshorizont in einer Markdown-Datei."""
-    md = [f"# Testaufgaben {fach.name()}", "", "Nur für Lehrkräfte: enthält alle Aufgaben des Testpools mit Erwartungshorizont.",
+    md = [f"# Testaufgaben {fach.name()}", "", "Für Lehrkräfte: enthält alle Aufgaben des Testpools mit Erwartungshorizont.",
           "Jede Aufgabe beginnt mit ihrer ID. BE = Bewertungseinheiten, AFB = Anforderungsbereich. Aufgaben derselben Familie prüfen dasselbe mit "
           "anderen Stoffen oder Werten: höchstens eine davon je Test.", ""]
     for s in daten["stellen"]:
@@ -343,7 +348,7 @@ def _js(v) -> str:
     return json.dumps(v, ensure_ascii=False).replace("</", "<\\/").replace("<!--", "<\\!--")
 
 
-def baue(ziel: Path, nur: str | None = None, zurueck: bool = True) -> list[dict]:
+def baue(ziel: Path, nur: str | None = None, zurueck: bool = True, oeffentlich: bool = False) -> list[dict]:
     """Seiten, Materialdatei und Instruktion nach `ziel` (wird geleert). Liefert [{nr, titel, klasse, uv, seite, aufgaben}]."""
     daten = lade()
     fehler = pruefe()
@@ -359,16 +364,21 @@ def baue(ziel: Path, nur: str | None = None, zurueck: bool = True) -> list[dict]
     material, text = str(assi.get("materialdatei") or "Testaufgaben.md"), instruktion(daten, pool)
     (ziel / material).write_text(materialdatei(daten, pool), encoding="utf-8")
     (ziel / "Instruktion.txt").write_text(text, encoding="utf-8")
-    vorlage = Environment(trim_blocks=True, lstrip_blocks=True, autoescape=True).from_string(VORLAGE.read_text(encoding="utf-8"))
+    env = Environment(trim_blocks=True, lstrip_blocks=True, autoescape=True)
+    vorlage, einstieg = (env.from_string(v.read_text(encoding="utf-8")) for v in (VORLAGE, EINSTIEG))
+    material_kb = max(1, round((ziel / material).stat().st_size / 1000))
     with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as ex:
-        alle = list(ex.map(lambda s: seitendaten(s, pool), stellen))
+        alle = list(ex.map(lambda s: seitendaten(s, pool, oeffentlich), stellen))
     satz_js, erg = _satz_js(), []
     for d in alle:
         (ziel / f"{d['nr']}.html").write_text(vorlage.render(
             d=d, daten=_js(d), satz_js=satz_js, fach=fach.name(), assistent=assi, material=material, instruktion=text, zurueck=zurueck,
-            material_kb=max(1, round((ziel / material).stat().st_size / 1000))), encoding="utf-8")
+            oeffentlich=oeffentlich, material_kb=material_kb), encoding="utf-8")
         erg.append({"nr": d["nr"], "titel": d["titel"], "klasse": d["klasse"], "uv": d["uv"], "seite": f"{ORDNER}/{d['nr']}.html",
                     "aufgaben": len(d["aufgaben"])})
+    (ziel / "index.html").write_text(einstieg.render(
+        fach=fach.name(), assistent=assi, material=material, material_kb=material_kb, instruktion=text, zurueck=zurueck, stellen=alle,
+        nummern=_js([d["nr"] for d in alle]), anzahl=len({i for s in daten["stellen"] for i in aufgaben(s, pool)})), encoding="utf-8")
     return erg
 
 

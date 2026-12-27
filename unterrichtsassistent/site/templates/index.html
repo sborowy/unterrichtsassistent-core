@@ -19,6 +19,8 @@ abgeglichen mit dem Kernlehrplan NRW. Wähle links eine Stufe.</p>
 </table>
 {% if pool %}<p><a href="aufgabenpool.html">Aufgabenpool</a>: einzelne Klausur- und Testaufgaben nach
 Unterrichtsvorhaben ({{ pool.gruppen|sum(attribute="aufgaben", start=[])|length }} Aufgaben).</p>{% endif %}
+{% if testpool %}<p><a href="testgenerator/index.html" target="_blank" rel="noopener">Testgenerator</a>: alle Testaufgaben der Sekundarstufe I mit Lösungen als
+Materialdatei und Instruktion für einen KI-Assistenten.</p>{% endif %}
 {% if medien %}<p><a href="medien.html">Medien freigeben</a>: vorgeschlagene Videos und andere Medien an ihrer Einsatzstelle
 im Material; ein Klick kopiert den Prompt für die Freigabe.</p>{% endif %}
 <p class="hinweis">Beta: Inhalte werden aus dem Repository erzeugt. Fehlende Angaben sind als
