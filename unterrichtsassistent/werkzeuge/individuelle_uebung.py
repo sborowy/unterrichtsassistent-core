@@ -47,7 +47,14 @@ STANDARD = {
     "link_muster": "",
     "todo": "",
     "zusatz": "Ü-Blatt",
+    "selbsteinschaetzung": "gedruckt",     # gedruckt: Ampel-Tabelle auf dem Blatt | online: nur QR-Code (tools/selbstcheck.py)
+    "loesung_nach": "10",                 # Kurztest-Seite: Lösung erst so viele Minuten nach den Aufgaben zeigen, 0 = sofort
 }
+
+
+def sperre_minuten(root: Path = ROOT) -> int:
+    """Minuten, bis die Kurztest-Seite die Lösung zeigt."""
+    return int(konfig(root)["loesung_nach"])
 
 
 def konfig(root: Path = ROOT) -> dict:
@@ -59,6 +66,10 @@ def konfig(root: Path = ROOT) -> dict:
     erg = {**STANDARD, **{x: ("" if v is None else str(v)) for x, v in k.items()}}
     if erg["verweis"] not in ("kursverlauf", "link"):
         raise ValueError(f"schule/schule.yaml: individuelle_uebung.verweis „{erg['verweis']}“ (kursverlauf | link)")
+    if erg["selbsteinschaetzung"] not in ("gedruckt", "online"):
+        raise ValueError(f"schule/schule.yaml: individuelle_uebung.selbsteinschaetzung „{erg['selbsteinschaetzung']}“ (gedruckt | online)")
+    if not erg["loesung_nach"].isdigit():
+        raise ValueError(f"schule/schule.yaml: individuelle_uebung.loesung_nach „{erg['loesung_nach']}“ (ganze Minuten, 0 = sofort)")
     if "{domain}" in erg["link_muster"]:
         import fach
         erg["link_muster"] = erg["link_muster"].replace("{domain}", fach.domain())
@@ -89,6 +100,11 @@ def hat_uebung(pfad: Path, root: Path = ROOT) -> bool:
     return bool(b and b.hat_ue)
 
 
+def hat_ampel(pfad: Path, root: Path = ROOT) -> bool:
+    """Selbsteinschätzung zum Ankreuzen (Kompetenzcheck mit ampel=) auf dem Blatt."""
+    return re.search(r"^:{3,}\s*\{[^}\n]*\.kompetenzcheck[^}\n]*\bampel=", ab_nummern.quelltext(Path(pfad), root), re.M) is not None
+
+
 def fassungen(pfad: Path, teil: str = "haupt", root: Path = ROOT) -> list[str]:
     """Fassungen eines Teils. Hauptblatt: Schüler, Lösung und Lehrkraft (mit ::: lehrkraft außerhalb der individuellen Übung
     oder mit dem ToDo der Konfiguration), außer der YAML-Kopf nennt `fassungen:`; Ü-Blatt: Schüler, Lösung, Lehrkraft nur mit ::: lehrkraft darin, ohne Teile keine."""
@@ -117,12 +133,7 @@ def _liste(nummern) -> str:
 
 def _kopf_ab(pfad: Path, root: Path) -> tuple[str, dict, str]:
     text = ab_nummern.quelltext(pfad, root)
-    m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
-    try:
-        kopf = yaml.safe_load(m.group(1)) if m else {}
-    except yaml.YAMLError:
-        kopf = {}
-    kopf = kopf if isinstance(kopf, dict) else {}
+    kopf = ab_nummern.kopf_aus(text)
     return re.sub(r"\s+", " ", str(kopf.get("ab") or "")).strip(), kopf, text
 
 
@@ -192,8 +203,8 @@ def metadaten(pfad: Path, teil: str, root: Path = ROOT) -> dict:
     import dokumente
     k = konfig(root)
     m = {"ue_verweise": ue_verweise(pfad, root), "uebung_text": k["text"], "uebung_zusatz": k["zusatz"]}
-    if teil == "haupt" and hat_uebung(pfad, root):
-        if k["todo"].strip():
+    if teil == "haupt" and (hat_uebung(pfad, root) or (k["selbsteinschaetzung"] == "online" and hat_ampel(pfad, root))):
+        if k["todo"].strip() and hat_uebung(pfad, root):
             m["uebung_todo"] = k["todo"].strip()
         if k["verweis"] == "link" and k["link_muster"].strip():
             url = k["link_muster"].strip().replace("{name}", dokumente.exportname_datei(pfad, "uebung"))
@@ -204,6 +215,8 @@ def metadaten(pfad: Path, teil: str, root: Path = ROOT) -> dict:
             if url:
                 m["uebung_link"] = url
                 m["uebung_qr"] = str(qr_datei(url))
+                if k["selbsteinschaetzung"] == "online":
+                    m["uebung_selbstcheck"] = "online"
     try:                           # QR-Codes der AR-Modelle (::: {.ar-modell modell=…}), Fachwerkzeug tools/ar_modelle.py
         import ar_modelle          # im Fach-Repo (z. B. Chemie); ohne: keine AR-Modelle
     except ImportError:

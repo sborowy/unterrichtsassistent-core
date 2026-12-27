@@ -1,5 +1,53 @@
 # Änderungen am Kern
 
+## 0.20.0 (27.12.2026)
+- Kurzlink für jede PDF (`tools/pdf_kurzlinks.py`): je Fassung jedes Arbeitsblatts, Ü-Blatts und jeder Klausur ein fester Code in
+  `veroeffentlichung/kurzlinks_pdf.yaml`; `<code>/` leitet zur PDF derselben Website weiter. Im Kopf des Dokument-Viewers kopiert „Kurzlink
+  kopieren“ Kennung und Titel als formatierten Link, auch über http (VM). Ohne die Datei ändert sich nichts; einschalten: einmal
+  `python3 -m unterrichtsassistent einrichten` und `python3 tools/pdf_kurzlinks.py --vergeben`, Prüfung `--pruefen` in die Prüfliste.
+  Blätter werden dadurch nicht neu exportiert.
+- Viewer: In schmalen Desktop-Fenstern (bis 1250 px) behält der Titel seinen Platz (Seitenzahl ausgeblendet, „Teilen“ nur als Symbol).
+
+## 0.19.0 (27.12.2026)
+Ursachen aus dem Schülertest (2766 Befunde) statt Nachbesserung einzelner Blätter:
+- Schreibfelder: `::: karo` ohne `zeilen=` bekommt seine Höhe aus der Lösung derselben Aufgabe (3 Karozeilen je getippter Zeile, mindestens 3
+  Zeilen; Brüche, Listen und Tabellen zählen mit, ein „**Erwartungshorizont**“ hinter der Musterantwort nicht). `zeilen=` bleibt für Zeichnungen und Felder ohne Lösung. `tools/pruefe_schreibraum.py`
+  meldet von Hand geschätzte Höhen als Fehler (Ausnahme: `grund="…"` am Feld). **Fach-Repos müssen `zeilen=` dort streichen.**
+- Selbsteinschätzung (Ampel) und individuelle Übung stehen in einem Kasten nebeneinander; Verweise auf das eigene Blatt ohne dessen Bezeichnung.
+- Umbruch: Absätze eines Aufgabenauftrags werden nie geteilt (auch nicht, wenn die Aufgabe umbrechen darf); eine Quellenzeile bleibt bei ihrer Tabelle.
+- Karofelder zu Teilaufgaben a), b) stehen bündig mit den übrigen Feldern (ragten rechts über den Satzspiegel). Kompetenzcheck eines UV: Verweise
+  immer in eigener Zeile.
+- Lücken (`breite=`) sind mindestens so breit, wie das Lösungswort in Handschrift braucht (2,5 mm je Zeichen und 4 mm).
+- Tabellen in Aufgaben und Teilaufgaben nutzen immer den ganzen Satzspiegel. Titel mit Anführungszeichen stehen im Ü-Blatt in ‚…‘.
+- Tabellen im Beispielkasten bleiben im Rahmen (ragten rund 2 mm heraus).
+- Tabellenunterschrift und Quelle bleiben bei ihrer Tabelle. `selbstcheck.py` erkennt auch „::: kompetenzcheck“ ohne Klammern.
+- `tools/selbstcheck.py --pruefen`: Aufforderungen „Ampel ankreuzen“ auf Blättern ohne gedruckte Ampel sind ein Fehler.
+- Kompetenzcheck in mehreren Listen (Teil A, B, C): Für die Grenze von 8 Punkten zählt die Summe des Blatts; kurze Teile fehlten sonst im Druck.
+- Weniger halbleere Seiten: berechnete Tabellen (ab 4 Zeilen) und Aufgaben mit mehreren Schreibfeldern dürfen über die Seite laufen.
+- `tools/pruefe_schreibraum.py`: `.neueseite` ohne `grund="…"` ist ein Fehler (von Hand gesetzte Umbrüche ließen halbleere Seiten). **Fach-Repos müssen sie
+  streichen oder begründen.**
+- Tabellen zum Ausfüllen: Zeilen mit `[Antwort]{.loesung}` bekommen ihre Höhe aus der Antwort und der Spaltenbreite (kurze Antworten 8 mm).
+  Nicht gewählte Breiten („|---|---|“ über 72 Zeichen) und solche, in denen die Antworten viel höher würden, rechnet der Filter neu.
+- PDF: Karofelder werden am Seitenende höchstens um die Hälfte (mindestens 4 Zeilen) verlängert. Ist die letzte Seite weniger als
+  halb gefüllt, werden berechnete Felder und Tabellenzeilen um höchstens 20 % gekürzt (aufgerundet), wenn dadurch eine Seite wegfällt.
+- PDF: Auf einer Seite bleibt höchstens ein Viertel frei, sonst rückt der Inhalt der folgenden auf (Felder teilen, Kästen umbrechen, Abstände bis ein Viertel enger). Neu
+  `tools/pruefe_leerraum.py`: nennt die Seiten, auf denen etwas Unteilbares (Abbildung, Freifläche) doch eine Lücke lässt.
+- Umbruch: kein einzelnes Wort auf der letzten Zeile, Titel, Tabellenköpfe, Tipps und Merksätze gleichmäßig umbrochen, keine Silbentrennung in
+  Merksätzen, Beispielen, Tabellenköpfen und fetten Wörtern unter 15 Zeichen; mindestens drei Zeilen eines Absatzes je Seite; Text bleibt bei Liste,
+  Tabelle, Lückentext, Beispiel, Freifläche und Bild (auch mit Bildbeschreibung dazwischen).
+- Neu: Kurztest und Übung nach Maß (`tools/selbstcheck.py`, Datenformate Abschnitt 17). Mit `selbsteinschaetzung: online` steht auf dem Blatt statt der
+  Ampel nur ein QR-Code; dahinter schätzt ein Kurztest im Stil der Lernlandkarte jede Kompetenz ein und stellt die passenden Aufgaben als PDF
+  zusammen. Die Lösung ist eine eigene PDF und öffnet sich erst nach einer Wartezeit (`loesung_nach`, Standard 10 Minuten); beides zeigt der
+  Dokument-Viewer der Website, auch auf den Kurzpfaden (`vorschau/`). Fragen und Zusatzaufgaben liegen im Fach-Repo unter `selbstcheck/`. Standard bleibt `gedruckt`.
+- Schneller: YAML-Köpfe werden je Lauf nur einmal gelesen (Metadaten der Ü-Blätter).
+- Ketten aus drei oder mehr Arbeitsanweisungen („Stelle … . Miss … . Notiere …“) und Fälle „A: … B: …“ stehen untereinander.
+- Titel und Aufträge: `~tief~`, `*kursiv*` und Unicode-Ziffern (CO₂, Zn²⁺) wie im Text gesetzt; Aufträge der Freifläche 9,5 pt, nicht kursiv.
+- Neu `tools/pruefe_blattsatz.py`: Hinweise auf Messwertketten im Fließtext, doppelte Zählung „Schritt n“ und Sätze, die eine Lösung
+  vorwegnehmen.
+- Neu `tools/pruefe_rechnungen.py` (rechnet Zahlenketten mit Einheiten nach), `tools/pruefe_schuelertext.py` (Lehrkraft- und Werkzeugsprache
+  im gebauten Schülertext) und `tools/pruefe_begriffe.py` (Hinweisliste: Fachbegriff vor seiner Einführung; Endungen aus
+  `fachdaten/<fach>/begriffe.yaml`). Im Fach-Repo einmal `python3 -m unterrichtsassistent einrichten`.
+
 ## 0.18.0 (26.12.2026)
 - Wanderer auf dem Faden: dasselbe Motiv darf in `reise:` in mehreren Abschnitten stehen.
 - Lernlandkarten passen sich auf der Seite für Lernende dem Gerät an: `lernlandkarte.gliedere()` zerlegt das Plakat in Stationen, Schilder,

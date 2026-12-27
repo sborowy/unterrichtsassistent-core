@@ -205,9 +205,12 @@ th { background: var(--fuell-kopf); font-weight: bold; }
 /* 4.14 Karoraster: echtes 5-mm-Raster als Vektorgrafik (SVG vom Filter erzeugt) */
 .karo { width: fit-content; max-width: 175mm; margin: 4pt 0; break-inside: avoid; line-height: 0; }
 .karo svg { display: block; }
+li li > .karo { margin-left: -15mm; }   /* Feld zu a), b): bündig mit den Feldern der ganzen Aufgaben, sonst ragt es rechts über den Satzspiegel */
 ol .karo { margin-left: -7.5mm; }
 /* Tabellen und Abbildungen in einer Aufgabe: volle Satzspiegelbreite wie im docx */
 ol table, ol figure { margin-left: -7.5mm; width: 175mm; }
+ol > li > table, ol > li > .schreibtabelle > table { width: 175mm !important; }   /* pandoc setzt bei langen Tabellenzeilen style="width:100%" (Breite der Aufgabe statt des Satzspiegels) */
+li li > table, li li > .schreibtabelle > table { margin-left: -15mm; }
 figcaption strong { font-weight: bold; } /* 4.15: „Abbildung n:“ fett (Filter) */
 .tabellenunterschrift p { font-size: 9pt; margin: 2pt 0 4pt; text-align: center; }   /* wie figcaption (Lehrkraft 17.12.2026) */
 .formel { white-space: nowrap; }   /* Formeln nie umbrechen (Filter: Formeln_zusammenhalten; Lehrkraft 17.12.2026) */
@@ -229,6 +232,15 @@ figcaption strong { font-weight: bold; } /* 4.15: „Abbildung n:“ fett (Filte
 .uebungskasten.qr > p { align-self: start; }
 .uebungskasten.qr a { font-size: inherit; white-space: nowrap; }
 .uebungskasten.qr > p:has(> img:only-child) { align-self: center; grid-row: 1 / span 2; line-height: 0; }
+/* Selbsteinschätzung (Ampel) und individuelle Übung in einem Kasten: rechts eine schmale Spalte mit QR-Code und Kurzlink */
+.selbstcheck { display: grid; grid-template-columns: 1fr 28mm; column-gap: 1.5mm; margin: 8pt 0 0; break-inside: avoid; }
+.selbstcheck > .kompetenzcheck { margin: 0; }
+.selbstcheck > .kompetenzcheck table { margin-bottom: 0; }
+.uebungskasten.schmal { display: flex; flex-direction: column; justify-content: center; margin: 0; padding: 1.5pt 1mm;
+                        font-size: 9pt; line-height: 1.15; }
+.uebungskasten.schmal p { margin: 0; text-align: center; }
+.uebungskasten.schmal p:has(> img:only-child) { margin: 1mm 0; line-height: 0; }
+.uebungskasten.schmal a { font-size: 7.5pt; }
 .quellenangabe { font-size: 8pt; color: var(--rand-text); }
 /* Klausur aus dem Aufgabenpool (tools/klausur_bauen.py): Material M1, M2 … nicht über Seiten trennen */
 .klausurmaterial { break-inside: avoid; }
@@ -297,6 +309,8 @@ math, math * { font-family: var(--schrift); }
 math msub + :not(mo), math msup + :not(mo), math msubsup + :not(mo) { margin-left: -0.2em; }   /* Operatoren (+, →) behalten ihren Abstand */
 math:has(> semantics > mrow > :is(msub, msup, msubsup):last-child), math:has(> semantics > :is(msub, msup, msubsup):first-child),
 math:has(> mrow > :is(msub, msup, msubsup):last-child), math:has(> :is(msub, msup, msubsup):last-child) { margin-right: -0.2em; }
+/* dasselbe, wenn die Formel (\ce{…}) als eigene Gruppe in einer größeren steht: „ΔH(MgCl₂)“ */
+math mrow:has(> :is(msub, msup, msubsup):last-child) + :not(mo) { margin-left: -0.2em; }
 math mi { text-transform: none; font-style: italic; }
 math mi[mathvariant="normal"] { font-style: normal; }
 
@@ -315,8 +329,7 @@ math mi[mathvariant="normal"] { font-style: normal; }
 .freiflaechekopf { background: var(--fuell-kopf); border-bottom: 0.5pt dashed var(--rahmen-tabelle);
                    padding: 2pt 1.9mm; font-size: 10pt; font-weight: bold; color: var(--akzent); }
 .freiflaechekopf p { margin: 0; text-align: left; }
-.freiflaechehinweis p { margin: 2pt 1.9mm 0; font-size: 8.5pt; font-style: italic;
-                        color: var(--rand-text); text-align: left; }
+.freiflaechehinweis p { margin: 2pt 1.9mm 0; font-size: 9.5pt; text-align: left; }
 .freiflaecheinhalt { padding: 2pt 1.9mm 4pt; color: var(--blau); font-size: 10pt; }
 .freiflaecheinhalt p { text-align: left; }
 /* Farbige Hervorhebung zweier Beispiele nebeneinander (z. B. zwei Säuren): [Text]{.farbe-a} grün, [Text]{.farbe-b} orange.
@@ -325,7 +338,7 @@ math mi[mathvariant="normal"] { font-style: normal; }
 .farbe-b { color: #B34700; font-weight: bold; }
 .freiflaecheinhalt figure, .freiflaecheinhalt p:has(> img:only-child) { margin: 4pt 0; }
 /* Einleitende Zeile direkt vor einer Tabelle bzw. ein Lückentext vor seinem Wortspeicher bleibt mit ihr zusammen */
-p:has(+ table), p:has(+ .karo), .lueckentext:has(+ .wortspeicher) { break-after: avoid; }
+p:has(+ table), p:has(+ .karo), p:has(+ .freiflaeche), .lueckentext:has(+ .wortspeicher) { break-after: avoid; }
 /* Einleitender Absatz bleibt bei seinem Bild (Abbildung, Bildgitter, Wirkungsdiagramm) */
 p:not(.bildgitter > p):has(+ p > img:only-child), p:has(+ figure) { break-after: avoid; }
 
@@ -351,6 +364,7 @@ span.luecke.geloest u { text-decoration-thickness: 0.75pt; text-underline-offset
 .beispielkopf { background: var(--akzent); color: #fff; font-weight: bold; padding: 2pt 1.9mm; }
 .beispielkopf p { margin: 0; text-align: left; }
 .beispiel > *:not(.beispielkopf) { margin-left: 1.9mm; margin-right: 1.9mm; }
+.beispiel > table { width: calc(100% - 3.8mm) !important; }   /* 100 % und Seitenabstand zusammen ragten über den Rahmen */
 .beispiel > *:last-child { margin-bottom: 4pt; }
 .beispiel p { text-align: left; }
 .beispiel .schritt { border-left: 2.5pt solid var(--akzent); padding-left: 2.5mm; margin-top: 5pt; }
@@ -410,3 +424,33 @@ ol .lehrkraft { margin-left: -7.5mm; }
 /* ::: schreibtabelle um eine Tabelle zum Ausfüllen: hohe Zeilen zum Schreiben (Lehrkraft 10.12.2026: Schreibraum auf dem Blatt
    statt „Tabelle ins Heft übertragen“). Text oben in der Zelle. */
 .schreibtabelle td { height: 17mm; vertical-align: top; }
+
+/* Zeilen- und Seitenumbruch (Schülertest 23.–26.12.2026, Ursache „Umbruch“): Regeln statt Umformulieren einzelner Sätze.
+   - kein einzelnes Wort auf der letzten Zeile (pretty); kurze, freistehende Texte gleichmäßig auf ihre Zeilen verteilt (balance)
+   - keine Silbentrennung in Merksätzen, Beispielen, Tabellenköpfen und fetten Wörtern unter 15 Zeichen (Operatoren)
+   - kein Absatz mit nur ein oder zwei Zeilen auf einer Seite; Überschrift, Vorspann und Liste bzw. Tabelle bleiben beisammen */
+p, li, td { text-wrap: pretty; }
+h1.titel, h2, h3, h4, th, th p, figcaption, caption, .tipptext p, .hinweis p, .freiflaechekopf, .freiflaechehinweis p, .beispielkopf,
+.aufgabenkopf p, .merkkasten p, .wissenssicherung p { text-wrap: balance; }
+.aufgabenkopf p { text-align: left; }   /* sonst reißt der Blocksatz die erste von zwei Zeilen auf */
+.wissenssicherung p, .merkkasten p, .beispiel p, .beispiel li, th, th p { hyphens: manual; }
+strong { hyphenate-limit-chars: 15 6 6; }   /* Operatoren nie trennen; lange Fachwörter doch, sonst reißt der Blocksatz auf */
+td strong { hyphens: auto; }   /* schmale Spalten: lange Wörter dürfen nicht überlaufen */
+p, li, td { orphans: 3; widows: 3; }
+p:has(+ ul), p:has(+ ol), p:has(+ .schreibtabelle), p:has(+ .lueckentext), p:has(+ .bildgitter), p:has(+ .beispiel),
+p:has(+ .abbildung-beschreibung) { break-after: avoid; }   /* unsichtbare Bildbeschreibung: Das Bild folgt direkt danach */
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+/* Keine halbleeren Seiten (Lehrkraft 26.12.2026, A/B-Vergleich): Tabellen zum Ausfüllen mit berechneter Höhe laufen zwischen zwei
+   Zeilen weiter (Kopfzeile wiederholt sich), und eine Aufgabe mit mehreren Schreibfeldern darf nach einem Feld umbrechen. Text und
+   Feld einer Teilaufgabe bleiben zusammen. */
+table:has(td[data-berechnet]):has(tbody > tr:nth-child(4)) { break-inside: auto; }
+.aufgaben > ol > li:has(td[data-berechnet]), .gemeinsam > ol > li:has(td[data-berechnet]) { break-inside: auto; }
+.aufgaben > ol > li:has(.karo ~ * .karo, li .karo, .karo ~ .karo), .gemeinsam > ol > li:has(.karo ~ * .karo, li .karo, .karo ~ .karo) { break-inside: auto; }
+ol:has(+ .karo), ul:has(+ .karo), .tipp:has(+ .karo) { break-inside: avoid; break-after: avoid; }
+p:has(+ .tipp) { break-after: avoid; }
+/* Darf die Aufgabe umbrechen, bleibt trotzdem jeder Absatz ihres Auftrags ganz und bei seinen Teilaufgaben; die Quelle bleibt bei ihrer Tabelle */
+.aufgaben li > p, .gemeinsam li > p { break-inside: avoid; }
+p:has(> .quellenangabe:only-child) { break-before: avoid; break-inside: avoid; }
+.tabellenunterschrift { break-before: avoid; break-inside: avoid; }
+table:has(+ .tabellenunterschrift), .schreibtabelle:has(+ .tabellenunterschrift), table:has(+ p > .quellenangabe:only-child) { break-after: avoid; }

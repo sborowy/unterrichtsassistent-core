@@ -885,6 +885,7 @@ def baue_dokumente(blaetter, material_dir: Path, ziel_dir: Path, env, oeffentlic
     oeffentlich: ohne die Gruppe „Ursprüngliches Material“ (Herkunft, Personen; tools/oeffentlich.py).
     Leert ziel_dir vorher (Word-Dateien kommen aus dem Zwischenspeicher).
     Das Menü „Exportieren“ jeder Seite bietet PDF und Word aller Fassungen des Blatts."""
+    import pdf_kurzlinks
     if ziel_dir.exists():
         shutil.rmtree(ziel_dir)
     ziel_dir.mkdir(parents=True)
@@ -913,6 +914,8 @@ def baue_dokumente(blaetter, material_dir: Path, ziel_dir: Path, env, oeffentlic
                           status_titel=STATUS[blatt_status(b.meta)][1],
                           klp_hinweis=klp_hinweis_blatt(b.meta),
                           fassung=f, seiten=seitenliste, pdf=e["pdf"], docx=e["docx"],
+                          kurzlink=pdf_kurzlinks.fuer_viewer(b.pfad, f, teil, blatt_kennung(b, teil), anzeige_titel(b, teil),
+                                                             oeffentlich) if e["pdf"] else None,
                           fassungen=[{**x, "aktuell": x is e} for x in export],
                           referenzen=_referenzen(b, f, ziel_dir, vorhanden, teil),
                           info=_info_blatt(b, f, len(seitenliste), teil, oeffentlich), leer=LEER)

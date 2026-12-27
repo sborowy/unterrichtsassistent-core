@@ -13,13 +13,15 @@ Eine Markdown-Quelle ergibt drei Fassungen (docs/datenformate.md, Abschnitt „F
 - ::: leitfrage  Kasten mit der Problemfrage. Mit `leitfrage_schueler: leer` in fach.yaml ist er in der Schülerfassung leer
   (Kopf „Unsere Problemfrage“, Platz zum Schreiben), die Lösungsfassung zeigt die Frage als Vorschlag; Ausnahme je Kasten:
   ::: {.leitfrage gedruckt=ja}; hoehe=12 (mm, Standard 16) macht den leeren Kasten niedriger, wenn das Blatt sonst eine Seite länger wird.
-- ::: {.karo zeilen=4} :::  (Karoraster) erscheint nur in der Schülerfassung (breite=140: schmaler, z. B. neben QR-Code);
-  Höhe = zeilen × 5 mm. Vor einem Seitenumbruch verlängert tools/html2pdf.cjs ein Karofeld am Aufgabenende
+- ::: karo :::  (Karoraster) erscheint nur in der Schülerfassung (breite=140: schmaler, z. B. neben QR-Code); die Höhe berechnet
+  der Filter aus der Lösung derselben Aufgabe (schreibfelder). {.karo zeilen=4}: feste Höhe 4 × 5 mm für Zeichnungen und Felder
+  ohne Lösung. Vor einem Seitenumbruch verlängert tools/html2pdf.cjs ein Karofeld am Aufgabenende
   bis zum Seitenende (nur PDF, nur Karofelder).
 - ::: {.begleit karte="blaetter/…/AB02_….md"}  Begleitblatt zu einer Karte zum mehrfachen Gebrauch (schreibraum: karte im Kopf
   der Karte): wird durch die Aufgaben des Hauptblatts der Karte ersetzt (ohne Tipps und individuelle Übung), mit Karofeldern;
   die Karte selbst zeigt keine Karofelder (Lehrkraft 10.12.2026).
-- ::: schreibtabelle  um eine Tabelle zum Ausfüllen: hohe Zeilen (17 mm) zum Schreiben, nur CSS (styles/arbeitsblatt.css).
+- ::: schreibtabelle  um eine Tabelle zum Ausfüllen ohne [Antwort]{.loesung} in den Zellen: hohe Zeilen (17 mm), nur CSS
+  (styles/arbeitsblatt.css). Mit Antworten in den Zellen berechnet der Filter Zeilenhöhe und Spaltenbreite (schreibzellen).
 - ::: aufgaben  erhält den Aufgabenkopf „Bearbeite folgende Aufgaben:“; die
   nummerierten Listen darin werden über das ganze Blatt fortlaufend nummeriert.
   ::: {.aufgaben kopf=nein}  setzt die Aufgaben nach einem Zwischenabschnitt ohne
@@ -110,7 +112,7 @@ local UE_TITEL = 'Individuelle Übung'
 local blatt_teil = 'haupt'
 local karte = false            -- schreibraum: karte (Meta)
 local ue = { text = nil, zusatz = 'Ü-Blatt', todo = nil, link = nil, qr = nil, verweise = {},
-             titel = '', bezug = '' }
+             titel = '', bezug = '', eigenes = nil }
 -- AR-Modelle (::: {.ar-modell modell=…}): Link und QR-Code je Modell aus dem Metadatum ar_modelle (tools/ar_modelle.py)
 local ar_modelle = {}
 
@@ -257,6 +259,7 @@ local function Meta(m)
   ue.todo = m.uebung_todo
   ue.link = m.uebung_link and pandoc.utils.stringify(m.uebung_link) or nil
   ue.qr = m.uebung_qr and pandoc.utils.stringify(m.uebung_qr) or nil
+  ue.online = m.uebung_selbstcheck ~= nil and pandoc.utils.stringify(m.uebung_selbstcheck) == 'online'
   for _, e in ipairs(m.ar_modelle or {}) do
     local name, link, qr = pandoc.utils.stringify(e):match('^(.-)|(.-)|(.*)$')
     if name then ar_modelle[name] = { link = link, qr = qr } end
@@ -271,6 +274,7 @@ local function Meta(m)
     end
   end
   ue.titel = m.titel and pandoc.utils.stringify(m.titel) or ''
+  ue.eigenes = m.ab and pandoc.utils.stringify(m.ab):gsub('\u{00A0}', ' ') or nil   -- „AB 14“, für Verweise auf das eigene Blatt
   ue.bezug = k ~= '' and k or (m.ab and pandoc.utils.stringify(m.ab) or '')
   if blatt_teil == 'uebung' then
     if m.titel then m.titel = pandoc.MetaInlines(pandoc.Inlines(UE_TITEL .. ': ' .. ue.titel)) end
@@ -322,6 +326,50 @@ end
 
 -- docx: einzellige Tabelle mit Rahmen als OpenXML; der Inhalt (Pandoc-Blöcke) steht zwischen
 -- Anfang und Ende in der Zelle. stil: rahmen ('dashed'|'single'), farbe, fuell, kopffarbe, hoehe_mm
+-- titel= und hinweis= sind reiner Text; für Formelzeichen gelten darin ~tief~ und *kursiv* („p*K*~S~-Wert“).
+-- Unicode-Ziffern „CO₂“, „Zn²⁺“ werden wie im Text gesetzt (die fertigen Zeichen der Schrift sind winzig und stehen anders).
+local TIEF = { ['₀'] = '0', ['₁'] = '1', ['₂'] = '2', ['₃'] = '3', ['₄'] = '4', ['₅'] = '5', ['₆'] = '6', ['₇'] = '7', ['₈'] = '8', ['₉'] = '9' }
+local HOCH = { ['⁰'] = '0', ['¹'] = '1', ['²'] = '2', ['³'] = '3', ['⁴'] = '4', ['⁵'] = '5', ['⁶'] = '6', ['⁷'] = '7', ['⁸'] = '8', ['⁹'] = '9',
+               ['⁺'] = '+', ['⁻'] = '−' }
+local function zeichenlauf(text, tafel, mache, aus)      -- Text mit Folgen aus tafel; mache setzt eine Folge, aus nimmt den Rest auf
+  local rest, folge = '', ''
+  local function zu()
+    if folge ~= '' then
+      if rest ~= '' then aus(rest) end
+      mache(folge)
+      rest, folge = '', ''
+    end
+  end
+  for _, c in utf8.codes(text) do
+    local z = utf8.char(c)
+    if tafel[z] then folge = folge .. tafel[z] else zu(); rest = rest .. z end
+  end
+  zu()
+  if rest ~= '' then aus(rest) end
+end
+local function indexziffern(inls)
+  return inls:walk({ Str = function(x)
+    if not x.text:find('[\xC2\xE2]') then return nil end
+    local aus = pandoc.Inlines({})
+    zeichenlauf(x.text, TIEF, function(f) aus:insert(pandoc.Subscript(f)) end, function(t)
+      zeichenlauf(t, HOCH, function(f) aus:insert(pandoc.Superscript(f)) end, function(u) aus:insert(pandoc.Str(u)) end)
+    end)
+    return aus
+  end })
+end
+local function auszeichnen(text)
+  local aus, i = pandoc.Inlines({}), 1
+  while i <= #text do
+    local a, e, art, innen = text:find('([~%*])([^%s~%*]+)%1', i)
+    if not a then break end
+    if a > i then aus:extend(pandoc.Inlines(text:sub(i, a - 1))) end
+    aus:insert(art == '~' and pandoc.Subscript(innen) or pandoc.Emph(innen))
+    i = e + 1
+  end
+  if i <= #text then aus:extend(pandoc.Inlines(text:sub(i))) end
+  return indexziffern(aus)
+end
+
 local function docx_kasten(kopf, inhalt, stil)
   local twips = 9921 -- 175 mm
   local rand = ('w:val="%s" w:sz="8" w:space="0" w:color="%s"'):format(stil.rahmen or 'single', stil.farbe or 'A6A6A6')
@@ -335,7 +383,7 @@ local function docx_kasten(kopf, inhalt, stil)
     :format(twips, rand, rand, rand, rand, twips, hoehe, twips, fuell)
   if kopf and kopf ~= '' then
     anfang = anfang .. ('<w:p><w:r><w:rPr><w:b/><w:color w:val="%s"/></w:rPr><w:t xml:space="preserve">%s</w:t></w:r></w:p>')
-      :format(stil.kopffarbe or '002060', xml_esc(kopf))
+      :format(stil.kopffarbe or '002060', xml_esc((kopf:gsub('([~%*])([^%s~%*]+)%1', '%2'))))
   end
   local blocks = pandoc.Blocks({ pandoc.RawBlock('openxml', anfang) })
   blocks:extend(inhalt)
@@ -345,7 +393,7 @@ local function docx_kasten(kopf, inhalt, stil)
 end
 
 local function kopfdiv(text, klasse)
-  return pandoc.Div(pandoc.Para(pandoc.Inlines(text)), pandoc.Attr('', { klasse }))
+  return pandoc.Div(pandoc.Para(auszeichnen(text)), pandoc.Attr('', { klasse }))
 end
 
 local KREISZAHL = { ['\u{2460}'] = 1, ['\u{2461}'] = 2, ['\u{2462}'] = 3, ['\u{2463}'] = 4, ['\u{2464}'] = 5, ['\u{2465}'] = 6,
@@ -381,7 +429,7 @@ local function auftraege(text)
 end
 local function auftragsabsatz(text, docx)
   local zeilen = auftraege(text)
-  if #zeilen < 2 then return pandoc.Inlines(text) end
+  if #zeilen < 2 then return auszeichnen(text) end
   local aus = pandoc.Inlines({})
   for k, z in ipairs(zeilen) do
     local nummer = false
@@ -389,10 +437,10 @@ local function auftragsabsatz(text, docx)
     if not nummer then z = '\u{2022}\u{00A0}' .. z end
     if docx then
       if k > 1 then aus:insert(pandoc.LineBreak()) end
-      aus:extend(pandoc.Inlines(z))
+      aus:extend(auszeichnen(z))
     else
       if k > 1 then aus:insert(pandoc.Space()) end
-      aus:insert(pandoc.Span(pandoc.Inlines(z), pandoc.Attr('', { 'auftragszeile' })))
+      aus:insert(pandoc.Span(auszeichnen(z), pandoc.Attr('', { 'auftragszeile' })))
     end
   end
   return aus
@@ -441,12 +489,19 @@ end
 -- Nummerierte Schritte stehen untereinander, nie nebeneinander im Fließtext (Lehrkraft 24.12.2026): „(1) … (2) …“, „① … ② …“ und
 -- „Schritt 1: … Schritt 2: …“ in einem Absatz bekommen je Schritt eine eigene Zeile. Als Schritt zählt eine Nummer nur am Satz- oder
 -- Gliedanfang und nur in lückenloser Folge ab 1; Verweise im Satz („verschiebt (1) nach rechts“) und Gewichte („Preis (1)“) bleiben.
+-- Ebenso Fälle, Quellen und Angebote „A: … B: … C: …“ (Schülertest 26.12.2026).
 -- „1. … 2. …“ im Fließtext wird nicht umgesetzt (Verwechslung mit „1. Schale“): Dort gehört eine Liste ins Blatt.
 local function schritt_nummer(inls, i)
   local x = inls[i]
   local art = ''
+  if (x.t == 'Strong' or x.t == 'Emph') and #x.content > 0 then
+    -- Fälle „**A:** … **B:** …“, „*Stapel A:* … *Stapel B:* …“: Kennbuchstabe am Ende der Hervorhebung
+    local b = pandoc.utils.stringify(x):match('^%a*%s?([A-H]):$')
+    if b then return 'fall', b:byte() - 64 end
+  end
   if x.t == 'Strong' and #x.content > 0 then inls, i, x, art = x.content, 1, x.content[1], 'fett ' end
   if x.t ~= 'Str' then return nil end
+  if art == '' and x.text:match('^[A-H]:$') then return 'fall', x.text:byte() - 64 end
   if KREISZAHL[x.text] then return art .. 'kreis', KREISZAHL[x.text] end
   local n = x.text:match('^%((%d)%)$')
   if n then return art .. 'klammer', tonumber(n) end
@@ -520,6 +575,73 @@ local function Schritte_untereinander(el)
   end
   el.content = aus
   return el
+end
+-- Drei oder mehr Arbeitsanweisungen als Satzkette („Stelle … . Miss … . Notiere …“) stehen untereinander, je Anweisung eine Zeile
+-- (Schülertest 23.–26.12.2026: Lernende führen die erste aus und übersehen den Rest). Sätze ohne Anweisung bleiben bei der Anweisung
+-- davor. Gilt in der ganzen Schülersicht, nicht in Lösung, Lehrkraft-Kasten und Beispiel.
+local BEFEHL = {}
+for w in ([[
+  Bau Befestig Begründ Beobacht Berechn Beschreib Beschrift Beurteil Bestimm Bewert Deut Drück Entscheid
+  Entzünd Erhitz Erklär Erläuter Ermittl Ergänz Erstell Fass Formulier Füll Gieß Halt Häng Kennzeichn Kreuz
+  Lass Leg Leit Les Lös Markier Mess Misch Nehm Nenn Notier Nutz Ordn Prüf Rechn Reib Rühr Schalt Schließ
+  Schneid Schreib Schüttel Setz Skizzier Spül Stell Tauch Tausch Teil Trag Trockn Tropf Tupf Verbind
+  Vergleich Verschließ Verwend Wähl Wart Wieg Wiederhol Zähl Zeichn Zieh Zünd
+]]):gmatch('%S+') do
+  for _, e in ipairs({ '', 'e', 't', 'et' }) do BEFEHL[w .. e] = true end
+end
+for w in ('Gib Gebt Lies Miss Nimm Nehmt Messt Lest'):gmatch('%S+') do BEFEHL[w] = true end
+local OHNE_AUFTRAG = { 'loesung', 'erwartungshorizont', 'lehrkraft', 'beispiel', 'tipp', 'karo', 'wissenssicherung', 'merkkasten',
+                       'abbildung-todo', 'abbildung-beschreibung', 'medien-todo' }
+local AUFTRAGSKETTE = 3
+local function anweisungskette(el)
+  local inls = el.content
+  if schritte_teilen(inls) then return nil end
+  local starts, folge, laengste = {}, 0, 0
+  for i, x in ipairs(inls) do
+    if x.t == 'LineBreak' then return nil end                        -- schon von Hand gegliedert
+    local vor = inls[i - 2]
+    while vor and (vor.t == 'Strong' or vor.t == 'Emph') and #vor.content > 0 do vor = vor.content[#vor.content] end
+    local satzanfang = i == 1 or (ist_abstand(inls[i - 1]) and vor and
+                                  ((vor.t == 'Str' and vor.text:gsub('“', ''):find('[%.!%?:]%)?$') ~= nil) or false))
+    if satzanfang then
+      local wort = pandoc.utils.stringify(x):match('^[%aÄÖÜäöüß\128-\255]+')
+      if wort and BEFEHL[wort] then
+        starts[#starts + 1] = i
+        folge = folge + 1
+        laengste = math.max(laengste, folge)
+      else
+        folge = 0
+      end
+    end
+  end
+  if laengste < AUFTRAGSKETTE then return nil end
+  local aus = pandoc.Inlines({})
+  for i = 1, starts[1] - 1 do aus:insert(inls[i]) end
+  for k = 1, #starts do
+    local z = pandoc.Inlines({ pandoc.Str('\u{2022}\u{00A0}') })
+    for i = starts[k], (starts[k + 1] or #inls + 1) - 1 do z:insert(inls[i]) end
+    while ist_abstand(z[#z]) do z:remove(#z) end
+    if is_docx() then
+      if #aus > 0 then aus:insert(pandoc.LineBreak()) end
+      aus:extend(z)
+    else
+      if #aus > 0 and not ist_abstand(aus[#aus]) then aus:insert(pandoc.Space()) end
+      aus:insert(pandoc.Span(z, pandoc.Attr('', { 'auftragszeile' })))
+    end
+  end
+  el.content = aus
+  return el
+end
+local function Auftraege_untereinander(doc)
+  return doc:walk({
+    traverse = 'topdown',
+    Div = function(d)
+      for _, k in ipairs(OHNE_AUFTRAG) do if d.classes:includes(k) then return d, false end end
+    end,
+    Table = function(t) return t, false end,
+    Para = anweisungskette,
+    Plain = anweisungskette,
+  })
 end
 local function Schrittlisten(l)          -- Listenpunkte ohne Absatz (Plain); Tabellenzellen bleiben unberührt
   for _, punkt in ipairs(l.content) do
@@ -668,6 +790,11 @@ local function luecke(el)
     return pandoc.Str(('_'):rep(math.max(8, math.floor(n * 1.6 + 4))))
   end
   local breite = el.attributes.breite or ('%.1fem'):format(math.max(4, n * 0.75 + 2))
+  -- breite= ist ein Wunsch: Das Lösungswort muss in Handschrift hineinpassen (2,5 mm je Zeichen und 4 mm Rand, höchstens 100 mm)
+  local mm = tonumber((el.attributes.breite or ''):match('^([%d.]+)mm$'))
+  local rechnung = false
+  el.content:walk({ Math = function() rechnung = true end })
+  if mm and not rechnung then breite = ('%gmm'):format(math.max(mm, math.min(100, math.ceil(n * 2.5 + 4)))) end
   el.attributes.breite = nil
   el.attributes.style = 'width:' .. breite
   el.content = { pandoc.Str('\u{00A0}') }
@@ -684,6 +811,36 @@ local function verweis_zeile(inl)
   end
 end
 
+local SELBSTCHECK_MAX = 8   -- bis so viele Punkte ist die Checkliste die Selbsteinschätzung eines Blatts, darüber der Kompetenzcheck eines UV
+
+-- Verweise eines Punkts nur auf das eigene Blatt („→ AB 14, Aufgabe G1; AB 14, Aufgabe 2“ in AB 14): ohne die Bezeichnung des
+-- Blatts („→ Aufgabe G1, Aufgabe 2“). Zeigt einer auf ein anderes Blatt, bleibt alles stehen. Rückgabe: true, wenn gekürzt.
+local function verweis_kuerzen(inl)
+  if not ue.eigenes or ue.eigenes == '' then return false end
+  local start
+  for k, x in ipairs(inl) do
+    if x.t == 'Str' and x.text:sub(1, 3) == '\u{2192}' then start = k break end
+  end
+  if not start then return false end
+  local rest = pandoc.Inlines({})
+  for k = start, #inl do
+    local t = inl[k].t
+    if t ~= 'Str' and t ~= 'Space' and t ~= 'SoftBreak' then return false end
+    rest:insert(inl[k])
+  end
+  local text = pandoc.utils.stringify(rest):gsub('\u{00A0}', ' '):gsub('^\u{2192}%s*', '')
+  local teile, vorn = {}, ue.eigenes .. ', '
+  for teil in text:gmatch('[^;]+') do
+    teil = teil:match('^%s*(.-)%s*$')
+    if teil:sub(1, #vorn) ~= vorn then return false end
+    teile[#teile + 1] = teil:sub(#vorn + 1)
+  end
+  if #teile == 0 then return false end
+  while #inl >= start do inl:remove(#inl) end
+  inl:extend(pandoc.Inlines('\u{2192} ' .. table.concat(teile, ', ')))
+  return true
+end
+
 -- Kompetenzcheck mit ampel="sicher, unsicher, noch nicht": jede Checkliste (`- [ ] Ich kann …`)
 -- wird eine Tabelle mit dem Text links und je einem Kästchen pro Stufe (Kopfzeile = Stufen).
 function ampel_tabelle(blocks, ampel)
@@ -695,6 +852,8 @@ function ampel_tabelle(blocks, ampel)
     end
     return { pandoc.Plain(pandoc.Inlines('\u{2610}')) }
   end
+  local summe = 0
+  for _, b in ipairs(blocks) do if b.t == 'BulletList' then summe = summe + #b.content end end
   local aus = pandoc.Blocks({})
   for _, b in ipairs(blocks) do
     local ist_check = b.t == 'BulletList'
@@ -720,7 +879,9 @@ function ampel_tabelle(blocks, ampel)
         local inl = pandoc.Inlines(item[1].content)
         inl:remove(1)
         if inl[1] and inl[1].t == 'Space' then inl:remove(1) end
-        verweis_zeile(inl)
+        -- Selbsteinschätzung eines Blatts: gekürzter Verweis direkt hinter dem Satz. Kompetenzcheck eines UV (lange Liste): jeder
+        -- Verweis in eigener Zeile, damit alle Punkte gleich aussehen.
+        if not verweis_kuerzen(inl) or summe > SELBSTCHECK_MAX then verweis_zeile(inl) end
         local z = { { pandoc.Plain(inl) } }
         for _ = 1, #stufen do z[#z + 1] = kaestchen() end
         zeilen[#zeilen + 1] = z
@@ -909,6 +1070,7 @@ local function Div(el)
     el.attributes.titel, el.attributes.satz, el.attributes.ampel = nil, nil, nil
     if ampel and ampel ~= '' then
       el.content = ampel_tabelle(el.content, ampel)
+      el.classes:insert('ampel')
     else
       for _, b in ipairs(el.content) do
         if b.t == 'BulletList' then
@@ -944,12 +1106,13 @@ local function Div(el)
   if c:includes('karo') then
     if loesung then return {} end
     if karte and blatt_teil == 'haupt' then return {} end   -- Karte: Karofelder stehen auf dem Begleitblatt
-    local z = tonumber(el.attributes.zeilen or '3') or 3
+    local z = tonumber(el.attributes.zeilen or '3') or 3   -- ohne zeilen=: berechnet (schreibfelder)
     -- breite=<mm> (Vielfaches von 5, höchstens 175), z. B. 140 für ein Karofeld neben einem QR-Code
     local b = tonumber(el.attributes.breite or '175') or 175
     b = math.max(5, math.min(175, math.floor(b / 5) * 5))
     el.attributes.zeilen = nil
     el.attributes.breite = nil
+    el.attributes.grund = nil
     if FORMAT:match('html') then
       el.content = { pandoc.RawBlock('html', karo_svg(z, b)) }
     end
@@ -1383,8 +1546,8 @@ local function meta_inlines(v, standard)
 end
 
 -- Kasten der individuellen Übung (Stil wie ::: infokasten, mit Kopfzeile)
-local function ue_kasten(inhalt, mit_qr)
-  local kopf = UE_TITEL .. ' (freiwillig)'
+local function ue_kasten(inhalt, mit_qr, titel)
+  local kopf = titel or (UE_TITEL .. ' (freiwillig)')
   if is_docx() then
     return docx_kasten(kopf, inhalt, { rahmen = 'single', farbe = 'A6A6A6', fuell = 'F2F2F2', kopffarbe = '002060' })
   end
@@ -1392,6 +1555,58 @@ local function ue_kasten(inhalt, mit_qr)
   local klassen = { 'uebungskasten' }
   if mit_qr then klassen[#klassen + 1] = 'qr' end
   return pandoc.Blocks({ pandoc.Div(inhalt, pandoc.Attr('', klassen)) })
+end
+
+-- Selbsteinschätzung und individuelle Übung in einem Kasten (Lehrkraft 26.12.2026): links die Ampel-Tabelle, rechts eine schmale
+-- Spalte mit Aufgaben, QR-Code und Kurzlink. Nur HTML/PDF mit QR-Code, nur wenn die Selbsteinschätzung direkt davor steht und
+-- höchstens SELBSTCHECK_MAX Punkte hat (der Kasten bleibt auf einer Seite); sonst der Kasten über die ganze Breite.
+local function selbstcheck(davor, aufgaben)
+  if not FORMAT:match('html') or not (ue.link and ue.link ~= '' and ue.qr and ue.qr ~= '') then return nil end
+  if not (davor and davor.t == 'Div' and davor.classes:includes('kompetenzcheck') and davor.classes:includes('ampel')) then return nil end
+  local punkte = 0
+  davor:walk({ Table = function(t) for _, k in ipairs(t.bodies) do punkte = punkte + #k.body end end })
+  if punkte > SELBSTCHECK_MAX then return nil end
+  local anzeige, code = ue.link:gsub('^https?://', ''):match('^(.*/)([^/]*)$')
+  local link = anzeige and pandoc.Inlines({ pandoc.Str(anzeige), pandoc.RawInline('html', '<wbr>'), pandoc.Str(code) })
+    or pandoc.Inlines(ue.link)
+  local spalte = pandoc.Blocks({
+    kopfdiv(UE_TITEL, 'uebungkopf'),
+    pandoc.Para(pandoc.Inlines('freiwillig: ' .. aufgaben)),
+    pandoc.Para({ pandoc.Image({}, ue.qr, '', pandoc.Attr('', {}, { width = '15mm' })) }),
+    pandoc.Para({ pandoc.Link(link, ue.link) }),
+  })
+  return pandoc.Div({ davor, pandoc.Div(spalte, pandoc.Attr('', { 'uebungskasten', 'schmal' })) }, pandoc.Attr('', { 'selbstcheck' }))
+end
+
+-- Selbstcheck online (Lehrkraft 26.12.2026, schule.yaml: individuelle_uebung.selbsteinschaetzung: online): Statt der Ampel-Tabelle
+-- steht auf dem Blatt nur der QR-Code zu Kurztest, Selbsteinschätzung und Übung (tools/selbstcheck.py). Lange Checklisten
+-- (Kompetenzcheck am Ende eines UV, mehr als SELBSTCHECK_MAX Punkte) bleiben zusätzlich gedruckt.
+local function ist_ampel(b)
+  if not (b.t == 'Div' and b.classes:includes('kompetenzcheck') and b.classes:includes('ampel')) then return false end
+  local punkte = 0
+  b:walk({ Table = function(t) for _, k in ipairs(t.bodies) do punkte = punkte + #k.body end end })
+  return punkte > 0, punkte
+end
+
+-- ohne_ue: Blatt ohne individuelle Übung, der Kasten kommt an die Stelle der Tabelle (leerer ue-teil als Platzhalter)
+local function ohne_ampel(blocks, ohne_ue)
+  local da = false
+  local aus = pandoc.Blocks({})
+  -- Es zählt die Summe aller Listen des Blatts (wie KURZ_MAX in selbstcheck.py): Sonst fehlten im Druck die kurzen Teile
+  -- eines Kompetenzchecks, der in mehrere Listen (Teil A, B, C) gegliedert ist.
+  local summe = 0
+  for _, b in ipairs(blocks) do
+    local ampel, punkte = ist_ampel(b)
+    if ampel then summe = summe + punkte end
+  end
+  local kurz = summe <= SELBSTCHECK_MAX
+  for _, b in ipairs(blocks) do
+    local ampel = ist_ampel(b)
+    da = da or ampel
+    if not (ampel and kurz) then aus:insert(b) end
+    if ampel and ohne_ue then aus:insert(pandoc.Div({}, pandoc.Attr('', { 'ue-teil' }))) end
+  end
+  return aus, da
 end
 
 local UE_STANDARD_TEXT = 'Die Blätter für die individuelle Übung liegen im Kursverlauf.'
@@ -1409,7 +1624,7 @@ local function ue_aufteilen(doc)
       io.stderr:write('WARNUNG arbeitsblatt.lua: blatt_teil=uebung, aber das Blatt hat keine individuelle Übung\n')
     end
     local bezug = ue.bezug ~= '' and ('Arbeitsblatt ' .. ue.bezug) or 'Arbeitsblatt'
-    local text = 'Freiwillige Übung zum ' .. bezug .. (ue.titel ~= '' and (' „' .. ue.titel .. '“') or '')
+    local text = 'Freiwillige Übung zum ' .. bezug .. (ue.titel ~= '' and (' „' .. ue.titel:gsub('„', '‚'):gsub('“', '‘') .. '“') or '')
       .. ': für alle, die mehr üben oder sich vertiefen möchten. Die Nummern der Aufgaben laufen wie im Arbeitsblatt weiter ('
       .. nummern_text(nr) .. '). Kontrolliere deine Lösungen mit der Lösung zu diesem Blatt.'
     local aus = ue_kasten(pandoc.Blocks({ pandoc.Para(pandoc.Inlines(text)) }), false)
@@ -1421,8 +1636,10 @@ local function ue_aufteilen(doc)
     doc.blocks = aus
     return doc
   end
-  if #teile == 0 then return nil end
+  if #teile == 0 and not (ue.online and ue.link and ue.link ~= '') then return nil end
   local aus, gesetzt = pandoc.Blocks({}), false
+  local online = false
+  if ue.online and ue.link and ue.link ~= '' then doc.blocks, online = ohne_ampel(doc.blocks, #teile == 0) end
   for _, b in ipairs(doc.blocks) do
     if b.t == 'Div' and b.classes:includes('ue-teil') then
       if not gesetzt then
@@ -1430,7 +1647,11 @@ local function ue_aufteilen(doc)
         local mit_qr = ue.link and ue.link ~= ''
         local satz = pandoc.Inlines(nummern_text(nr) .. (#nr == 1 and ' steht' or ' stehen') .. ' auf einem eigenen Blatt'
           .. (mit_qr and '. ' or ', freiwillig für alle, die mehr üben oder sich vertiefen möchten. '))
-        satz:extend(meta_inlines(ue.text, UE_STANDARD_TEXT))
+        if online then
+          satz = pandoc.Inlines('Teste dich online: Was kannst du schon? Danach bekommst du passende Übungen als PDF:')
+        else
+          satz:extend(meta_inlines(ue.text, UE_STANDARD_TEXT))
+        end
         local inhalt = pandoc.Blocks({ pandoc.Para(satz) })
         if mit_qr then   -- flache Zeile: Text und Link links, kleiner QR-Code rechts
           satz:insert(pandoc.Space())
@@ -1440,7 +1661,8 @@ local function ue_aufteilen(doc)
             inhalt:insert(pandoc.Para({ pandoc.Image({}, ue.qr, '', pandoc.Attr('', {}, { width = '15mm' })) }))
           end
         end
-        aus:extend(ue_kasten(inhalt, mit_qr))
+        local zusammen = not online and selbstcheck(aus[#aus], nummern_text(nr))
+        if zusammen then aus[#aus] = zusammen else aus:extend(ue_kasten(inhalt, mit_qr, online and 'Kurztest und individuelle Übung')) end
         if ue.todo then
           local todo = meta_inlines(ue.todo, '')
           if #todo > 0 then
@@ -1519,10 +1741,206 @@ local function begleit_einbinden(doc)
   end })
 end
 
+-- ---------------------------------------------------------------- Schreibfelder aus der Lösung berechnen
+-- Regel (Lehrkraft 19.11.2026): etwa 3 Karozeilen (15 mm) je getippter Zeile der Lösung, lieber eine Seite mehr als zu enge
+-- Felder. Ein Karofeld ohne zeilen= bekommt seine Höhe aus der Lösung (bzw. dem Erwartungshorizont), die ihm in derselben
+-- Aufgabe folgt. zeilen= steht nur, wo der Text das nicht hergibt (Zeichnung, Feld ohne Lösung); tools/pruefe_schreibraum.py prüft das.
+local KARO_JE_ZEILE = 3        -- Karozeilen je getippter Zeile
+local ZEICHEN_JE_ZEILE = 95    -- getippte Zeichen je Zeile auf 175 mm
+local KARO_MIN = 3             -- kleinstes Feld
+local KEINE_ANTWORT = { lehrkraft = true, tipp = true, karo = true, schueler = true, ['abbildung-todo'] = true,
+                        ['abbildung-beschreibung'] = true, ['medien-todo'] = true }
+
+-- Länge eines Absatzes, wie die Lernenden ihn schreiben (TeX-Befehle zählen nicht), und ob ein Bruch vorkommt
+local function schreiblaenge(inls)
+  local n, bruch = 0, false
+  pandoc.Span(inls):walk({
+    Math = function(m)
+      local t = m.text
+      if t:find('\\d?frac') then bruch = true end
+      t = t:gsub('\\%a+', ''):gsub('[{}%^_%$\\%s]', '')
+      n = n + (utf8.len(t) or #t)
+    end,
+    Str = function(x) n = n + (utf8.len(x.text) or #x.text) end,
+    Space = function() n = n + 1 end,
+    SoftBreak = function() n = n + 1 end,
+  })
+  return n, bruch
+end
+
+local function karozeilen_text(inls, breite)
+  local summe, teil = 0, pandoc.Inlines({})
+  local function zu()
+    local n, bruch = schreiblaenge(teil)
+    if n > 0 then
+      summe = summe + math.max(bruch and 4 or 2, math.ceil(KARO_JE_ZEILE * n / (ZEICHEN_JE_ZEILE * breite)))
+    end
+    teil = pandoc.Inlines({})
+  end
+  for _, i in ipairs(inls) do
+    if i.t == 'LineBreak' then zu() else teil:insert(i) end
+  end
+  zu()
+  return summe
+end
+
+-- Karozeilen, die eine Lösung handschriftlich braucht; breite: Anteil der Satzspiegelbreite (Tabellenspalten)
+local function karozeilen(blocks, breite)
+  local z = 0
+  for _, b in ipairs(blocks) do
+    -- „**Erwartungshorizont …“ nach der Musterantwort richtet sich an die Prüfenden: niemand schreibt ihn ins Feld
+    if z > 0 and b.t == 'Para' and b.content[1] and b.content[1].t == 'Strong'
+      and pandoc.utils.stringify(b.content[1]):match('^Erwartungshorizont') then break end
+    if b.t == 'Para' or b.t == 'Plain' then
+      z = z + karozeilen_text(b.content, breite)
+    elseif b.t == 'BulletList' or b.t == 'OrderedList' then
+      for _, punkt in ipairs(b.content) do z = z + karozeilen(punkt, breite) end
+    elseif b.t == 'LineBlock' then
+      for _, zeile in ipairs(b.content) do z = z + karozeilen_text(zeile, breite) end
+    elseif b.t == 'Table' then
+      local reihen = pandoc.List({})
+      reihen:extend(b.head.rows)
+      for _, k in ipairs(b.bodies) do reihen:extend(k.body) end
+      for _, r in ipairs(reihen) do
+        local hoch = 0
+        for _, zelle in ipairs(r.cells) do hoch = math.max(hoch, karozeilen(zelle.contents, breite / #b.colspecs)) end
+        z = z + hoch
+      end
+    elseif b.t == 'BlockQuote' then
+      z = z + karozeilen(b.content, breite)
+    elseif b.t == 'Div' then
+      local zaehlt = true
+      for _, k in ipairs(b.classes) do if KEINE_ANTWORT[k] then zaehlt = false end end
+      if zaehlt then z = z + karozeilen(b.content, breite) end
+    end
+  end
+  return z
+end
+
+local function ist_karo(b) return b.t == 'Div' and b.classes:includes('karo') end
+
+local function schreibfelder(blocks)
+  for i, b in ipairs(blocks) do
+    if ist_karo(b) and not b.attributes.zeilen then
+      local z = 0
+      for j = i + 1, #blocks do
+        local n = blocks[j]
+        if ist_karo(n) then break end
+        if n.t == 'Div' and (n.classes:includes('loesung') or n.classes:includes('erwartungshorizont')) then
+          z = karozeilen(n.content, (tonumber(b.attributes.breite) or 175) / 175)
+          break
+        end
+      end
+      if z == 0 then
+        io.stderr:write('WARNUNG arbeitsblatt.lua: Karofeld ohne zeilen= und ohne Lösung mit Text in derselben Aufgabe\n')
+      end
+      b.attributes.zeilen = tostring(math.max(KARO_MIN, tonumber(b.attributes.mindestens) or 0, z))
+      b.attributes.mindestens = nil
+      b.attributes['data-berechnet'] = '1'
+    end
+  end
+  return blocks
+end
+
+-- Tabellen zum Ausfüllen: Zellen mit [Antwort]{.loesung} bekommen dieselbe Rechnung wie die Karofelder. Die Zeile wird so hoch, wie die
+-- längste Antwort in ihrer Spaltenbreite braucht; kurze Antworten (Zahl, Wort) 8 mm. Ohne Breitenangabe in der Quelle richtet sich die
+-- Spaltenbreite nach Text und Antwort, sonst würden gerade die leeren Spalten der Schülerfassung schmal.
+local KURZE_ANTWORT = 12       -- Zeichen
+local ZELLE_KURZ, ZELLE_RAND = 8, 2     -- mm; Rand: Innenabstand oben und unten
+local function mit_loesung(blocks)
+  local ja = false
+  pandoc.Div(blocks):walk({ Span = function(x) if x.classes:includes('loesung') then ja = true end end })
+  return ja
+end
+local function textlaenge(blocks)
+  local laengste, wort = 0, 0
+  for _, b in ipairs(blocks) do
+    if b.content and (b.t == 'Plain' or b.t == 'Para') then
+      laengste = math.max(laengste, (schreiblaenge(b.content)))
+      for w in pandoc.utils.stringify(b):gmatch('%S+') do wort = math.max(wort, utf8.len(w) or #w) end
+    end
+  end
+  return laengste, wort
+end
+local function schreibzellen(t)
+  if loesung or not FORMAT:match('html') then return nil end
+  local reihen, offen = pandoc.List({}), false
+  for _, k in ipairs(t.bodies) do reihen:extend(k.body) end
+  for _, r in ipairs(reihen) do for _, z in ipairs(r.cells) do offen = offen or mit_loesung(z.contents) end end
+  if not offen then return nil end
+  -- Zeilenhöhen (mm) bei gegebenen Spaltenbreiten; 0: keine Antwort in der Zeile
+  local function hoehen(breit)
+    local aus, summe = {}, 0
+    for k, r in ipairs(reihen) do
+      aus[k] = 0
+      for i, z in ipairs(r.cells) do
+        if mit_loesung(z.contents) then
+          local n = textlaenge(z.contents)
+          local mm = n <= KURZE_ANTWORT and ZELLE_KURZ
+            or math.max(2, karozeilen(z.contents, (z.col_span == 1 and #r.cells == #breit and breit[i]) or 1 / #r.cells)) * 5 + ZELLE_RAND
+          aus[k] = math.max(aus[k], mm)
+        end
+      end
+      summe = summe + aus[k]
+    end
+    return aus, summe
+  end
+  -- Spaltenbreiten nach Text und Antwort
+  local rechnung, gewicht, mindest, gesamt, frei = {}, {}, {}, 0, 1
+  for i = 1, #t.colspecs do gewicht[i], mindest[i] = 6, 0 end
+  local alle = pandoc.List({})
+  alle:extend(t.head.rows)
+  alle:extend(reihen)
+  for _, r in ipairs(alle) do
+    if #r.cells == #t.colspecs then
+      for i, z in ipairs(r.cells) do
+        local n, w = textlaenge(z.contents)
+        local antwort = mit_loesung(z.contents)
+        gewicht[i] = math.max(gewicht[i], antwort and math.min(90, math.max(12, 1.6 * n)) or math.min(60, n))
+        if not antwort then mindest[i] = math.max(mindest[i], (w + 3) / ZEICHEN_JE_ZEILE) end
+      end
+    end
+  end
+  for i = 1, #gewicht do gesamt = gesamt + gewicht[i]; frei = frei - mindest[i] end
+  for i = 1, #gewicht do rechnung[i] = frei > 0 and mindest[i] + frei * gewicht[i] / gesamt or gewicht[i] / gesamt end
+  local hoch, summe = hoehen(rechnung)
+  -- Breiten aus der Quelle gelten nur, wenn sie gewählt sind („|---|---|“ macht Pandoc bei Zeilen über 72 Zeichen zu gleich breiten
+  -- Spalten) und die Antworten darin nicht deutlich mehr Höhe brauchen als mit den berechneten.
+  local breit, gewaehlt = {}, false
+  for i, c in ipairs(t.colspecs) do
+    breit[i] = c[2]
+    if c[2] == nil then breit = nil; break end
+    gewaehlt = gewaehlt or math.abs(c[2] - t.colspecs[1][2]) >= 0.01
+  end
+  local hoch_quelle, summe_quelle
+  if breit and gewaehlt then hoch_quelle, summe_quelle = hoehen(breit) end
+  if summe_quelle and summe_quelle <= 1.2 * summe then
+    hoch = hoch_quelle
+  else
+    for i, c in ipairs(t.colspecs) do t.colspecs[i] = { c[1], rechnung[i] } end
+  end
+  local k = 0
+  for _, koerper in ipairs(t.bodies) do
+    for _, r in ipairs(koerper.body) do
+      k = k + 1
+      if hoch[k] > 0 then
+        for _, z in ipairs(r.cells) do
+          z.attr.attributes.style = ((z.attr.attributes.style or '') .. ';height:' .. hoch[k] .. 'mm'):gsub('^;', '')
+          z.attr.attributes['data-berechnet'] = '1'
+        end
+      end
+    end
+  end
+  return t
+end
+
 -- Meta zuerst (Lösungsschalter), dann Begleitblatt einbinden, Teile der individuellen Übung markieren, Spans/Divs, zuletzt Haupt- bzw. Ü-Blatt.
 return {
   { Meta = Meta },
   { Pandoc = begleit_einbinden },
+  { Blocks = schreibfelder },
+  { Pandoc = Auftraege_untereinander },
+  { Table = schreibzellen },
   { Pandoc = ue_markieren },
   { Pandoc = function(doc) zaehle_punkte(doc) end },
   { Div = Testkopf },

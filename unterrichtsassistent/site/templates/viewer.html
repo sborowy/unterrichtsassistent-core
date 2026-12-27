@@ -3,7 +3,8 @@
     Fassungen (viewer.css): Desktop mit festen Leisten; Tablet (bis 1023 px oder Touch) mit Leisten als Schubladen;
     Handy (bis 699 px) zusätzlich mit Werkzeugleiste unten (.v-werkzeuge). Am Desktop löst sich .v-werkzeuge auf (display: contents).
     Seiten: keine Bilddateien, viewer.js zeichnet sie mit pdf.js aus der PDF (data-pdf); die Platzhalter haben
-    schon das Seitenformat (aspect-ratio aus pdfinfo). Per file:// oder bei Fehlern erscheint #v-ohne-vorschau. -#}
+    schon das Seitenformat (aspect-ratio aus pdfinfo). Per file:// oder bei Fehlern erscheint #v-ohne-vorschau.
+    eingebettet (tools/selbstcheck.py): dieselbe Seite ohne Referenzen für eine PDF aus dem Browser; vorschau.js füllt sie. -#}
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -17,7 +18,7 @@
 </head>
 <body class="viewer">
 <a class="v-sprung unsichtbar-bis-fokus" href="#v-seiten">Zu den Seiten springen</a>
-<div class="v-rahmen" id="v-rahmen">
+<div class="v-rahmen{% if eingebettet %} ohne-links ohne-rechts{% endif %}" id="v-rahmen">
 
 <nav class="v-links" id="v-links" aria-label="Seitenübersicht">
   <h2 class="v-leistentitel">Seiten</h2>
@@ -35,7 +36,7 @@
 </nav>
 
 <header class="v-band" aria-label="Menüband">
-  <button type="button" class="v-schliessen" id="v-schliessen" title="Dieses Fenster schließen und zum Unterrichtsassistenten zurückkehren">
+  <button type="button" class="v-schliessen" id="v-schliessen" title="{{ 'Vorschau schließen' if eingebettet else 'Dieses Fenster schließen und zum Unterrichtsassistenten zurückkehren' }}">
     <svg class="v-icon" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><path d="M4 4l10 10M14 4L4 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
     <span>Schließen</span></button>
   <div class="v-titel">
@@ -52,6 +53,11 @@
     <button type="button" class="v-zk v-zwert" data-zoom="0" title="An Breite anpassen (Taste 0)" aria-label="Zoom zurücksetzen: an Breite anpassen">85 %</button>
     <button type="button" class="v-zk" data-zoom="+" title="Vergrößern (Taste +)" aria-label="Vergrößern">+</button>
   </div>
+  {% endif %}
+  {#- Kurzlink der PDF dieser Seite (tools/pdf_kurzlinks.py); eingebettete Kurztest-Seiten haben keine PDF mit fester Adresse -#}
+  {% if kurzlink and not eingebettet %}
+  <button type="button" class="v-link-knopf" id="v-link-knopf" data-url="{{ kurzlink.url }}" data-text="{{ kurzlink.text }}"
+    title="Kurzlink zu dieser PDF kopieren: fügt „{{ kurzlink.text }}“ als Link ein"><svg class="v-icon v-icon-ok" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="v-icon v-icon-link" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 14a4.2 4.2 0 0 0 6 .4l3.2-3.2a4.2 4.2 0 0 0-6-6L11.6 6.8M14 10a4.2 4.2 0 0 0-6-.4l-3.2 3.2a4.2 4.2 0 0 0 6 6l1.6-1.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="v-link-text" aria-live="polite">Kurzlink<span class="v-link-lang"> kopieren</span></span></button>
   {% endif %}
   <div class="v-export">
     <button type="button" class="knopf v-export-knopf" id="v-export-knopf" aria-haspopup="menu"
@@ -71,14 +77,14 @@
         <a role="menuitem" class="v-ico v-pdf-dl" data-fassung="{{ f.fassung }}" href="{{ f.pdf }}" download="{{ f.pdf.rsplit('/', 1)[-1] }}" title="PDF herunterladen"{{ beschr|safe }}>
           <svg class="v-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="v-sr">PDF herunterladen</span></a></li>
       {% else %}<li role="none" class="v-fmt"><span class="v-fmt-name v-aus" role="menuitem" aria-disabled="true" tabindex="-1" data-fassung="{{ f.fassung }}"><strong>PDF</strong><span class="v-menue-info">noch nicht erzeugt</span></span></li>{% endif %}
-      <li role="none" class="v-fmt"><span class="v-fmt-name"><strong>Word (.docx)</strong><span class="v-menue-info">zum Weiterbearbeiten</span></span>
+      {% if f.docx %}<li role="none" class="v-fmt"><span class="v-fmt-name"><strong>Word (.docx)</strong><span class="v-menue-info">zum Weiterbearbeiten</span></span>
         <a role="menuitem" class="v-ico {{ 'v-word' if f.aktuell else 'v-word-andere' }}" data-fassung="{{ f.fassung }}" href="{{ f.docx.pfad }}" download="{{ f.docx.name }}" title="Word herunterladen"{{ beschr|safe }}>
-          <svg class="v-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="v-sr">Word herunterladen</span></a></li>
+          <svg class="v-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="v-sr">Word herunterladen</span></a></li>{% endif %}
       {% endfor %}
     </ul>
   </div>
-  <button type="button" class="v-umschalter" data-leiste="v-rechts" aria-controls="v-rechts" aria-expanded="true"
-    title="Referenzen und Informationen ein- oder ausblenden"><span class="v-lang">Referenzen</span><span class="v-kurz">Infos</span> <svg class="v-icon" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><rect x="1.9" y="2.9" width="14.2" height="12.2" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11.4 3v12" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+  {% if not eingebettet %}<button type="button" class="v-umschalter" data-leiste="v-rechts" aria-controls="v-rechts" aria-expanded="true"
+    title="Referenzen und Informationen ein- oder ausblenden"><span class="v-lang">Referenzen</span><span class="v-kurz">Infos</span> <svg class="v-icon" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><rect x="1.9" y="2.9" width="14.2" height="12.2" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11.4 3v12" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>{% endif %}
   </div>
 </header>
 
@@ -103,6 +109,7 @@
 
 <div class="v-schleier" id="v-schleier" aria-hidden="true"></div>
 
+{% if not eingebettet %}
 <aside class="v-rechts" id="v-rechts" aria-label="Referenzen und Informationen">
   <section class="v-abschnitt" aria-labelledby="v-ref-titel">
     <h2 id="v-ref-titel">Referenzen</h2>
@@ -141,9 +148,10 @@
   </section>
   <p class="v-zurueck klein"><a href="../index.html">Zum Unterrichtsassistenten</a></p>
 </aside>
+{% endif %}
 
 </div>
 {% if seiten and pdf %}<script src="../vendor/pdfjs-3.11.174/pdf.min.js"></script>{% endif %}
-<script src="../viewer.js"></script>
+<script src="../{{ 'vorschau' if eingebettet else 'viewer' }}.js"></script>
 </body>
 </html>

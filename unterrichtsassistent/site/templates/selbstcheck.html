@@ -1,0 +1,253 @@
+{#- Kurztest, Selbsteinschätzung und Übung nach Maß (tools/selbstcheck.py), im Stil der Lernlandkarte: Stationen am roten Faden,
+    gelbe Schilder, Zielflagge. Ohne fremde Server; Übung und Lösung entstehen im Browser aus vorrat.pdf (pdf-lib), angezeigt im Dokument-Viewer
+    der Website (vorschau/). Die Lösung ist D.sperre Minuten lang gesperrt. Nur auf dem Gerät gemerkt (localStorage): Einschätzung und Beginn je Aufgabe. -#}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>{{ d.ab }}: {{ titel_text }}</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light;--schrift:Arial,"Liberation Sans",Helvetica,sans-serif;--papier:#F6F3EC;--sand:#EFE6D2;--tinte:#14233A;--grau:#4B5666;--faden:#D7263D;--schild:#F5C400;--farbe:{{ m.farbe }};--gut:#CDE7C6;--halb:#FFE08A;--offen:#F6C3B4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--papier);color:var(--tinte);font:17px/1.45 Arial,"Liberation Sans",Helvetica,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left,0px)) 48px}
+h1{font-size:clamp(26px,6.4vw,38px);line-height:1.12;letter-spacing:-.01em;margin:0 0 8px;text-wrap:balance;hyphens:auto}
+h2{font-size:23px;line-height:1.2;margin:0 0 6px}
+p{margin:0 0 12px}
+.oben{color:#A93226;font-weight:700;letter-spacing:.09em;font-size:13px;text-transform:uppercase;margin:0 0 6px}
+button,.knopf{font:inherit;color:inherit;cursor:pointer}
+:is(button,.knopf,summary,a):focus-visible{outline:3px solid #2F6FB5;outline-offset:3px}
+.station{background:#fff;border:4px solid var(--farbe);border-radius:14px;overflow:hidden;position:relative}
+.station>.leiste{background:var(--farbe);color:#fff;font-weight:700;padding:6px 14px 7px;font-size:17px;display:flex;justify-content:space-between;gap:12px}
+.station>.innen{padding:16px 16px 18px}
+.bild svg{display:block;width:min(100%,330px);height:auto;margin:0 auto}
+.wahl{display:grid;gap:10px;margin-top:14px}
+.schild{display:block;width:100%;background:var(--schild);border:3px solid var(--tinte);border-radius:11px;padding:12px 16px;text-align:center;font-weight:700;font-size:19px;line-height:1.25;text-decoration:none;color:var(--tinte);min-height:52px}
+.schild small{display:block;font-weight:400;font-size:15px;margin-top:2px}
+.schild:hover{background:#FFD633}
+.schild:disabled{opacity:.5;cursor:default}
+.zweit{background:#fff}.zweit:hover{background:#F1F5FA}
+.faden{display:block;width:100%;height:54px;overflow:visible}
+.zurueck{background:none;border:0;padding:12px 0;min-height:44px;text-decoration:underline;text-underline-offset:3px;color:var(--grau)}
+.antworten{display:grid;gap:10px;margin-top:14px}
+.antworten button{text-align:left;background:#fff;border:2.5px solid #C5CCD6;border-radius:11px;padding:12px 14px;min-height:52px;line-height:1.35}
+.antworten button:hover{border-color:var(--farbe)}
+.antworten button[aria-pressed=true]{border-color:var(--farbe);background:#EEF4FB;box-shadow:inset 0 0 0 1px var(--farbe)}
+.antworten .weiss-nicht{color:var(--grau);border-style:dashed}
+.frage{font-size:20px;font-weight:700;line-height:1.35;margin:0}
+.weg{list-style:none;margin:0;padding:0 0 0 34px;position:relative}
+.weg>svg{position:absolute;left:0;top:0;width:28px;height:100%;overflow:visible}
+.weg>li{position:relative;background:#fff;border:3px solid var(--rand,#C5CCD6);border-radius:12px;margin:0 0 14px;padding:12px 14px}
+.weg>li::before{content:"";position:absolute;left:-31px;top:16px;width:17px;height:17px;border-radius:50%;background:var(--punkt,#fff);border:3px solid var(--tinte)}
+.weg p{margin:0 0 9px;font-weight:700;line-height:1.35}
+.drei{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.drei button{border:2px solid #C5CCD6;border-radius:9px;background:#fff;min-height:46px;padding:4px 1px;font-size:15.5px}
+.drei button[aria-pressed=true]{border-color:var(--tinte);font-weight:700}
+.drei button[aria-pressed=true][data-n="0"]{background:var(--gut)}.drei button[aria-pressed=true][data-n="1"]{background:var(--halb)}.drei button[aria-pressed=true][data-n="2"]{background:var(--offen)}
+.weg small{display:block;font-size:15px;line-height:1.4;color:var(--grau);margin-top:9px}
+.fertig{background:#E3EEE1;border-radius:14px;padding:16px;margin-top:4px;display:grid;gap:10px}
+.fertig p{margin:0}.fertig p:empty{display:none}
+.paar{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.loesung{border-top:3px solid #fff;margin-top:6px;padding-top:14px;display:grid;gap:10px}
+.uhr{height:12px;border-radius:6px;background:#fff;border:2px solid var(--tinte);overflow:hidden}.uhr i{display:block;height:100%;background:var(--faden);transform-origin:left}
+.link{background:none;border:0;padding:6px 0;text-decoration:underline;text-underline-offset:3px;min-height:32px}
+.vorschau{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:10;background:#e8eaee}
+html:has(.vorschau){overflow:hidden}
+details{margin-top:18px;background:#fff;border:2px solid #C5CCD6;border-radius:12px;padding:0 14px}
+summary{cursor:pointer;font-weight:700;padding:13px 0;min-height:48px}
+details ol{margin:0 0 12px;padding-left:24px}details li{margin:0 0 12px}
+.ist-richtig{color:#22602F;font-weight:700}.ist-falsch{color:#A3261B}
+.mehr{margin-top:22px;font-size:15px;color:var(--grau)}.mehr a{color:inherit}
+#meldung{min-height:1.4em}
+[hidden]{display:none!important}
+{{ mathe|safe }}
+math{white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){.faden .laeufer{transition:transform .45s ease}.neu{animation:rein .25s ease-out}@keyframes rein{from{opacity:0;transform:translateX(14px)}}}
+</style>
+</head>
+<body>
+<main>
+<section id="start">
+<p class="oben">{{ fach }} {{ d.kurs }} · {{ d.thema }}</p>
+<h1>{{ titel|safe }}</h1>
+<svg class="faden" id="faden0" aria-hidden="true"></svg>
+<div class="station"><div class="leiste"><span>{{ d.ab }}</span></div><div class="innen">
+{% if m.bild %}<div class="bild">{{ m.bild|safe }}</div>{% endif %}
+<div class="wahl" id="weiter-box" hidden><button class="schild" id="weiter">Weiter mit deiner Übung<small id="weiter-text"></small></button></div>
+{% if d.punkte %}<p style="text-align:center;font-weight:700;font-size:20px;margin-top:10px">Was kannst du schon?</p>
+<p style="text-align:center">Finde es heraus. Danach bekommst du eine Übung als PDF, die zu dir passt.</p>
+<div class="wahl">
+{% if hat_test %}<button class="schild" id="los-test">Kurztest starten<small id="umfang"></small></button>{% endif %}
+<button class="schild{% if hat_test %} zweit{% endif %}" id="los-ein">Selbst einschätzen<small>{{ d.punkte|length }} Kompetenz{{ "en" if d.punkte|length > 1 }}</small></button>
+</div>{% else %}<p style="text-align:center;font-weight:700;font-size:20px;margin-top:10px">Wie viel Hilfe möchtest du?</p>
+<div class="wahl" id="hilfe"><button class="schild zweit" data-n="0">Übung ohne Tipps</button><button class="schild zweit" data-n="1">Mit Tipps auf dem Kopf<small>nur bei Bedarf nachsehen</small></button><button class="schild zweit" data-n="2">Mit offenen Tipps</button></div>{% endif %}
+</div></div>
+{% if dateien %}<p class="mehr" id="alles">Ohne Auswahl: <a class="link" id="alle" href="{{ dateien.aufgaben }}">alle Aufgaben</a> und <button class="link" id="alle-loesung">Lösung</button> als PDF. <span id="alle-text" role="status"></span></p>{% endif %}
+</section>
+
+<section id="test" hidden>
+<svg class="faden" id="faden1" role="img"></svg>
+<div class="station"><div class="leiste"><span id="wo"></span><span>{{ d.ab }}</span></div><div class="innen" id="karte" tabindex="-1" style="outline:0"></div></div>
+<button class="zurueck" id="zurueck">Zurück</button>
+</section>
+
+<section id="ergebnis" hidden>
+<p class="oben">{{ d.ab }}</p>
+<h1 id="eh" tabindex="-1" style="outline:0"></h1>
+<p id="etext"></p>
+<ol class="weg" id="weg"></ol>
+<div class="fertig"><h2>Deine Übung</h2><p id="umfang2"></p>
+<button class="schild" id="machen">Übung als PDF erstellen</button>
+<div class="paar" id="uebung" hidden><button class="schild" id="oeffnen">Übung ansehen</button><button class="schild zweit" id="sichern">Übung herunterladen</button></div>
+<p id="meldung" role="status"></p>
+<div class="loesung" id="loesung" hidden><h2>Lösung</h2><p id="l-text"></p><div class="uhr" id="l-uhr" aria-hidden="true"><i></i></div>
+<div class="paar"><button class="schild" id="l-oeffnen">Lösung ansehen</button><button class="schild zweit" id="l-sichern">Lösung herunterladen</button></div></div></div>
+<details id="kontrolle" hidden><summary>Fragen und richtige Antworten ansehen</summary><ol id="antworten"></ol></details>
+<button class="zurueck" id="neu">Von vorn beginnen</button>
+</section>
+<p class="mehr">Deine Einschätzung wird nur auf diesem Gerät gemerkt und nicht verschickt.</p>
+</main>
+<script src="../{{ vendor }}/pdf-lib.min.js" defer></script>
+<script>{
+const D={{ js|safe }},P=D.punkte,ST=['sicher','unsicher','noch nicht'],$=i=>document.getElementById(i);
+// Auf dem Gerät gemerkt: Stufen und Beginn je Aufgabe (sperrt der Bildschirm oder schließt die Seite, läuft die Zeit weiter)
+let merk={seit:{}};try{merk={...merk,...JSON.parse(localStorage.getItem('uebung-'+D.code))}}catch(e){}
+const merke=x=>{Object.assign(merk,x);try{localStorage.setItem('uebung-'+D.code,JSON.stringify(merk))}catch(e){/* privates Fenster */}};
+const beginne=nrn=>{const t=Date.now(),s={...merk.seit};for(const n of nrn)if(!(s[n]<=t))s[n]=t;merke({seit:s})};
+// Millisekunden bis zur Lösung; ein neuer Beginn zählt nur für Aufgaben, die vorher nicht dabei waren
+const rest=nrn=>D.sperre?Math.max(0,...nrn.map(n=>merk.seit[n]===undefined?Infinity:merk.seit[n]+D.sperre*60000-Date.now())):0;
+const uhrzeit=ms=>{const t=Math.ceil(ms/1000);return`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`};
+// Anzeige im Dokument-Viewer der Website; „Zurück“ des Browsers schließt sie
+async function zeigePdf(blob,name,titel){
+ const f=document.createElement('iframe'),url=URL.createObjectURL(blob),vorher=document.activeElement;
+ f.className='vorschau';f.title=titel;f.src='../vorschau/dok/index.html';f.vorschau={daten:new Uint8Array(await blob.arrayBuffer()),url,name,kennung:{{ d.ab|tojson }},titel};
+ const zu=()=>{removeEventListener('popstate',zu);f.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);vorher?.focus({preventScroll:true})};
+ f.addEventListener('zu',()=>history.back());addEventListener('popstate',zu);history.pushState({vorschau:1},'');document.body.append(f);f.focus()}
+function sichere(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+const mische=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let F=[],nr=0,stufe=P.map(()=>null),nachTest=false;
+// Wellenlinie wie der rote Faden der Karte
+const welle=(w,y)=>{const n=Math.max(2,Math.round(w/46)),s=w/n;let d=`M0 ${y}`;for(let i=0;i<n;i++)d+=`Q${(i+.5)*s} ${y+(i%2?10:-10)} ${(i+1)*s} ${y}`;return d};
+const linie=d=>`<path d="${d}" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#D7263D" stroke-width="6" stroke-linecap="round"/>`;
+const flagge=(x,y)=>`<g transform="translate(${x} ${y})"><path d="M0 14V-20" stroke="#14233A" stroke-width="3" stroke-linecap="round"/><rect x="1" y="-20" width="21" height="14" fill="#fff" stroke="#14233A" stroke-width="1.5"/>${[0,1,2,3,4,5].map(i=>`<rect x="${1+(i%3)*7+(i>2?3.5:0)}" y="${i>2?-13:-20}" width="3.5" height="7" fill="#14233A"/>`).join('')}</g>`;
+function faden0(){const s=$('faden0'),w=s.clientWidth;s.innerHTML=`<g transform="translate(10 0)">${linie(welle(w-44,27))}</g>${flagge(w-24,30)}<circle cx="10" cy="27" r="7" fill="#D7263D" stroke="#14233A" stroke-width="2"/>`}
+function faden1(){const s=$('faden1'),w=s.clientWidth-40,n=F.length,x=i=>9+(w-9)*i/n;
+ s.setAttribute('aria-label',`Frage ${nr+1} von ${n}`);
+ s.innerHTML=linie(welle(w,30))+F.map((f,i)=>`<circle cx="${x(i)}" cy="30" r="${n>14?4:7}" fill="${i<nr?'#14233A':'#fff'}" stroke="#14233A" stroke-width="2.5"/>`).join('')+`<circle class="laeufer" r="${n>14?8:12}" fill="#F5C400" stroke="#14233A" stroke-width="3" style="transform:translate(${x(nr)}px,30px)"/>`+flagge(w+8,30)}
+function zeige(id){for(const i of['start','test','ergebnis'])$(i).hidden=i!==id;scrollTo(0,0)}
+function starteTest(){
+ F=P.flatMap((p,i)=>mische(p.fragen).slice(0,D.proPunkt).map(f=>({p:i,f,a:mische(f.antworten.map((t,k)=>({t,ok:k===0}))),w:null})));
+ nr=0;zeige('test');frage()}
+function frage(){const q=F[nr];$('wo').textContent=`Frage ${nr+1} von ${F.length}`;faden1();
+ $('karte').innerHTML=`<div class="neu"><p class="frage">${q.f.frage}</p><div class="antworten" role="group" aria-label="Antworten">${q.a.map((a,k)=>`<button data-k="${k}" aria-pressed="${q.w===k}">${a.t}</button>`).join('')}<button class="weiss-nicht" data-k="-1" aria-pressed="${q.w===-1}">Weiß ich nicht</button></div></div>`;
+ $('karte').focus({preventScroll:true})}
+$('karte').onclick=e=>{const b=e.target.closest('button');if(!b)return;const q=F[nr];q.w=+b.dataset.k;
+ for(const x of b.parentNode.children)x.setAttribute('aria-pressed',x===b);
+ const jetzt=nr;setTimeout(()=>{if(nr!==jetzt||$('test').hidden)return;if(nr+1<F.length){nr++;frage()}else auswerten()},260)};
+$('zurueck').onclick=()=>{if(nr>0){nr--;frage()}else start()};
+const richtig=q=>q.w>=0&&q.a[q.w].ok;
+function auswerten(){nachTest=true;
+ stufe=P.map((p,i)=>{const q=F.filter(x=>x.p===i),r=q.filter(richtig).length;return r===q.length?0:r?1:2});
+ $('antworten').innerHTML=F.map(q=>`<li>${q.f.frage}<br><span class="ist-richtig">Richtig: ${q.f.antworten[0]}</span>${richtig(q)?'':`<br><span class="ist-falsch">${q.w<0?'Du hast „Weiß ich nicht“ gewählt.':`Deine Antwort: ${q.a[q.w].t}`}</span>`}<br>${q.f.warum}</li>`).join('');
+ ergebnis()}
+function ergebnis(){zeige('ergebnis');$('kontrolle').hidden=!nachTest;
+ $('eh').textContent=nachTest?'Das kannst du schon':'Schätze dich ein';
+ $('etext').textContent=nachTest?`Du hast ${F.filter(richtig).length} von ${F.length} Fragen richtig. Passt eine Einschätzung nicht, tippe auf eine andere.`:'Wähle für jede Kompetenz, wie sicher du dich fühlst.';
+ zeichne();$('eh').focus({preventScroll:true})}
+const zahl=n=>n===1?'eine Aufgabe':`${['','','zwei','drei','vier','fünf','sechs','sieben','acht','neun','zehn','elf','zwölf'][n]||n} Aufgaben`;
+function hilfe(i){const p=P[i],s=stufe[i],n=p.aufgaben.length;if(s===null)return'';
+ if(s===2)return(p.lies||'Lies die Erklärung auf dem Blatt noch einmal.')+(n?` Danach übst du mit Tipps.`:'');
+ if(!n)return s?p.lies:'';
+ if(s===1)return D.lage.tipps?'Du übst mit Tipps auf dem Kopf. Nutze sie nur bei Bedarf.':'Du übst diese Kompetenz.';
+ return 'Du übst ohne Tipps.'}
+function fadenWeg(){
+ const s=$('weg').querySelector('svg'),h=$('weg').clientHeight-20;let d='M14 6';const n=Math.max(2,Math.round(h/46)),k=h/n;for(let i=0;i<n;i++)d+=`Q${14+(i%2?7:-7)} ${6+(i+.5)*k} 14 ${6+(i+1)*k}`;s.innerHTML=linie(d);}
+function zeichne(){
+ $('weg').innerHTML='<svg aria-hidden="true"></svg>'+P.map((p,i)=>`<li style="${stufe[i]===null?'':`--rand:${['#3D8B4F','#D9A800','#C8492F'][stufe[i]]};--punkt:${['#CDE7C6','#FFE08A','#F6C3B4'][stufe[i]]}`}"><p>${p.text}</p><div class="drei" role="group" aria-label="Einschätzung">${ST.map((t,n)=>`<button data-i="${i}" data-n="${n}" aria-pressed="${stufe[i]===n}">${t}</button>`).join('')}</div>${hilfe(i)?`<small>${hilfe(i)}</small>`:''}</li>`).join('');
+ fadenWeg();
+ const offen=stufe.filter(x=>x===null).length,z=ziehe();
+ $('machen').disabled=offen>0||!z.length;$('machen').hidden=false;$('uebung').hidden=$('loesung').hidden=true;$('meldung').textContent='';
+ $('umfang2').textContent=offen?`Noch ${offen} Kompetenz${offen>1?'en':''} offen.`:!P.length?'':z.length?`${zahl(z.length)[0].toUpperCase()+zahl(z.length).slice(1)}, ${stufe.every(x=>!x)?'alle ohne Tipps, weil du alles sicher kannst':'passend zu deiner Einschätzung'}.`:'Wiederhole die genannten Stellen auf deinen Blättern.'}
+$('weg').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=b.dataset.i,n=b.dataset.n;stufe[i]=+n;zeichne();$('weg').querySelector(`[data-i="${i}"][data-n="${n}"]`).focus({preventScroll:true})};
+let fest=null;   // Blatt ohne Kompetenzen: Hilfe selbst gewählt
+// Aufgaben ziehen: Nummer -> Stufe der Hilfe. Zählt eine Aufgabe zu mehreren Kompetenzen, gilt die unsicherste.
+function ziehe(){const m=new Map(),setze=(n,s)=>m.set(n,Math.max(m.get(n)??0,s));
+ if(fest!==null)D.weitere.forEach(n=>setze(n,fest));
+ else if(stufe.every(s=>s===0))[...P.flatMap(p=>p.aufgaben),...D.weitere].forEach(n=>setze(n,0));
+ else P.forEach((p,i)=>{if(stufe[i]===null)return;(stufe[i]?p.aufgaben:p.aufgaben.slice(-1)).forEach(n=>setze(n,stufe[i]))});
+ return[...m].sort((a,b)=>a[0]-b[0])}
+// Übung und Lösung als zwei PDF
+async function pdfs(){
+ const{PDFDocument}=PDFLib,L=D.lage,MM=72/25.4,z=ziehe();
+ const m=new Map(z),q=await PDFDocument.load(await(await fetch('vorrat.pdf')).arrayBuffer()),seiten=q.getPages(),hoch=seiten[0].getHeight();
+ window.gelegt={};      // für den Test: was in den PDF steht
+ const baue=async(art,titel,inhalt)=>{
+ const neu=await PDFDocument.create();neu.setTitle({{ d.ab|tojson }}+': '+titel);neu.setLanguage('de');
+ let s=null,y=0;const OBEN=12,UNTEN=283,seite=()=>{s=neu.addPage([210*MM,297*MM]);y=OBEN};
+ const schnitte=[],lege=(b,o,u)=>{schnitte.push({b,o,u,s,y});y+=u-o};   // alle zusammen einbetten: Schriften nur einmal in der Datei
+ const liste=window.gelegt[art]=[],notiere=n=>n===null||liste.push(n);
+ // Stücke eines Abschnitts legen, was zusammen auf die Seite passt, in einem Schnitt
+ const teil=(b,st,abstand)=>{if(!st||!st.length)return;if(y>OBEN)y+=abstand;let i=0;
+  while(i<st.length){let j=i;while(j+1<st.length&&y+st[j+1][1]-st[i][0]<=UNTEN)j++;
+   if(y+st[j][1]-st[i][0]>UNTEN&&y>OBEN){seite();continue}
+   lege(b,Math.max(0,st[i][0]-.3),st[j][1]+.35);i=j+1;if(i<st.length)seite()}};
+ // Abschnitte einer Bahn: Gemeinsames nur, wenn eine Aufgabe danach gezogen ist; h(nr) nennt die Bahn oder -1
+ const folge=(h,abstand)=>{const n=L.bahnen[0].length;for(let i=0;i<n;i++){let a=L.bahnen[0][i],k=i;while(k<n&&L.bahnen[0][k].nr===null)k++;
+   let da=a.nr===null?false:h(a.nr)>=0;if(a.nr===null){for(;k<n&&L.bahnen[0][k].nr!==null;k++)da=da||h(L.bahnen[0][k].nr)>=0}
+   if(da){const b=a.nr===null?0:h(a.nr);notiere(a.nr);teil(b+1,L.bahnen[b][i]?.st,abstand)}}};
+ seite();inhalt({teil,folge,notiere,luecke:n=>{y+=n}});
+ const e=await neu.embedPages(schnitte.map(x=>seiten[x.b]),schnitte.map(x=>({left:0,right:210*MM,top:hoch-x.o*MM,bottom:hoch-x.u*MM})));
+ schnitte.forEach((x,i)=>x.s.drawPage(e[i],{x:0,y:(297-x.y-x.u+x.o)*MM}));
+ return new Blob([await neu.save()],{type:'application/pdf'})};
+ const uebung=await baue('uebung','Deine Übung',({teil,folge,luecke})=>{teil(0,L.kopf,0);
+  for(let i=0;i<P.length;i++)if(stufe[i]!==null)teil(0,L.punkte[i][stufe[i]],2.2);
+  luecke(3);folge(n=>m.has(n)?(L.tipps?m.get(n):0):-1,5)});
+ // Lösungen: eigene Bahn, Abschnitte über die Aufgabennummer
+ const lb=L.bahnen.length-1,loesung=await baue('loesung','Lösung',({teil,notiere})=>{teil(0,L.loesungskopf,0);
+  for(const a of L.bahnen[lb])if(a.nr!==null&&m.has(a.nr)){notiere(a.nr);teil(lb+1,a.st,4)}});
+ return{uebung,loesung,nrn:[...m.keys()]}}
+let fertig=null;
+const fehler=(e,wo)=>{console.error(e);$(wo).textContent='Das hat nicht geklappt. Lade die Seite neu und versuche es noch einmal.'};
+$('machen').onclick=async()=>{const k=$('machen');k.disabled=true;$('meldung').textContent='Die PDF wird zusammengestellt …';
+ try{fertig=await pdfs();beginne(fertig.nrn);merke({stufe,fest,nrn:fertig.nrn});k.hidden=true;$('uebung').hidden=$('loesung').hidden=false;
+  $('meldung').textContent='Drucke die Übung aus oder bearbeite sie auf dem Tablet.';sperre();$('oeffnen').focus({preventScroll:true})}
+ catch(e){fehler(e,'meldung')}k.disabled=false};
+const L_NAME=D.datei.replace('.pdf','_Loesung.pdf');
+$('oeffnen').onclick=()=>zeigePdf(fertig.uebung,D.datei,'Deine Übung');
+$('sichern').onclick=()=>sichere(fertig.uebung,D.datei);
+$('l-oeffnen').onclick=()=>rest(fertig.nrn)||zeigePdf(fertig.loesung,L_NAME,'Lösung');
+$('l-sichern').onclick=()=>rest(fertig.nrn)||sichere(fertig.loesung,L_NAME);
+// Sperre der Lösung: jede Sekunde nachsehen, nur Geändertes schreiben
+const setze=(e,t)=>{if(e.textContent!==t)e.textContent=t};
+const ALLE=[...new Set(D.lage.bahnen[0].map(a=>a.nr).filter(n=>n!==null))];
+function sperre(){
+ if(fertig&&!$('loesung').hidden){const r=rest(fertig.nrn);
+  $('l-oeffnen').disabled=$('l-sichern').disabled=r>0;$('l-uhr').hidden=!r;$('l-uhr').firstElementChild.style.transform=`scaleX(${1-r/(D.sperre*60000||1)})`;
+  setze($('l-text'),r?`Probiere die Aufgaben zuerst selbst. Lösung verfügbar in ${uhrzeit(r)} Minuten.`:'Vergleiche deine Ergebnisse. Markiere, was du noch einmal üben willst.')}
+ if($('alle-text')&&!$('start').hidden){const r=rest(ALLE);$('alle-loesung').disabled=r>0&&r<Infinity;
+  if(r<Infinity)setze($('alle-text'),r?`Lösung verfügbar in ${uhrzeit(r)} Minuten.`:'')}
+ if(!$('weiter-box').hidden&&!$('start').hidden){const r=rest(merk.nrn||[]);setze($('weiter-text'),r?`Lösung verfügbar in ${uhrzeit(r)} Minuten`:'Lösung verfügbar')}}
+setInterval(sperre,1000);document.addEventListener('visibilitychange',sperre);
+const hole=async u=>{const a=await fetch(u);if(!a.ok)throw new Error(u+': '+a.status);return new Blob([await a.arrayBuffer()],{type:'application/pdf'})};
+$('alle')?.addEventListener('click',async e=>{e.preventDefault();const u=e.target.getAttribute('href');
+ try{await zeigePdf(await hole(u),u,'Alle Aufgaben');beginne(ALLE);sperre()}catch(x){fehler(x,'alle-text')}});
+$('alle-loesung')?.addEventListener('click',async()=>{
+ if(rest(ALLE))return setze($('alle-text'),`Öffne zuerst die Aufgaben. Die Lösung ist ${D.sperre} Minuten später verfügbar.`);
+ try{await zeigePdf(await hole(D.alleLoesung),D.alleLoesung,'Lösung: alle Aufgaben')}catch(x){fehler(x,'alle-text')}});
+$('neu').onclick=()=>{stufe=P.map(()=>null);fest=null;fertig=null;start()};
+function start(){zeige('start');$('weiter-box').hidden=!merk.stufe;sperre();faden0()}
+$('los-test')?.addEventListener('click',starteTest);
+$('los-ein')?.addEventListener('click',()=>{nachTest=false;stufe=P.map(()=>null);ergebnis()});
+function mitHilfe(n){fest=n;nachTest=false;zeige('ergebnis');$('kontrolle').hidden=true;$('eh').textContent='Deine Übung ist bereit';$('etext').textContent='';zeichne();$('weg').hidden=true;$('machen').click()}
+$('hilfe')?.addEventListener('click',e=>{const b=e.target.closest('button');if(b)mitHilfe(+b.dataset.n)});
+// Übung von vorhin fortsetzen: gleiche Einschätzung, gleiche Aufgaben, die Zeit läuft weiter
+$('weiter').onclick=()=>{nachTest=false;if(merk.fest!==null)return mitHilfe(merk.fest);stufe=[...merk.stufe];ergebnis();$('machen').click()};
+if(merk.stufe&&merk.stufe.length!==P.length)merke({stufe:null});   // Blatt hat sich geändert
+if($('umfang')){const n=P.reduce((s,p)=>s+Math.min(p.fragen.length,D.proPunkt),0);$('umfang').textContent=`${n} Fragen, etwa ${Math.max(2,Math.round(n*.5))} Minuten`}
+start();addEventListener('resize',()=>{if(!$('start').hidden)faden0();if(!$('test').hidden)faden1();if(!$('ergebnis').hidden&&P.length)fadenWeg()});   // nur Linien: die fertige PDF bleibt stehen
+}</script>
+</body>
+</html>
