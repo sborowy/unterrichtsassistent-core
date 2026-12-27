@@ -5,11 +5,11 @@ Symbole, Eule). Deterministisch, ohne KI.
 
 Vier Stufen (Front-Matter `status:` der Stundendatei, optional):
   ungeplant   angelegt, noch nicht dran
-  planung     Planung in Arbeit (mindestens ein Blatt/eine Datei als Material im Repo)
+  planung     Planung in Arbeit (mindestens ein Blatt/eine Datei als Material im Repo oder ein Test aus dem Pool)
   geplant     so weit, dass es zur Durchführung taugt; Freigabe einer Lehrkraft (freigegeben_von/_am)
   geprueft    durch Fachlehrer geprüft und freigegeben; Material gilt als final
 
-Fehlt `status:`, wird abgeleitet: kein Material im Repo -> ungeplant, sonst planung.
+Fehlt `status:`, wird abgeleitet: weder Material noch Test (`tests:`) im Repo -> ungeplant, sonst planung.
 `geplant` und `geprueft` gibt es nur ausdrücklich, mit `freigegeben_von` und `freigegeben_am`.
 `erprobt: JJJJ-MM-TT` (durchgeführt und danach überarbeitet) gilt automatisch als `geprueft`,
 ohne weitere Freigabe.
@@ -29,7 +29,7 @@ STUFEN = {
     "planung": {
         "kurz": "Planung in Arbeit",
         "symbol": "🟡",
-        "text": "Planung in Arbeit: Mindestens ein Arbeitsblatt liegt als Material vor.",
+        "text": "Planung in Arbeit: Mindestens ein Arbeitsblatt oder ein Test liegt als Material vor.",
     },
     "geplant": {
         "kurz": "Geplant",
@@ -72,6 +72,23 @@ def datum_de(iso: str) -> str:
     """2026-11-18 -> 18.11.2026"""
     j, m, t = iso.split("-")
     return f"{t}.{m}.{j}"
+
+
+def tests(meta: dict) -> list[dict]:
+    """Tests der Stunde aus dem Aufgabenpool (Feld `tests:`): [{titel, bauplan}], nur wohlgeformte Einträge."""
+    liste = meta.get("tests")
+    return [t for t in liste if isinstance(t, dict) and isinstance(t.get("titel"), str) and isinstance(t.get("bauplan"), str)] \
+        if isinstance(liste, list) else []
+
+
+def pruefe_tests(meta: dict, root) -> list[str]:
+    """Fehler im Feld `tests:` (Form, Bauplan vorhanden und unter pool/bauplaene/)."""
+    if "tests" not in meta:
+        return []
+    if not isinstance(meta["tests"], list) or not meta["tests"] or len(tests(meta)) != len(meta["tests"]):
+        return ["tests: Liste von {titel, bauplan} erwartet"]
+    return [f"tests: Bauplan nicht gefunden (pool/bauplaene/…): {t['bauplan']}" for t in tests(meta)
+            if not re.fullmatch(r"pool/bauplaene/[^/]+\.yaml", t["bauplan"]) or not (root / t["bauplan"]).is_file()]
 
 
 def status_ermitteln(meta: dict, hat_material: bool) -> dict:
