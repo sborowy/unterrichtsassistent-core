@@ -232,7 +232,7 @@ def _sicht(b: dict) -> list:
         klassen, attr = set(c[0][1]), dict(c[0][2])
         if "freiflaeche" in klassen:      # Inhalt außerhalb des Gerüsts ist die Lösung
             c = [c[0], [x for x in c[1] if x["t"] == "Div" and "geruest" in x["c"][0][1]]]
-        if t == "Span" and klassen & {"loesung"}:
+        if t == "Span" and klassen & {"loesung", "luecke"}:
             return [{"t": "Str", "c": "____"}]
         if klassen & UNSICHTBAR:
             return []
