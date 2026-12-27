@@ -20,8 +20,10 @@
   {% for b in std.blaetter %}{% set m = material_links(b) %}
   <li><a href="{{ m.dok }}" target="_blank" rel="noopener"{% if m.ab and m.ab != m.kennung %} title="{{ m.ab }} – {{ m.titel }}"{% endif %}>{% if m.kennung %}{{ m.kennung }} · {% endif %}{{ m.titel }}</a>{% if m.status_kurz %} <span class="status status-{{ m.status }}" title="{{ m.status_titel }}">{{ m.status_kurz }}</span>{% endif %}{% if m.uebung %} <span class="ue-link">· <a href="{{ m.uebung.dok }}" target="_blank" rel="noopener" title="{{ m.uebung.kennung }}: Aufgaben der individuellen Übung auf einem eigenen Blatt">{{ m.uebung.titel }}</a></span>{% endif %}</li>
   {% endfor %}
-  {% for t in std.tests %}<li>{% if test_links %}{% set l = test_links(t.bauplan) %}Test, {{ t.titel }}: <a href="{{ l.schueler }}" target="_blank" rel="noopener">Test</a> · <a href="{{ l.loesung }}" target="_blank" rel="noopener">Lösung</a>{% else %}Test, {{ t.titel }} <span class="klein">(Test und Lösung sind hier nicht abrufbar)</span>{% endif %}</li>
+  {% for t in std.tests %}<li>{% if test_links %}{% set l = test_links(t.bauplan) %}Test, {{ t.titel }}: <a href="{{ l.schueler }}" target="_blank" rel="noopener">Test</a> · <a href="{{ l.loesung }}" target="_blank" rel="noopener">Lösung</a> · PDF herunterladen: <a href="{{ l.schueler_pdf }}" download>Test</a>, <a href="{{ l.loesung_pdf }}" download>Lösung</a>{% else %}Test, {{ t.titel }} <span class="klein">(Test und Lösung sind hier nicht abrufbar)</span>{% endif %}</li>
   {% endfor %}
+  {% if test_links and std.tests %}{% set g = test_links(std.tests[0].bauplan).generator %}{% if g %}<li><a href="{{ g }}" target="_blank" rel="noopener">Neuen Test erstellen</a> (Testgenerator, auch mit KI-Assistent)</li>{% endif %}{% endif %}
+
   {% for b in std.blaetter %}{% set f = folien_link(b) %}{% if f %}{% set m = material_links(b) %}
   <li><a class="folien-link" href="{{ f.dok }}" target="_blank" rel="noopener" title="Folien für den Beamer, öffnet sich im selben Viewer wie die Blätter">{{ f.titel }} (PDF)</a>{% if std.blaetter|length > 1 %} zu {{ m.kennung or m.titel }}{% endif %}</li>
   {% endif %}{% endfor %}
