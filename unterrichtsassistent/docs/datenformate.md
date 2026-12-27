@@ -335,6 +335,12 @@ Regeln für Autoren und den Umbau: `docs/material-agent.md`, „Individuelle Üb
   nur mit `verweis: link`: Link und QR-Code im Kasten, QR wie `tools/qr.py`), `todo` (leer = kein ToDo). Seit 10.12.2026:
   `https://chemie.lehrkraft.nrw/{kurz}` (`tools/kurzlinks.py`: Codes vergeben und prüfen, Seiten mit Ü-Blatt und Lösung als PDF).
   `selbsteinschaetzung: gedruckt | online` (Standard `gedruckt`): `online` ersetzt die gedruckte Ampel durch den QR-Code zur Kurztest-Seite.
+- **Kurzlink je PDF** (Lehrkraft 26.12.2026, `tools/pdf_kurzlinks.py`, `veroeffentlichung/kurzlinks_pdf.yaml`): unabhängig davon hat jede
+  Fassung jedes Arbeitsblatts, Ü-Blatts und jeder Klausur einen eigenen Code. „Kurzlink kopieren“ im Kopf des Viewers legt „Kennung: Titel“ als
+  formatierten Link in die Zwischenablage (dazu reinen Text mit Adresse). `<code>/` leitet zur PDF derselben Website weiter: intern
+  `http://<VM>/<vm_pfad>/<code>`, öffentlich `https://<domain>/<code>` nur für freigegebene Blätter und mit deren Login, Klausuren nie. Neue
+  Blätter und Klausuren: `--vergeben` (die Prüfung `--pruefen` meldet fehlende Codes). Codes nie ändern; entfallene unter `gesperrt:`.
+  Test: `tests/kurzlinks/test_pdf_kurzlinks.py` im Fach-Repo.
 - **Kein eigenes Blatt in der Nummerierung:** Das Ü-Blatt hat keine Quelldatei, steht in keiner Stundendatei (`material:`), zählt in
   `tools/ab_nummern.py` nicht mit und gilt nie als Hausaufgabe (`tools/pruefe_ustd.py`: WARNUNG, wenn `hausaufgabe:` die individuelle
   Übung ohne „freiwillig“ nennt).

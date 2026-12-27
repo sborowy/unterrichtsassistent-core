@@ -54,6 +54,11 @@
     <button type="button" class="v-zk" data-zoom="+" title="Vergrößern (Taste +)" aria-label="Vergrößern">+</button>
   </div>
   {% endif %}
+  {#- Kurzlink der PDF dieser Seite (tools/pdf_kurzlinks.py); eingebettete Kurztest-Seiten haben keine PDF mit fester Adresse -#}
+  {% if kurzlink and not eingebettet %}
+  <button type="button" class="v-link-knopf" id="v-link-knopf" data-url="{{ kurzlink.url }}" data-text="{{ kurzlink.text }}"
+    title="Kurzlink zu dieser PDF kopieren: fügt „{{ kurzlink.text }}“ als Link ein"><svg class="v-icon v-icon-ok" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="v-icon v-icon-link" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 14a4.2 4.2 0 0 0 6 .4l3.2-3.2a4.2 4.2 0 0 0-6-6L11.6 6.8M14 10a4.2 4.2 0 0 0-6-.4l-3.2 3.2a4.2 4.2 0 0 0 6 6l1.6-1.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="v-link-text" aria-live="polite">Kurzlink<span class="v-link-lang"> kopieren</span></span></button>
+  {% endif %}
   <div class="v-export">
     <button type="button" class="knopf v-export-knopf" id="v-export-knopf" aria-haspopup="menu"
       aria-expanded="false" aria-controls="v-export-menue"><svg class="v-icon v-export-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="v-export-text">Exportieren</span> <span class="v-pfeil" aria-hidden="true">▾</span></button>

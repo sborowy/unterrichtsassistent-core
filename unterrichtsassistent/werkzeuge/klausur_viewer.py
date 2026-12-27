@@ -34,6 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dokumente  # noqa: E402
 import fach  # noqa: E402
 import klausur_bauen  # noqa: E402
+import pdf_kurzlinks  # noqa: E402
 
 from pfade import KERN, ROOT  # noqa: E402,F401  KERN = Paket, ROOT = Fach-Repo
 ORDNER = "klausuren"                                  # Pfad der Klausurseiten in der Website
@@ -172,6 +173,7 @@ def baue(liste: list[dict], ziel_dir: Path, env) -> dict[str, str]:
             kennung = " · ".join(s for s in (str(plan.get("kennung") or ""), "" if x["fassung"] == "schueler" else x["titel"]) if s)
             dokumente._schreibe(env, ziel_dir, x["name"], titel=titel, kennung=kennung, kurz="", status="", status_kurz="",
                                 status_titel="", klp_hinweis="", fassung=x["fassung"], seiten=seiten, pdf=x["pdf"],
+                                kurzlink=pdf_kurzlinks.fuer_viewer(k["bauplan"], x["fassung"], "haupt", str(plan.get("kennung") or ""), titel),
                                 docx=x["docx"], fassungen=[{**y, "aktuell": y is x} for y in export],
                                 referenzen=[{"art": "loesung", "titel": "Weitere Fassungen", "eintraege": andere}],
                                 info=_info(e, k, x["fassung"], len(seiten)), leer=dokumente.LEER)

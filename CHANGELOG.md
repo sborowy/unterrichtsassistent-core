@@ -1,5 +1,13 @@
 # Änderungen am Kern
 
+## 0.20.0 (noch nicht veröffentlicht)
+- Kurzlink für jede PDF (`tools/pdf_kurzlinks.py`): je Fassung jedes Arbeitsblatts, Ü-Blatts und jeder Klausur ein fester Code in
+  `veroeffentlichung/kurzlinks_pdf.yaml`; `<code>/` leitet zur PDF derselben Website weiter. Im Kopf des Dokument-Viewers kopiert „Kurzlink
+  kopieren“ Kennung und Titel als formatierten Link, auch über http (VM). Ohne die Datei ändert sich nichts; einschalten: einmal
+  `python3 -m unterrichtsassistent einrichten` und `python3 tools/pdf_kurzlinks.py --vergeben`, Prüfung `--pruefen` in die Prüfliste.
+  Blätter werden dadurch nicht neu exportiert.
+- Viewer: In schmalen Desktop-Fenstern (bis 1250 px) behält der Titel seinen Platz (Seitenzahl ausgeblendet, „Teilen“ nur als Symbol).
+
 ## 0.19.0 (noch nicht veröffentlicht)
 Ursachen aus dem Schülertest (2766 Befunde) statt Nachbesserung einzelner Blätter:
 - Schreibfelder: `::: karo` ohne `zeilen=` bekommt seine Höhe aus der Lösung derselben Aufgabe (3 Karozeilen je getippter Zeile, mindestens 3
