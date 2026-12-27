@@ -146,6 +146,7 @@ class Stunde:
     fehlend: list = field(default_factory=list)   # Material ohne Datei
     status: dict = field(default_factory=dict)    # Status der Stunde (tools/stundenstatus.py)
     verlauf: dict = field(default_factory=dict)   # Verlaufsplan aus den Blättern (verlaufsplan_der_stunde)
+    tests: list = field(default_factory=list)     # Tests aus dem Aufgabenpool (`tests:`); Links nur intern (test_links)
 
 
 @dataclass
@@ -195,14 +196,22 @@ def anzahl_stunden(stunden: str) -> int:
 
 def verlaufsplan_der_stunde(std: "Stunde", mehrfach: tuple = ()) -> dict:
     """Verlaufsplan der Stunde aus den Feldern `verlaufsplan:` ihrer Blätter (tools/verlaufsplan.py), Reihenfolge wie
-    in `material:`. {bloecke: [{blatt, minuten, phasen}], ohne_plan: [Blatt], minuten, soll, puffer, vollstaendig}."""
+    in `material:`. Stunde ohne jedes Material (Teststunde, Reserve): `eigen` = Tabelle „## Verlauf“ der Stundendatei. {bloecke: [{blatt, minuten, phasen}], ohne_plan: [Blatt], minuten, soll, puffer, vollstaendig}."""
     bloecke = [{"blatt": b, "minuten": verlaufsplan.summe(b.meta), "phasen": verlaufsplan.phasen(b.meta)}
                for b in std.blaetter]
     erg = verlaufsplan.stundenplan([b.meta for b in std.blaetter], anzahl_stunden(std.stunden),
                                    mehrfach=len(std.blaetter) == 1 and std.blaetter[0] in mehrfach)
     erg["bloecke"] = [x for x in bloecke if x["phasen"]]
     erg["ohne_plan"] = [x["blatt"] for x in bloecke if not x["phasen"]]
+    ohne_material = not any((ROOT / str(x)).is_file() for x in std.meta.get("material") or [])
+    erg["eigen"] = verlaufsplan.aus_tabelle(std.body) if ohne_material else []
     return erg
+
+
+def test_links(bauplan: str) -> dict[str, str]:
+    """Seiten des Klausur-Viewers zu einem Bauplan (klausur_viewer.baue): {schueler, loesung}, relativ zur Website-Wurzel."""
+    name = klausur_viewer.name_von(bauplan)
+    return {f: f"{klausur_viewer.ORDNER}/{name}{dokumente.FASSUNGEN[f][0]}.html" for f in ("schueler", "loesung")}
 
 
 def ke_in_anderen_uvs(st: Stufe) -> None:
@@ -251,7 +260,8 @@ def lade_daten():
                         mp = ROOT / str(mat)
                         b = next((b for b in blaetter if b.pfad == mp), None)
                         (std.blaetter if b else std.fehlend).append(b or str(mat))
-                    hat_material = bool(std.blaetter) or any((ROOT / str(x)).is_file() for x in m.get("material") or [])
+                    std.tests = [t for t in stundenstatus.tests(m) if (ROOT / t["bauplan"]).is_file()]
+                    hat_material = bool(std.blaetter or std.tests) or any((ROOT / str(x)).is_file() for x in m.get("material") or [])
                     std.status = stundenstatus.status_ermitteln(m, hat_material)
                     uv.stunden.append(std)
                 for std in uv.stunden:
@@ -588,9 +598,10 @@ def baue_lernszenarien(stufen, out: Path, oeffentlich: bool = False) -> int:
 
 
 def baue_seiten(env, stufen, ziel: Path, zips: set[str], freigabe: "oeff.Freigabe | None" = None,
-                blaetter: list | None = None) -> int:
+                blaetter: list | None = None, mit_klausuren: bool = False) -> int:
     """Seitenbausteine seiten/<name>.html (Start, Stufen, UV, UStd., Kompaktwoche).
-    zips: {UV-Seite: Dateiliste als JSON} für den Knopf „Alle Arbeitsblätter herunterladen“ (zip_listen)."""
+    zips: {UV-Seite: Dateiliste als JSON} für den Knopf „Alle Arbeitsblätter herunterladen“ (zip_listen).
+    mit_klausuren: Teststunden verlinken Test und Lösung im Klausur-Viewer; in der öffentlichen Fassung nie."""
     (ziel / "seiten").mkdir(parents=True, exist_ok=True)
     n = 0
 
@@ -613,7 +624,8 @@ def baue_seiten(env, stufen, ziel: Path, zips: set[str], freigabe: "oeff.Freigab
         for uv in st.uvs:
             schreibe(uv.seite[:-5], "uv.html", stufe=st, uv=uv)
             for std in uv.stunden:
-                schreibe(std.seite[:-5], "ustd.html", stufe=st, uv=uv, std=std)
+                schreibe(std.seite[:-5], "ustd.html", stufe=st, uv=uv, std=std,
+                        test_links=test_links if mit_klausuren and not freigabe else None)
     if not freigabe or freigabe.kompaktwoche:
         schreibe("kompaktwoche", "kompaktwoche.html")
     if not freigabe:
@@ -819,7 +831,8 @@ def main() -> int:
     zips = zip_listen(stufen, out)
     print(f"OK: {baue_lernszenarien(stufen, out, oeffentlich=bool(freigabe))} Lernszenarien (Wissensdatei und Instruktionen) in lernszenario/")
     print(f"OK: {lernlandkarte.baue(stufen, out, intern=not freigabe)} Lernlandkarten in lernlandkarte/")
-    n = baue_seiten(env, stufen, out, zips, freigabe, blaetter)
+    mit_klausuren = KLAUSUR_VIEWER and not args.ohne_klausuren
+    n = baue_seiten(env, stufen, out, zips, freigabe, blaetter, mit_klausuren)
     if freigabe:
         baue_rechtsseiten(env, freigabe, out)
     schreibe_seiten_js(out)
@@ -828,7 +841,7 @@ def main() -> int:
         shell = env.get_template("shell.html").render(stufen=stufen, seite="", aktiv={}, freigabe=freigabe)
         (out / "index.html").write_text(shell, encoding="utf-8")
     else:
-        baue_interne_teile(env, stufen, out, KLAUSUR_VIEWER and not args.ohne_klausuren, not args.ohne_material)
+        baue_interne_teile(env, stufen, out, mit_klausuren, not args.ohne_material)
         # Material-Index für den Kursplaner (tools/material_index.py, docs/datenformate.md Abschnitt 11)
         idx = material_index.baue(stufen, material_links)
         fehler = material_index.pruefe(idx)

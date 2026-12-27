@@ -19,6 +19,7 @@ FELDER = ["uv", "stunden", "titel", "leitfrage", "kompetenzerwartungen", "lernzi
           "material", "versuche", "hausaufgabe"]
 # Felder, die in Entwürfen (hinweis mit „Entwurf“/„Annahme“) leer sein dürfen
 ENTWURF_LEER = {"material", "versuche"}
+TEST_LEER = {"material", "versuche"}      # leer erlaubt in Stunden mit `tests:`
 STUNDEN_MUSTER = re.compile(r"^(\d+)(?:–(\d+))?$")
 FEHLT_MUSTER = re.compile(r"nicht im Repo|^kein Material|^Noch kein Material im Repo", re.I)
 # Herkunftsverweis „<sammlung>/<12 Hex> Dateiname“ (Material aus der Sammlung, Rohdatei liegt nicht im Repo)
@@ -120,6 +121,8 @@ def pruefe_stunde(root, uv_pfad, uv_kopf, f, verben, pandoc, fehler, warn, mehrf
         if k == "kompetenzerwartungen" and uv_ohne_ke and kopf.get(k) in (None, []) and k in kopf:
             continue
         if k not in kopf or kopf[k] in (None, "", []):
+            if k in TEST_LEER and stundenstatus.tests(kopf):
+                continue                        # Teststunde: Test aus dem Pool statt Blatt
             if entwurf and k in ENTWURF_LEER:
                 W(f"Feld {k} leer (Entwurf)")
             else:
@@ -162,6 +165,11 @@ def pruefe_stunde(root, uv_pfad, uv_kopf, f, verben, pandoc, fehler, warn, mehrf
             continue
         if not FEHLT_MUSTER.search(mat):
             F(f"Material weder vorhanden noch als „nicht im Repo“ gekennzeichnet: {mat}")
+    # Tests aus dem Aufgabenpool (Teststunde): gelten als Material
+    fehler_tests = stundenstatus.pruefe_tests(kopf, root)
+    for x in fehler_tests:
+        F(x)
+    hat_material = hat_material or bool(kopf.get("tests") and not fehler_tests)
     # Kandidaten (nur für den lokalen Agenten): Liste von Texten
     kand = kopf.get("kandidaten")
     if "kandidaten" in kopf and (not isinstance(kand, list) or not all(isinstance(k, str) and k.strip() for k in kand)):

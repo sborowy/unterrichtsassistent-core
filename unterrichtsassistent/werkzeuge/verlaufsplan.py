@@ -32,6 +32,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import re
 import yaml
 
 from pfade import KERN, ROOT  # noqa: E402,F401  KERN = Paket, ROOT = Fach-Repo
@@ -191,6 +192,30 @@ def parallel(meta: dict) -> str:
     """Name der Parallelgruppe (leer, wenn das Blatt nicht parallel zu anderen läuft)."""
     vp = meta.get("verlaufsplan")
     return str(vp.get("parallel") or "").strip() if isinstance(vp, dict) else ""
+
+
+def aus_tabelle(text: str) -> list[dict]:
+    """Verlauf einer Stunde ohne Arbeitsblatt (Teststunde, Reserve): Zeilen der Tabelle im Abschnitt „## Verlauf“ der Stundendatei.
+    Spalten nach Überschrift: Phase, Zeit, Inhalt… und Sozialform/Arbeitsform; andere Spalten werden nicht angezeigt.
+    [{phase, zeit (min), inhalt, form}]; leer ohne solche Tabelle."""
+    m = re.search(r"^## Verlauf\s*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+    zeilen = [[z.strip() for z in l.strip().strip("|").split("|")]
+              for l in (m.group(1) if m else "").splitlines() if l.strip().startswith("|")]
+    if len(zeilen) < 3:
+        return []
+    kopf = zeilen[0]
+    spalte = {k: next((i for i, t in enumerate(kopf) if t.lower().startswith(w)), None)
+              for k, w in (("phase", "phase"), ("zeit", "zeit"), ("inhalt", "inhalt"), ("form", ("sozialform", "arbeitsform")))}
+    if None in (spalte["phase"], spalte["zeit"], spalte["inhalt"]):
+        return []
+    erg = []
+    for z in zeilen[2:]:
+        zeit = re.match(r"(\d+) min$", z[spalte["zeit"]]) if len(z) == len(kopf) else None
+        if not zeit:
+            continue
+        wert = {k: "" if i is None or z[i] in ("–", "-") else z[i] for k, i in spalte.items()}
+        erg.append({**wert, "zeit": int(zeit.group(1))})
+    return erg
 
 
 def stunden_anzahl(stunden: str) -> int | None:

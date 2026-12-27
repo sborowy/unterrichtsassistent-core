@@ -19,6 +19,8 @@
   {% for b in std.blaetter %}{% set m = material_links(b) %}
   <li><a href="{{ m.dok }}" target="_blank" rel="noopener"{% if m.ab and m.ab != m.kennung %} title="{{ m.ab }} – {{ m.titel }}"{% endif %}>{% if m.kennung %}{{ m.kennung }} · {% endif %}{{ m.titel }}</a>{% if m.status_kurz %} <span class="status status-{{ m.status }}" title="{{ m.status_titel }}">{{ m.status_kurz }}</span>{% endif %}{% if m.uebung %} <span class="ue-link">· <a href="{{ m.uebung.dok }}" target="_blank" rel="noopener" title="{{ m.uebung.kennung }}: Aufgaben der individuellen Übung auf einem eigenen Blatt">{{ m.uebung.titel }}</a></span>{% endif %}</li>
   {% endfor %}
+  {% for t in std.tests %}<li>{% if test_links %}{% set l = test_links(t.bauplan) %}Test, {{ t.titel }}: <a href="{{ l.schueler }}" target="_blank" rel="noopener">Test</a> · <a href="{{ l.loesung }}" target="_blank" rel="noopener">Lösung</a>{% else %}Test, {{ t.titel }} <span class="klein">(Test und Lösung sind hier nicht abrufbar)</span>{% endif %}</li>
+  {% endfor %}
   {% for f in std.fehlend %}<li class="leer">{{ f }}</li>{% endfor %}
 </ul>
 {% if std.meta.versuche %}<p><strong>Versuche:</strong></p><ul>{% for v in std.meta.versuche %}<li>{{ v|mdi|safe }}</li>{% endfor %}</ul>{% endif %}
@@ -41,6 +43,14 @@
   </tbody>
 </table>
 {% for b in v.ohne_plan %}{% set m = material_links(b) %}<p class="leer">Für {% if m.kennung %}{{ m.kennung }} · {% endif %}{{ m.titel }} liegt noch kein Verlaufsplan vor.</p>{% endfor %}
+{% elif v.eigen %}
+<table class="vplan">
+  <thead><tr><th>Phase</th><th>Zeit</th><th>Schritt</th></tr></thead>
+  <tbody>
+  {% for r in v.eigen %}<tr><td class="phase">{{ r.phase }}</td><td class="zeit">{{ r.zeit }} min</td><td class="schritt">{{ r.inhalt|mdi|safe }}{% if r.form %} ({{ r.form }}){% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
 {% else %}
 <p class="leer">Für diese Stunde liegt noch kein Verlaufsplan aus den Arbeitsblättern vor.</p>
 {% endif %}
