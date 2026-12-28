@@ -121,8 +121,8 @@ def verbotene_muster(f: Freigabe) -> list[tuple[str, re.Pattern]]:
     if sammlungen:
         muster.append(("Herkunftsverweis", re.compile(r"(?<![\w-])(" + "|".join(map(re.escape, sammlungen))
                                                      + r")/[0-9a-f]{6,}")))
-    for w in f.verboten:
-        muster.append((f"verboten „{w}“", re.compile(re.escape(_norm(w)), re.I)))
+    for w in f.verboten:                              # nur am Wortanfang: „Herne“ trifft „Herner“ und „GBU_Herne“, nicht „Fischernetz“
+        muster.append((f"verboten „{w}“", re.compile(r"(?<![^\W\d_])" + re.escape(_norm(w)), re.I)))
     return muster
 
 

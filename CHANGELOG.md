@@ -1,5 +1,9 @@
 # Änderungen am Kern
 
+## 0.27.1 (28.12.2026)
+- Schlussprüfung der öffentlichen Website: Verbotene Wörter der Freigabeliste zählen nur noch am Wortanfang. Bisher stoppte ein Ortsname wie „Herne“ den
+  Upload auch bei „Fischernetz“. „Herner“, „GBU_Herne“ und „(Herne)“ werden weiter gefunden. Blätter werden dadurch nicht neu exportiert.
+
 ## 0.27.0 (27.12.2026)
 - `pruefe_auftraege.py`: findet zusätzlich Beobachtungstabellen außerhalb von Aufgaben ohne Auftrag davor, „Ordne die Stoffe“ ohne „zu“ oder
   „nach“ und die Kopfzeile „Bearbeite die Aufgaben wie im Beispiel“ über mehreren Aufgaben (Ursachen aus der Leseprobe aller Blätter der Klasse 7).
