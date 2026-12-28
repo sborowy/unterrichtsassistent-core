@@ -146,7 +146,7 @@ class Stunde:
     seite: str = ""
     blaetter: list = field(default_factory=list)
     fehlend: list = field(default_factory=list)   # Material ohne Datei
-    status: dict = field(default_factory=dict)    # Status der Stunde (tools/stundenstatus.py)
+    badges: list = field(default_factory=list)    # Kennzeichen der Stunde (tools/stundenstatus.py)
     verlauf: dict = field(default_factory=dict)   # Verlaufsplan aus den Blättern (verlaufsplan_der_stunde)
     tests: list = field(default_factory=list)     # Tests aus dem Aufgabenpool (`tests:`); Links nur intern (test_links)
 
@@ -269,8 +269,7 @@ def lade_daten():
                         b = next((b for b in blaetter if b.pfad == mp), None)
                         (std.blaetter if b else std.fehlend).append(b or str(mat))
                     std.tests = [t for t in stundenstatus.tests(m) if (ROOT / t["bauplan"]).is_file()]
-                    hat_material = bool(std.blaetter or std.tests) or any((ROOT / str(x)).is_file() for x in m.get("material") or [])
-                    std.status = stundenstatus.status_ermitteln(m, hat_material)
+                    std.badges = stundenstatus.badges(m)
                     uv.stunden.append(std)
                 for std in uv.stunden:
                     andere = [b for s2 in uv.stunden if s2 is not std for b in s2.blaetter]
@@ -438,9 +437,7 @@ def neue_umgebung() -> Environment:
     env.filters["md"] = md2html
     env.filters["mdi"] = md_inline
     env.filters["liste"] = lambda v, sep=" · ": sep.join(map(str, v)) if isinstance(v, (list, tuple)) else (v or "")
-    env.globals.update(material_links=material_links, folien_link=folien.link, stufen_status=stundenstatus.STUFEN,
-                       stufen_reihenfolge=stundenstatus.REIHENFOLGE, datum_de=stundenstatus.datum_de,
-                       fach_name=fach.name(), fach_titel=fach.titel(), schule_name=schule_name())
+    env.globals.update(material_links=material_links, folien_link=folien.link, fach_name=fach.name(), fach_titel=fach.titel(), schule_name=schule_name())
     return env
 
 

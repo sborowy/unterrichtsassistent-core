@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% from "_status.html" import symbol %}
 {% block titel %}UV {{ uv.nr }} {{ uv.titel }}{% endblock %}
 {% block inhalt %}
 <p class="pfad"><a href="{{ stufe.seite }}">{{ stufe.name }}</a></p>
@@ -31,7 +30,7 @@
   {% for s in uv.stunden %}
   <tr>
     <td class="nr"><a href="{{ s.seite }}">{{ s.stunden }}</a></td>
-    <td><a href="{{ s.seite }}"><strong>{{ s.titel }}</strong></a> {{ symbol(s) }}
+    <td><a href="{{ s.seite }}"><strong>{{ s.titel }}</strong></a>
       {% if s.meta.leitfrage %}<br><span class="leitfrage">{{ s.meta.leitfrage }}</span>{% endif %}</td>
     <td data-titel="Am Ende der Stunde können die Schülerinnen und Schüler …"><ul class="knapp">{% for z in s.meta.lernziele or [] %}<li>{{ z|mdi|safe }}</li>{% endfor %}</ul></td>
     <td data-titel="Material"><ul class="knapp">{% for b in s.blaetter %}{% set m = material_links(b) %}<li><a href="{{ m.dok }}" target="_blank" rel="noopener"{% if m.ab and m.ab != m.kennung %} title="{{ m.ab }} – {{ m.titel }}"{% endif %}>{% if m.kennung %}{{ m.kennung }} · {% endif %}{{ m.titel }}</a>{% if m.status_kurz %} <span class="status status-{{ m.status }}" title="{{ m.status_titel }}">{{ m.status_kurz }}</span>{% endif %}{% if m.uebung %} <span class="ue-link">· <a href="{{ m.uebung.dok }}" target="_blank" rel="noopener" title="{{ m.uebung.kennung }}: Aufgaben der individuellen Übung auf einem eigenen Blatt">{{ m.uebung.titel }}</a></span>{% endif %}</li>{% endfor %}

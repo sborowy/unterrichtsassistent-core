@@ -1,55 +1,34 @@
-"""Status einer Stunde (Doppelstunde): Stufen, Ableitung und Prüfung. Spec: docs/datenformate.md, Abschnitt 4.
+"""Kennzeichen (Badges) einer Stunde und Tests der Stunde. Spec: docs/datenformate.md, Abschnitt 4.
 
-Gemeinsam genutzt von tools/pruefe_ustd.py (Prüfung) und tools/website.py (Anzeige: Regler,
-Symbole, Eule). Deterministisch, ohne KI.
+Gemeinsam genutzt von tools/pruefe_ustd.py (Prüfung) und tools/website.py (Anzeige oben rechts auf der
+Stundenseite). Deterministisch, ohne KI.
 
-Vier Stufen (Front-Matter `status:` der Stundendatei, optional):
-  ungeplant   angelegt, noch nicht dran
-  planung     Planung in Arbeit (mindestens ein Blatt/eine Datei als Material im Repo oder ein Test aus dem Pool)
-  geplant     so weit, dass es zur Durchführung taugt; Freigabe einer Lehrkraft (freigegeben_von/_am)
-  geprueft    durch Fachlehrer geprüft und freigegeben; Material gilt als final
+Zwei unabhängige Kennzeichen (Front-Matter der Stundendatei, beide optional, Wert = Datum JJJJ-MM-TT):
+  durchgesehen   von der Lehrkraft angesehen, keine grundsätzlichen Bedenken (Lesebrille)
+  erprobt        im Unterricht durchgeführt und danach überarbeitet (Eule)
 
-Fehlt `status:`, wird abgeleitet: weder Material noch Test (`tests:`) im Repo -> ungeplant, sonst planung.
-`geplant` und `geprueft` gibt es nur ausdrücklich, mit `freigegeben_von` und `freigegeben_am`.
-`erprobt: JJJJ-MM-TT` (durchgeführt und danach überarbeitet) gilt automatisch als `geprueft`,
-ohne weitere Freigabe.
+Die früheren Stufen (`status:` ungeplant | planung | geplant | geprueft, mit `freigegeben_von/_am`) sind
+entfallen (Lehrkraft 28.12.2026); stehen die Felder noch in einer Datei, meldet pruefe() nur eine Warnung.
 """
 from __future__ import annotations
 
 import datetime
 import re
 
-# Reihenfolge = Position des Reglers (0 ganz links)
-STUFEN = {
-    "ungeplant": {
-        "kurz": "Ungeplant",
-        "symbol": "❌",
-        "text": "Ungeplant: Die Stunde ist angelegt, aber noch nicht dran.",
+# Reihenfolge = Reihenfolge der Anzeige. Anderes Symbol: hier `bild` ändern (Datei unter site/static/).
+BADGES = {
+    "durchgesehen": {
+        "bild": "brille.svg",
+        "text": "Von der Lehrkraft durchgesehen, keine grundsätzlichen Bedenken (Stand: {datum})",
     },
-    "planung": {
-        "kurz": "Planung in Arbeit",
-        "symbol": "🟡",
-        "text": "Planung in Arbeit: Mindestens ein Arbeitsblatt oder ein Test liegt als Material vor.",
-    },
-    "geplant": {
-        "kurz": "Geplant",
-        "symbol": "🟡",
-        "text": ("Geplant: Die Stunde ist so weit vorbereitet, dass sie sich durchführen lässt. "
-                 "Nicht perfekt, aber mit Abstrichen einsatzbereit; eine Lehrkraft hat sie freigegeben."),
-    },
-    "geprueft": {
-        "kurz": "Durch Fachlehrer geprüft",
-        "symbol": "✅",
-        "text": ("Durch Fachlehrer geprüft: Intensiv geprüft und freigegeben, das Material gilt als final. "
-                 "Der Verlaufsplan kann noch angepasst werden."),
+    "erprobt": {
+        "bild": "eule.svg",
+        "text": "Im Unterricht erprobt und auf Grundlage der Durchführung überarbeitet (Stand: {datum})",
     },
 }
-REIHENFOLGE = list(STUFEN)
-EXPLIZIT = {"geplant", "geprueft"}          # nur mit Freigabe
-# Rollen, die ohne Eintrag in herkunft/personen.yaml als Freigebende zulässig sind (keine Personennamen erfinden)
-ROLLEN = {"Lehrkraft", "Fachlehrkraft", "Fachkonferenz"}
+VERALTET = ("status", "freigegeben_von", "freigegeben_am")
 DATUM_MUSTER = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-# Platzhalter im Verlaufsplan, die bei einer als geprüft geltenden Stunde nicht mehr stehen sollten
+# Platzhalter im Verlaufsplan, die bei einer Stunde mit Kennzeichen nicht mehr stehen sollten
 OFFEN_MUSTER = re.compile(r"zu prüfen|Material nicht im Repo|kein Material", re.I)
 
 
@@ -91,74 +70,38 @@ def pruefe_tests(meta: dict, root) -> list[str]:
             if not re.fullmatch(r"pool/bauplaene/[^/]+\.yaml", t["bauplan"]) or not (root / t["bauplan"]).is_file()]
 
 
-def status_ermitteln(meta: dict, hat_material: bool) -> dict:
-    """Wirksamer Status einer Stunde. Rückgabe: stufe, nr (0..3), quelle (explizit | abgeleitet | erprobt),
-    erprobt (ISO oder None), freigegeben_von/_am. Ungültige Werte werden hier nicht gemeldet (pruefe())."""
-    try:
-        erprobt = datum(meta.get("erprobt"))
-    except ValueError:
-        erprobt = None
-    expl = meta.get("status")
-    if erprobt:
-        stufe, quelle = "geprueft", "erprobt"
-    elif expl in STUFEN:
-        stufe, quelle = expl, "explizit"
-    else:
-        stufe, quelle = ("planung" if hat_material else "ungeplant"), "abgeleitet"
-    try:
-        am = datum(meta.get("freigegeben_am"))
-    except ValueError:
-        am = None
-    s = {"stufe": stufe, "nr": REIHENFOLGE.index(stufe), "quelle": quelle, "erprobt": erprobt,
-         "freigegeben_von": meta.get("freigegeben_von"), "freigegeben_am": am}
-    s.update({k: STUFEN[stufe][k] for k in ("kurz", "symbol", "text")})
-    s["erprobt_text"] = (f"Im Unterricht erprobt und auf Grundlage der Durchführung überarbeitet "
-                         f"(Stand: {datum_de(erprobt)})") if erprobt else ""
-    return s
+def badges(meta: dict) -> list[dict]:
+    """Kennzeichen einer Stunde in Anzeigereihenfolge: [{art, datum (ISO), bild, text}]. Ungültige Werte zählen
+    nicht; gemeldet werden sie in pruefe()."""
+    erg = []
+    for art, b in BADGES.items():
+        try:
+            d = datum(meta.get(art))
+        except ValueError:
+            d = None
+        if d:
+            erg.append({"art": art, "datum": d, "bild": b["bild"], "text": b["text"].format(datum=datum_de(d))})
+    return erg
 
 
-def pruefe(meta: dict, hat_material: bool, verlauf: str = "", personen: set | None = None) -> tuple[list, list]:
-    """Prüft die Statusfelder einer Stundendatei. Gibt (Fehler, Warnungen) als Texte ohne Dateipfad zurück."""
+def pruefe(meta: dict, hat_material: bool, verlauf: str = "") -> tuple[list, list]:
+    """Prüft die Kennzeichen einer Stundendatei. Gibt (Fehler, Warnungen) als Texte ohne Dateipfad zurück."""
     fehler, warn = [], []
-    expl = meta.get("status")
-    if "status" in meta and expl not in STUFEN:
-        fehler.append(f"status: {expl!r} nicht erlaubt ({' | '.join(STUFEN)})")
-    erprobt = None
-    if "erprobt" in meta:
+    for art in BADGES:
+        if art not in meta:
+            continue
         try:
-            erprobt = datum(meta["erprobt"])
+            if datum(meta[art]) is None:
+                fehler.append(f"{art}: leer (Datum JJJJ-MM-TT oder Feld weglassen)")
         except ValueError as e:
-            fehler.append(f"erprobt: {e}")
-        else:
-            if erprobt is None:
-                fehler.append("erprobt: leer (Datum JJJJ-MM-TT oder Feld weglassen)")
-    am = None
-    if "freigegeben_am" in meta:
-        try:
-            am = datum(meta["freigegeben_am"])
-        except ValueError as e:
-            fehler.append(f"freigegeben_am: {e}")
-    von = meta.get("freigegeben_von")
-    if "freigegeben_von" in meta and (not isinstance(von, str) or not von.strip()):
-        fehler.append("freigegeben_von: leer oder kein Text")
-    elif isinstance(von, str) and von.strip():
-        erlaubt = ROLLEN | (personen or set())
-        if von.strip() not in erlaubt:
-            fehler.append(f"freigegeben_von: {von!r} ist weder Rolle ({', '.join(sorted(ROLLEN))}) "
-                          "noch Name aus herkunft/personen.yaml")
-    if expl in EXPLIZIT and not erprobt:
-        if not (isinstance(von, str) and von.strip()):
-            fehler.append(f"status {expl}: freigegeben_von fehlt (Pflicht, Rolle „Lehrkraft“ oder Name aus der Positivliste)")
-        if not am:
-            fehler.append(f"status {expl}: freigegeben_am fehlt (Pflicht, JJJJ-MM-TT)")
-    if expl in EXPLIZIT and not hat_material:
-        warn.append(f"status {expl}, aber kein Material im Repo (Blatt unter material:)")
-    if erprobt and expl in STUFEN and expl != "geprueft":
-        warn.append(f"erprobt gesetzt: Stunde gilt als geprüft, status: {expl} wird übergangen")
-    wirksam = status_ermitteln(meta, hat_material)["stufe"]
-    if wirksam == "geprueft":
-        treffer = sorted({m.group(0).lower() for m in OFFEN_MUSTER.finditer(verlauf)})
-        if treffer:
-            warn.append("als geprüft geltende Stunde, aber der Verlaufsplan enthält noch „"
-                        + "“, „".join(treffer) + "“")
+            fehler.append(f"{art}: {e}")
+    alt = [k for k in VERALTET if k in meta]
+    if alt:
+        warn.append(f"{', '.join(alt)}: entfallen und ohne Wirkung, Feld löschen (Kennzeichen: {', '.join(BADGES)})")
+    arten = " und ".join(b["art"] for b in badges(meta))
+    if arten and not hat_material:
+        warn.append(f"{arten}, aber kein Material im Repo (Blatt unter material:)")
+    treffer = sorted({m.group(0).lower() for m in OFFEN_MUSTER.finditer(verlauf)}) if arten else []
+    if treffer:
+        warn.append(f"{arten}, aber der Verlaufsplan enthält noch „" + "“, „".join(treffer) + "“")
     return fehler, warn

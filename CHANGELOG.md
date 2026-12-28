@@ -1,5 +1,13 @@
 # Änderungen am Kern
 
+## 0.28.0 (28.12.2026)
+- Stundenseite: Der Statusregler (ungeplant, Planung, geplant, geprüft) und die Symbole ❌ 🟡 ✅ in Titel, Seitenleiste und Stundenliste
+  entfallen (Lehrkraft 28.12.2026). Oben rechts stehen nur noch zwei Badges: Lesebrille für `durchgesehen: JJJJ-MM-TT` (neu, von der Lehrkraft
+  angesehen, keine grundsätzlichen Bedenken) und Eule für `erprobt: JJJJ-MM-TT`; beide sind unabhängig voneinander.
+- `status:`, `freigegeben_von:` und `freigegeben_am:` in Stundendateien wirken nicht mehr; `pruefe_ustd.py` warnt nur, Fach-Repos müssen nichts
+  anpassen. `erprobt` macht eine Stunde nicht mehr „geprüft“.
+- `material-index.json` (Schema 1.1): je Stunde neu `durchgesehen` und `erprobt` (wahr/falsch); `status` bleibt als Feld, ist aber immer `null`.
+
 ## 0.27.2 (28.12.2026)
 - Klausurbau: Ein Block im Erwartungshorizont (z. B. `::: {.abbildung-todo}` oder `::: {.abbildung-beschreibung}`) beendete ihn zu früh. Dadurch
   konnten Lösungen in der Schülerfassung stehen oder Aufgaben fehlen. Geschachtelte Blöcke zählen jetzt mit (`aufgabenpool.block_ende`);

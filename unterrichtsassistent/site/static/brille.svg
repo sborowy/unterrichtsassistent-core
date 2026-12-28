@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Lesebrille">
+  <!-- Badge „von der Lehrkraft durchgesehen“: eigene Zeichnung in den Farben der Website, Gegenstück zu eule.svg. -->
+  <circle cx="32" cy="32" r="31" fill="#F2F2F2" stroke="#D9D9D9" stroke-width="1"/>
+  <!-- Bügel, nach hinten hochgeklappt -->
+  <path d="M8.5 28 L14 15.5 Q15.2 13 18 13.6 M55.5 28 L50 15.5 Q48.8 13 46 13.6" fill="none" stroke="#0070C0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Gläser mit Fassung -->
+  <path d="M8 27 H28.5 V32 C28.5 39 24.5 43 18.3 43 C12 43 8 39 8 32 Z" fill="#DCE9F7" stroke="#002060" stroke-width="3.4" stroke-linejoin="round"/>
+  <path d="M35.5 27 H56 V32 C56 39 52 43 45.7 43 C39.5 43 35.5 39 35.5 32 Z" fill="#DCE9F7" stroke="#002060" stroke-width="3.4" stroke-linejoin="round"/>
+  <!-- Steg -->
+  <path d="M28.5 31 Q32 27 35.5 31" fill="none" stroke="#002060" stroke-width="3.4" stroke-linecap="round"/>
+  <!-- Lichtreflexe -->
+  <path d="M13 36 L18 31 M40.5 36 L45.5 31" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Haken: keine großen Bedenken -->
+  <path d="M25.5 51 L30.5 55.5 L39 46.5" fill="none" stroke="#E8A317" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

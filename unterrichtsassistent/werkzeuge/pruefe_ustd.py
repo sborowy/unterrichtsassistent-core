@@ -28,16 +28,6 @@ MIN_PRO_STUNDE = 45
 
 
 _HERKUNFT_IDS = {}
-_PERSONEN = {}
-
-
-def personen_namen(root):
-    """Namen der Positivliste herkunft/personen.yaml (für freigegeben_von); leer, wenn die Datei fehlt."""
-    if root not in _PERSONEN:
-        f = root / "herkunft" / "personen.yaml"
-        daten = (yaml.safe_load(f.read_text(encoding="utf-8")) or {}) if f.is_file() else {}
-        _PERSONEN[root] = {str(p.get("name")) for p in daten.get("personen") or [] if p.get("name")}
-    return _PERSONEN[root]
 
 
 def herkunft_ids(root):
@@ -174,9 +164,9 @@ def pruefe_stunde(root, uv_pfad, uv_kopf, f, verben, pandoc, fehler, warn, mehrf
     kand = kopf.get("kandidaten")
     if "kandidaten" in kopf and (not isinstance(kand, list) or not all(isinstance(k, str) and k.strip() for k in kand)):
         F("kandidaten: Liste von Texten erwartet")
-    # Status der Stunde (tools/stundenstatus.py): Werte, Freigabe, erprobt
+    # Kennzeichen der Stunde (tools/stundenstatus.py): durchgesehen, erprobt
     m_v = re.search(r"^## Verlauf\s*\n(.*?)(?=^## |\Z)", text.split("---", 2)[2], re.S | re.M)
-    fe, wa = stundenstatus.pruefe(kopf, hat_material, m_v.group(1) if m_v else "", personen_namen(root))
+    fe, wa = stundenstatus.pruefe(kopf, hat_material, m_v.group(1) if m_v else "")
     for x in fe:
         F(x)
     for x in wa:
