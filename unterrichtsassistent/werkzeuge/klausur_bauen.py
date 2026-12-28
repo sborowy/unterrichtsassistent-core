@@ -446,9 +446,7 @@ def trenne_eh(body: str) -> tuple[str, str]:
     _, _, start = ap.erwartungshorizont(body)
     if start < 0:
         return body, ""
-    ende = start + 1
-    while ende < len(zeilen) and not ap.DIV_ENDE.match(zeilen[ende].strip()):
-        ende += 1
+    ende = ap.block_ende(zeilen, start)
     return "\n".join(zeilen[:start] + zeilen[ende + 1:]), "\n".join(zeilen[start:ende + 1])
 
 
