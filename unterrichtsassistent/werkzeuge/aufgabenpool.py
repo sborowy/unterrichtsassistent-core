@@ -26,6 +26,7 @@ PUNKTE_SPAN = re.compile(r"\[(\d+(?:[.,]5)?)\]\{\.punkte\}")
 TEIL_ZEILE = re.compile(r"^ {0,3}([a-z])\)\s")
 EH_START = re.compile(r"^:{3,}\s*(?:erwartungshorizont|\{\s*\.erwartungshorizont[^}]*\})\s*$")
 DIV_ENDE = re.compile(r"^:{3,}\s*$")
+DIV_START = re.compile(r"^:{3,}\s*[^:\s]")
 
 # Kennzeichen „nicht (mehr) Teil des KLP“ (Kopfschlüssel `klp`, Begründung in `klp_hinweis`):
 # `ausserhalb` = Stoff gehört nicht (oder nicht mehr) zum Kernlehrplan der Stufe (z. B. Vertiefung,
@@ -96,6 +97,21 @@ class EhZeile:
     roh_be: str
 
 
+def block_ende(zeilen: list[str], start: int) -> int:
+    """Zeile, die den in Zeile `start` geöffneten :::-Block schließt (len(zeilen), wenn er offen bleibt). Geschachtelte Blöcke
+    zählen mit: Ein `::: {.abbildung-todo}` im Erwartungshorizont beendet ihn nicht."""
+    tiefe = 1
+    for j in range(start + 1, len(zeilen)):
+        z = zeilen[j].strip()
+        if DIV_ENDE.match(z):
+            tiefe -= 1
+            if tiefe == 0:
+                return j
+        elif DIV_START.match(z):
+            tiefe += 1
+    return len(zeilen)
+
+
 def erwartungshorizont(body: str) -> tuple[list[str], int, int]:
     """Zeilen des ersten ::: erwartungshorizont-Blocks, Anzahl der Blöcke, Startzeile (0-basiert, -1)."""
     zeilen = body.split("\n")
@@ -104,9 +120,7 @@ def erwartungshorizont(body: str) -> tuple[list[str], int, int]:
     while i < len(zeilen):
         if EH_START.match(zeilen[i].strip()):
             bloecke += 1
-            j = i + 1
-            while j < len(zeilen) and not DIV_ENDE.match(zeilen[j].strip()):
-                j += 1
+            j = block_ende(zeilen, i)
             if bloecke == 1:
                 inhalt, start = zeilen[i + 1:j], i
             i = j
@@ -161,9 +175,7 @@ def teilaufgaben(body: str) -> tuple[dict[str, Fraction], list[str]]:
     zeilen = body.split("\n")
     if start >= 0:
         # alles ab dem Erwartungshorizont abschneiden, außer Text nach dessen Ende
-        rest = zeilen[start + 1:]
-        ende = next((k for k, z in enumerate(rest) if DIV_ENDE.match(z.strip())), len(rest))
-        zeilen = zeilen[:start] + rest[ende + 1:]
+        zeilen = zeilen[:start] + zeilen[block_ende(zeilen, start) + 1:]
     fehler, punkte, teil = [], {}, ""
     for z in zeilen:
         m = TEIL_ZEILE.match(z)

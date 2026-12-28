@@ -300,6 +300,10 @@ def pruefe(pool_dir: Path, blaetter_wurzel: Path | None = None) -> tuple[list[st
             F(p, "Erwartungshorizont fehlt (::: erwartungshorizont)")
         elif bloecke > 1:
             F(p, f"{bloecke} Erwartungshorizonte; erlaubt ist einer")
+        else:
+            eh_start = ap.erwartungshorizont(a.body)[2]
+            if ap.block_ende(a.body.split("\n"), eh_start) == len(a.body.split("\n")):
+                F(p, "Erwartungshorizont ist nicht geschlossen (::: fehlt); der Rest der Datei gälte als Lösung")
         eh, ef = ap.eh_tabelle(eh_zeilen) if bloecke else ([], [])
         for t in ef:
             F(p, t)

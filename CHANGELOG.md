@@ -1,5 +1,10 @@
 # Änderungen am Kern
 
+## 0.27.2 (28.12.2026)
+- Klausurbau: Ein Block im Erwartungshorizont (z. B. `::: {.abbildung-todo}` oder `::: {.abbildung-beschreibung}`) beendete ihn zu früh. Dadurch
+  konnten Lösungen in der Schülerfassung stehen oder Aufgaben fehlen. Geschachtelte Blöcke zählen jetzt mit (`aufgabenpool.block_ende`);
+  `pruefe_pool.py` meldet einen nicht geschlossenen Erwartungshorizont als Fehler. Arbeitsblätter werden dadurch nicht neu exportiert.
+
 ## 0.27.1 (28.12.2026)
 - Schlussprüfung der öffentlichen Website: Verbotene Wörter der Freigabeliste zählen nur noch am Wortanfang. Bisher stoppte ein Ortsname wie „Herne“ den
   Upload auch bei „Fischernetz“. „Herner“, „GBU_Herne“ und „(Herne)“ werden weiter gefunden. Blätter werden dadurch nicht neu exportiert.
