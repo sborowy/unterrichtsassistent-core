@@ -264,45 +264,10 @@ math { font-size: 1em; }
 .ue-link { font-size: .85em; white-space: nowrap; }
 .status-klp { color: #5a3a7a; background: #f1eaf7; border-color: #b9a3cf; margin-left: .25rem; white-space: nowrap; }
 
-/* ---- Status der Stunde (tools/stundenstatus.py): Symbol, Regler, Eule ---- */
-:root {
-  --st-ungeplant: #a8605f; --st-planung: #d9962a; --st-geplant: var(--blau); --st-geprueft: var(--ok);
-}
-.stufe { font-style: normal; font-size: .85em; cursor: help; white-space: nowrap;
-  font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", var(--schrift); }
-.baum .stufe { font-size: .8em; }
+/* ---- Kennzeichen der Stunde oben rechts (tools/stundenstatus.py): Lesebrille, Eule ---- */
 .titelaktionen { display: flex; align-items: center; gap: .6rem; }
-.eule { display: inline-flex; cursor: help; line-height: 0; }
-.eule img { display: block; width: 40px; height: 40px; }
-
-.regler { --farbe: var(--st-ungeplant); position: relative; max-width: 30rem;
-  margin: 1.4rem 0 .3rem; padding: .35rem 3.2rem 1.9rem; cursor: help; }
-.regler-planung { --farbe: var(--st-planung); }
-.regler-geplant { --farbe: var(--st-geplant); }
-.regler-geprueft { --farbe: var(--st-geprueft); }
-.regler-balken { position: relative; height: 22px; }
-.regler-spur { position: absolute; left: 0; right: 0; top: 7px; height: 8px; display: flex; gap: 3px; }
-.regler-seg { flex: 1; background: var(--grau); }
-.regler-seg:first-child { border-radius: 4px 0 0 4px; }
-.regler-seg:last-child { border-radius: 0 4px 4px 0; }
-.regler-seg.voll { background: var(--farbe); }
-.regler-rast { position: absolute; top: 5px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%;
-  background: var(--grau); border: 2px solid #fff; box-sizing: border-box; }
-.regler-rast.erreicht { background: var(--farbe); }
-.regler-punkt { position: absolute; top: 0; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%;
-  background: var(--farbe); border: 3px solid #fff; box-shadow: 0 0 0 1px var(--farbe), 0 1px 3px rgba(0,0,0,.35);
-  box-sizing: border-box; }
-.regler-marken { position: absolute; left: 3.2rem; right: 3.2rem; top: 2rem; height: 1.4rem; }
-.regler-marke { position: absolute; top: 0; transform: translateX(-50%); font-size: .78rem; color: var(--grau-text);
-  white-space: nowrap; padding: .15rem .3rem; }
-.regler-marke:hover { text-decoration: underline dotted; }
-.regler-marke.aktuell { font-weight: bold; color: var(--farbe); }
-.regler-text { margin: 0 0 .6rem; color: var(--grau-text); }
-.regler-text + h2 { margin-top: 1.2rem; }   /* Abschnitt Material direkt unter dem Regler */
-@media print {
-  .regler { max-width: none; }
-  .regler-seg, .regler-rast, .regler-punkt { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-}
+.badge { display: inline-flex; cursor: help; line-height: 0; }
+.badge img { display: block; width: 40px; height: 40px; }
 
 /* Überschriften-Links in der Seitenleiste, Warnhinweis */
 nav.links h2 a { color: inherit; text-decoration: none; }

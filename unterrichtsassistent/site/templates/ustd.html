@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% from "_status.html" import symbol, regler, eule %}
+{% from "_status.html" import badges %}
 {% block titel %}Std. {{ std.stunden }} {{ std.titel }}{% endblock %}
 {% block inhalt %}
 <p class="pfad"><a href="{{ stufe.seite }}">{{ stufe.name }}</a> › <a href="{{ uv.seite }}">UV {{ uv.nr }}: {{ uv.titel }}</a></p>
-<div class="titelzeile"><h1>Std. {{ std.stunden }}: {{ std.titel }} {{ symbol(std) }}</h1><div class="titelaktionen">{{ eule(std) }}<button type="button" class="knopf zweit drucken" data-drucken title="Diese Seite drucken (A4)">Drucken</button></div></div>
+<div class="titelzeile"><h1>Std. {{ std.stunden }}: {{ std.titel }}</h1><div class="titelaktionen">{{ badges(std) }}<button type="button" class="knopf zweit drucken" data-drucken title="Diese Seite drucken (A4)">Drucken</button></div></div>
 {% if std.meta.leitfrage %}<p class="leitfrage gross">{{ std.meta.leitfrage|liste }}</p>{% endif %}
 
 <section class="ziele">
@@ -14,7 +14,6 @@
   {% else %}<p class="klein">Es wurden keine Kompetenzerwartungen aus dem Kernlehrplan zugeordnet.</p>{% endif %}
 </section>
 
-{{ regler(std) }}
 <h2>Material</h2>
 <ul>
   {% for b in std.blaetter %}{% set m = material_links(b) %}

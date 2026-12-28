@@ -25,8 +25,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+import stundenstatus
 from pfade import KERN, ROOT  # noqa: E402,F401  KERN = Paket, ROOT = Fach-Repo
-SCHEMA_VERSION = "1.0"          # Hauptversion ändern, wenn sich Bedeutung oder Pflichtfelder ändern
+SCHEMA_VERSION = "1.1"          # Hauptversion ändern, wenn sich Bedeutung oder Pflichtfelder ändern
 DATEINAME = "material-index.json"
 
 
@@ -80,7 +81,8 @@ def baue(stufen, links) -> dict:
             for std in uv.stunden:
                 stunden.append({"id": stunde_id(uid, std.pfad.name), "stunden": std.stunden, "titel": std.titel,
                                 "seite": _anker(std.seite), "datei": _rel(std.pfad),
-                                "status": (std.status or {}).get("stufe"),
+                                "status": None,      # Stufen entfallen (Kern 0.28.0); Feld bleibt bis Schema 2
+                                **{a: a in {b["art"] for b in std.badges} for a in stundenstatus.BADGES},
                                 "material": [blatt(b) for b in std.blaetter], "material_fehlt": list(map(str, std.fehlend))})
             uvs.append({"id": uid, "nr": uv.nr, "titel": uv.titel, "seite": _anker(uv.seite), "datei": _rel(uv.pfad),
                         "erfasst": uv.pfad is not None, "stunden": stunden,

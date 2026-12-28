@@ -84,10 +84,8 @@ tests:                         # optional, Teststunde: Tests aus dem Aufgabenpoo
   - {titel: "Gruppe A", bauplan: pool/bauplaene/jg7-metalle-1.yaml}
 kandidaten:                    # optional, nur für den lokalen Agenten (wird nicht angezeigt)
   - "Nomenklaturregeln"
-status: geplant                # optional: ungeplant | planung | geplant | geprueft (siehe unten)
-freigegeben_von: Lehrkraft     # Pflicht bei status geplant/geprueft
-freigegeben_am: 2026-11-19     # Pflicht bei status geplant/geprueft (JJJJ-MM-TT)
-erprobt: 2026-11-18            # optional: durchgeführt und danach überarbeitet; gilt als geprueft
+durchgesehen: 2026-12-28       # optional: von der Lehrkraft angesehen, keine grundsätzlichen Bedenken (Lesebrille)
+erprobt: 2026-11-18            # optional: im Unterricht durchgeführt und danach überarbeitet (Eule)
 versuche:
   - "SV arbeitsteilig: Extraktion, Löslichkeit, Schmelzverhalten"
 hausaufgabe: "…"                # Schulregel (schule/schule.yaml, `hausaufgaben`): Sek I Chemie „keine (Sek I, Schulregel)“
@@ -113,7 +111,7 @@ das Feld wird nicht angezeigt. „Noch kein Material“ sagt nichts über die Re
 vorhandenen Materials aus.
 
 **Teststunden (`tests:`).** Entsteht der Test aus dem Aufgabenpool, nennt `tests:` je Gruppe `titel` und `bauplan`; `material:` und
-`versuche:` dürfen dann leer sein, und die Stunde gilt als „Planung in Arbeit“. Die interne Website verlinkt unter „Material“ Test und
+`versuche:` dürfen dann leer sein. Die interne Website verlinkt unter „Material“ Test und
 Lösung im Klausur-Viewer, beide als PDF und, wenn es eine Teststelle dazu gibt, den Testgenerator (Abschnitt 19); die öffentliche Fassung nennt nur, dass es einen Test gibt (keine Links, keine Dateien). Ein Bauplan, den es nicht
 gibt, ist ein Fehler in `tools/pruefe_ustd.py`.
 
@@ -125,33 +123,21 @@ wird. Wiederholungs- und Nachschlagematerial früherer Stunden wird im Überblic
 Querverweis genannt („… durchgeführt (AB 18) und ausgewertet (AB 19)“), nicht erneut unter `material:` aufgeführt
 (Lehrkraft 25.11.). `tools/pruefe_ustd.py` warnt, wenn dasselbe Blatt in zwei Stunden desselben UV steht.
 
-**Status der Stunde (`tools/stundenstatus.py`).** Vier Stufen, Reihenfolge wie im Regler (links nach rechts):
+**Kennzeichen der Stunde (`tools/stundenstatus.py`).** Zwei Badges, unabhängig voneinander, beide optional:
 
-| Stufe | Anzeige | Bedeutung | Symbol |
-|---|---|---|---|
-| `ungeplant` | Ungeplant | angelegt, noch nicht dran | ❌ |
-| `planung` | Planung in Arbeit | mindestens ein Blatt/eine Datei als Material im Repo oder ein Test (`tests:`) | 🟡 |
-| `geplant` | Geplant | so weit, dass es zur Durchführung taugt (nicht perfekt, mit Abstrichen einsatzbereit); Freigabe einer Lehrkraft | 🟡 |
-| `geprueft` | Durch Fachlehrer geprüft | intensiv geprüft und freigegeben, Material gilt als final; der Verlaufsplan kann noch angepasst werden | ✅ |
+| Feld | Bedeutung | Badge |
+|---|---|---|
+| `durchgesehen: JJJJ-MM-TT` | Die Lehrkraft hat die Stunde angesehen und keine grundsätzlichen Bedenken | Lesebrille (`site/static/brille.svg`) |
+| `erprobt: JJJJ-MM-TT` | Die Stunde wurde durchgeführt und danach überarbeitet | Eule (`site/static/eule.svg`) |
 
-- **Ableitung:** Fehlt `status:`, gilt `ungeplant` ohne Material im Repo (`material:` ohne vorhandene Datei) und
-  `planung` mit mindestens einem Blatt bzw. einer vorhandenen Datei. `geplant` und `geprueft` gibt es nur ausdrücklich.
-- **Freigabe (Pflicht bei `geplant`/`geprueft`):** `freigegeben_von` (Rolle `Lehrkraft`, `Fachlehrkraft`,
-  `Fachkonferenz` oder Name aus der Positivliste `herkunft/personen.yaml`; im Zweifel nur die Rolle) und
-  `freigegeben_am` (`JJJJ-MM-TT`). Sonst Fehler in `tools/pruefe_ustd.py`.
-- **`erprobt: JJJJ-MM-TT`:** Die Stunde wurde durchgeführt und danach überarbeitet. Gesetzt, gilt sie automatisch
-  als `geprueft` (ohne weitere Freigabe, ein abweichendes `status:` ist nur eine Warnung) und zeigt die Eule.
-  Setzen nur auf ausdrückliche Angabe der Lehrkraft.
-- **Prüfung** (`tools/pruefe_ustd.py`): unbekannter `status` und ungültige Daten sind Fehler. Warnung, wenn
-  `geplant`/`geprueft` ohne Material im Repo steht, und wenn eine als geprüft geltende Stunde im Verlaufsplan noch
-  „zu prüfen“, „Material nicht im Repo“ oder „kein Material“ enthält.
-- **Anzeige** (`site/templates/_status.html`): Symbol als Postfix des Stundentitels in der Titelzeile der
-  Stundenseite, in der Seitenleiste und in der Stundenliste der UV-Seite (abgeleitet, nicht im Titel der Datei, Tooltip
-  mit dem Namen der Stufe, Emoji); auf der Stundenseite über dem Abschnitt Material ein Regler (dreiteiliger
-  Balken, vier Rastpositionen, Punkt und Füllung in der Stufenfarbe, `role="img"` mit `aria-label`, Tooltip mit der
-  Erklärung der Stufe); neben „Drucken“ die Eule (`site/static/eule.svg`), nur mit `erprobt`, Tooltip „Im Unterricht
-  erprobt und auf Grundlage der Durchführung überarbeitet (Stand: <Datum>)“. Tests: `tests/ustd/test_ustd.py`,
-  `tests/ustd/test_status_seite.py`, `tests/site/e2e.cjs`.
+- **Setzen** nur auf ausdrückliche Angabe der Lehrkraft; das Datum ist der Stand des Kennzeichens. Ohne Feld kein Badge.
+- **Anzeige** (`site/templates/_status.html`): nur auf der Stundenseite oben rechts neben „Drucken“, mit Tooltip und Datum; nicht in der
+  Seitenleiste und nicht in der Stundenliste des UV. Ein anderes Bild: `bild` in `stundenstatus.BADGES`.
+- **Prüfung** (`tools/pruefe_ustd.py`): Ein leeres oder ungültiges Datum ist ein Fehler. Warnung, wenn eine Stunde mit Kennzeichen kein Material im
+  Repo hat oder ihr Verlaufsplan noch „zu prüfen“, „Material nicht im Repo“ oder „kein Material“ enthält.
+- **Entfallen (Lehrkraft 28.12.2026):** die Stufen `status:` (ungeplant, planung, geplant, geprueft) mit `freigegeben_von`/`freigegeben_am`, der Regler
+  und die Symbole; vorhandene Felder ergeben nur eine Warnung. Der `status:` eines Blatts (Entwurf, RC, geprüft) ist davon nicht betroffen.
+- Tests: `tests/ustd/test_ustd.py`, `tests/ustd/test_status_seite.py`, `tests/site/e2e.cjs`.
 
 Lernziele: konkret, überprüfbar, mit Operator aus `operatoren/chemie.yaml`, je Ziel ein Satz,
 Endung des Satzes „…“ nach „Am Ende der Stunde können die Schülerinnen und Schüler“.
@@ -1106,12 +1092,12 @@ Deterministisch, ohne KI. Test: `tests/material_index/test_material_index.py` (m
 
 | Feld | Bedeutung |
 |---|---|
-| `schema_version` | `1.0`; die Hauptversion ändert sich nur, wenn Felder wegfallen oder ihre Bedeutung ändern (der Kursplaner prüft sie) |
+| `schema_version` | `1.1`; die Hauptversion ändert sich nur, wenn Felder wegfallen oder ihre Bedeutung ändern (der Kursplaner prüft sie) |
 | `stand` | Commit, aus dem gebaut wurde (`GITHUB_SHA` bzw. `git rev-parse HEAD`), oder `null` |
 | `fassung` | `intern` |
 | `stufen[]` | `{id, name, bereich, niveau, seite, uvs[]}`; `id` wie in `lehrplan/stufen.yaml` |
 | `stufen[].uvs[]` | `{id, nr, titel, seite, datei, erfasst, stunden[], material[]}`; `id` = `<stufe>/uv<NN>` (z. B. `q2-gk/uv06`); `erfasst: false` = UV nur im Lehrplan, noch ohne Datei |
-| `…stunden[]` | `{id, stunden, titel, seite, datei, status, material[], material_fehlt[]}`; `id` = `<uv-id>/std<AA>-<BB>` aus dem Dateinamen (z. B. `q2-gk/uv06/std03-04`); `status` = Stufe aus `tools/stundenstatus.py`; `material` = Blatt-IDs; `material_fehlt` = Material ohne Datei |
+| `…stunden[]` | `{id, stunden, titel, seite, datei, status, durchgesehen, erprobt, material[], material_fehlt[]}`; `id` = `<uv-id>/std<AA>-<BB>` aus dem Dateinamen (z. B. `q2-gk/uv06/std03-04`); `durchgesehen`, `erprobt` = Kennzeichen (wahr/falsch); `status` ist entfallen und immer `null`; `material` = Blatt-IDs; `material_fehlt` = Material ohne Datei |
 | `blaetter{}` | je Blatt-ID (Kennung, z. B. `QGK-UV06-AB06`): `{id, ab, titel, status, dok, uebung, datei}`; `dok` = Dokument-Viewer, `uebung` = Viewer des Ü-Blatts oder `null` |
 
 `seite` und `dok` sind relativ zur Wurzel der internen Website (`seite` ist ein Anker der Ein-Seiten-Website, z. B. `#uv-q2-gk-06`);
